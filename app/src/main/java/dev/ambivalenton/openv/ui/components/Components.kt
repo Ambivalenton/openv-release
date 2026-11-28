@@ -400,6 +400,8 @@ fun PlaceSearchField(
                         key(placeIdentity(location)) {
                         // A symbol for the kind of place (station, stop, address, street, café …).
                         val category=placeCategory(location)
+                        // Build 132: a place of an earlier search wears a small clock.
+                        val earlier=remember(location,fastSearch) {fastSearch?.searched?.invoke(location)==true}
                         Row(
                             Modifier.fillMaxWidth().then(if(index==0)Modifier.bringIntoViewRequester(firstResult) else Modifier)
                                 .combinedClickable(
@@ -424,10 +426,11 @@ fun PlaceSearchField(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            PlaceCategoryIcon(category)
+                            PlaceCategoryIcon(category, searched = earlier)
                             Text(
                                 (location.favoriteLabel?.let {"$it\n${location.name}"} ?: location.name)+location.note?.let {"\n$it"}.orEmpty(),
-                                Modifier.weight(1f).semantics {contentDescription=tr("%1\$s: %2\$s",tr(category.labelKey),location.favoriteLabel?.let {"$it, ${location.name}"} ?: location.name)},
+                                Modifier.weight(1f).semantics {contentDescription=tr(if(earlier)"%1\$s, bereits gesucht: %2\$s" else "%1\$s: %2\$s",
+                                    tr(category.labelKey),location.favoriteLabel?.let {"$it, ${location.name}"} ?: location.name)},
                                 maxLines = if(location.note!=null) 3 else 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -480,15 +483,23 @@ internal fun placeCategoryIcon(category: PlaceCategory): Int = when (category) {
 }
 
 /** Transit places in the accent tone, everything else neutral: stops stand out in a mixed list. */
-@Composable fun PlaceCategoryIcon(category: PlaceCategory, modifier: Modifier = Modifier) {
+@Composable fun PlaceCategoryIcon(category: PlaceCategory, modifier: Modifier = Modifier, searched: Boolean = false) {
     val transit = category in setOf(PlaceCategory.STATION, PlaceCategory.SUBWAY, PlaceCategory.TRAM, PlaceCategory.BUS,
         PlaceCategory.FERRY, PlaceCategory.STOP, PlaceCategory.AIRPORT)
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier.size(36.dp), shape = dev.ambivalenton.openv.ui.theme.appCorner(12.dp),
-        color = when { category == PlaceCategory.FAVORITE -> scheme.tertiaryContainer; transit -> scheme.primaryContainer; else -> scheme.surfaceContainerHighest },
-        contentColor = when { category == PlaceCategory.FAVORITE -> scheme.onTertiaryContainer; transit -> scheme.onPrimaryContainer; else -> scheme.onSurfaceVariant }) {
-        Box(contentAlignment = Alignment.Center) {
-            AppIcon(placeCategoryIcon(category), null, Modifier.size(20.dp).testTag("place-category-${category.name.lowercase()}"))
+    Box(modifier.size(36.dp)) {
+        Surface(Modifier.matchParentSize(), shape = dev.ambivalenton.openv.ui.theme.appCorner(12.dp),
+            color = when { category == PlaceCategory.FAVORITE -> scheme.tertiaryContainer; transit -> scheme.primaryContainer; else -> scheme.surfaceContainerHighest },
+            contentColor = when { category == PlaceCategory.FAVORITE -> scheme.onTertiaryContainer; transit -> scheme.onPrimaryContainer; else -> scheme.onSurfaceVariant }) {
+            Box(contentAlignment = Alignment.Center) {
+                AppIcon(placeCategoryIcon(category), null, Modifier.size(20.dp).testTag("place-category-${category.name.lowercase()}"))
+            }
+        }
+        // Build 132: searched before – a small clock on the lower corner, ringed in the list's colour.
+        if (searched) Surface(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp).size(17.dp).testTag("place-searched-before"),
+            shape = androidx.compose.foundation.shape.CircleShape, color = scheme.secondary, contentColor = scheme.onSecondary,
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, scheme.background)) {
+            Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_clock, null, Modifier.size(11.dp)) }
         }
     }
 }

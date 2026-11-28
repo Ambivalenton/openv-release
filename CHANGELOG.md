@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.0] (132) · 2026-11-28
+
+- Ortsvorschläge: Orte, die du schon gesucht hast, stehen oben, sobald deine Eingabe zu ihnen passt – direkt nach den Favoriten, schon bevor eine Online-Antwort da ist, und sie bleiben dort, wenn sie eintrifft. Was du öfter suchst, steht weiter vorn; ein Treffer im Namen zählt vor einem Treffer nur über die Stadt. Ein kleines Uhr-Abzeichen am Symbol zeigt sie an, TalkBack sagt „bereits gesucht“. Nur eindeutige Treffer rücken vor, ein Tippfehler nicht. Dieselbe Adresse aus zwei Quellen erscheint nur einmal.
+- Die neue Treffergruppe „Bereits gesucht“ lässt sich unter Einstellungen → Fahrt & Navigation → Reihenfolge der Suchtreffer wie die anderen verschieben; eine bisher gespeicherte Reihenfolge bekommt sie direkt nach den Favoriten.
+- Ein GPS-Standort oder Kartenpunkt aus früheren Suchen wird nicht mehr als Ort vorgeschlagen (etwa ein veraltetes „Aktueller Standort“).
+
 ## [1.2.0.11] (131) · 2026-11-28
 
 - Gemerkter Fahrplan: Öpen-V merkt sich die Sollzeiten der Abfahrten und Verbindungen, die du lädst, und baut daraus nach und nach einen eigenen Fahrplan auf dem Gerät auf. Ohne Internet erscheinen sie als „Gemerkt aus deinen Abfragen“ bzw. „… Suchen · ohne Echtzeit“, auch an Haltestellen außerhalb des VRR-Sollfahrplans. Gemerkt wird nur, was ohnehin geladen wurde – es gibt keinen zusätzlichen Abruf. Eine Abfahrt erscheint erst, wenn sie an zwei Tagen derselben Art (Werktag, Samstag, Sonn- und Feiertag) geladen wurde; fehlt sie zweimal, fällt sie heraus. Gleise nur, wenn sie stets gleich waren. Nach sechs Wochen ohne Bestätigung tritt ein Eintrag zurück, nach vier Monaten wird er gelöscht, zum Fahrplanwechsel im Dezember beginnt es neu. Ein GPS-Standort wird nur als Haltestelle und Länge des Fußwegs gemerkt. Abschalten und Löschen unter Info & Hilfe → Dienste & Daten → „Fahrpläne merken“. Der VRR-Sollfahrplan bleibt zusätzlich erhalten.

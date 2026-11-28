@@ -12,7 +12,7 @@ This privacy policy applies to the Öpen-V Android app (dev.ambivalenton.openv).
 
 ## 2 · Local data
 
-Favourites with locations, styles and time rules; network plan; settings and personal themes; onboarding and tutorial progress; up to 50 grouped search routes; saved journey plans; board stops and latest departures; text history; and the latest permitted position with time and accuracy remain in private app storage until deletion, replacement or expiry. There is no continuous raw GPS history. The bundled DELFI/VRR stop catalogue is searched locally without sending your input to DELFI. Separate online suggestions are independent of this lookup. Android cloud backup and automatic device transfer are disabled by the app.
+Favourites with locations, styles and time rules; network plan; settings and personal themes; onboarding and tutorial progress; up to 50 grouped search routes (places searched before come first among place suggestions, on the device only); saved journey plans; board stops and latest departures; text history; and the latest permitted position with time and accuracy remain in private app storage until deletion, replacement or expiry. There is no continuous raw GPS history. The bundled DELFI/VRR stop catalogue is searched locally without sending your input to DELFI. Separate online suggestions are independent of this lookup. Android cloud backup and automatic device transfer are disabled by the app.
 
 ## 3 · Location and journey guidance
 

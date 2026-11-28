@@ -21,14 +21,35 @@ private suspend fun <T> placeSearchDeadline(operation:suspend ()->T):T = try {wi
         throw TransitException(tr("Die Ortssuche dauert zu lange. Bitte erneut versuchen."), FailureKind.TIMEOUT)
     }
 
+/**
+ * Build 132: the places of earlier searches (destination, stops on the way, start), most used first, then most
+ * recent. Stops, addresses and places only: a GPS fix or map point is never offered again as a place.
+ */
+internal fun searchedPlaces(state: StoredState): List<Location> {
+    data class Use(val place: Location, val count: Long, val last: Long)
+    val uses = linkedMapOf<String, Use>()
+    for (entry in state.history) for (place in listOf(entry.query.destination) + entry.query.waypoints + listOf(entry.query.origin)) {
+        if (!place.routable || place.isPosition()) continue
+        val key = placeIdentity(place); val old = uses[key]
+        val count = (old?.count ?: 0L) + entry.count.coerceAtLeast(1)
+        uses[key] = if (old == null || entry.searchedAt > old.last) Use(place, count, entry.searchedAt) else old.copy(count = count)
+    }
+    return uses.values.sortedWith(compareByDescending<Use> { it.count }.thenByDescending { it.last }).map { it.place }.take(150)
+}
+
 /** Small bounded token-prefix trie: favourites and recent routes need no database or network. */
 class LocalPlaceIndex {
     private class Node {val children=mutableMapOf<Char,Node>();val matches=linkedSetOf<Int>()}
     private var root=Node()
     private var records=emptyList<Pair<String,Location>>()
+    /** Build 132: places of earlier searches, most used first (see [searchedPlaces]). */
+    @Volatile var searched:List<Location> = emptyList(); private set
+    private var history:List<SearchHistory>? = null
     @Synchronized fun update(state: StoredState) {
+        if(history!==state.history) {history=state.history;searched=searchedPlaces(state)}
+        // Earlier searches by use; a GPS fix or map point of an earlier search is not a place to offer.
         val next=(state.favorites.map {it.label to it.location.copy(favoriteLabel=it.label,searchTerms=listOfNotNull(it.location.searchTerms,it.label).joinToString(" "))}+
-            state.history.sortedByDescending {it.searchedAt}.flatMap {listOf(it.query.destination.name to it.query.destination,it.query.origin.name to it.query.origin)}+
+            searched.map {it.name to it}+
             state.boardStops.map {it.name to it}).filter {it.second.routable}.distinctBy {it.first to placeIdentity(it.second)}.take(200)
         if(records==next) return
         records=next;root=Node()
@@ -124,7 +145,13 @@ class FastPlaceSearch(
     fun local(query:String,state:StoredState):List<Location> {
         index.update(state)
         val rows=index.search(query).filter {query.trim().length>=2 || it.favoriteLabel!=null}
-        return rankSearchedPlaces(query,mergePlaceRows(rows),stored=rows,aliases=aliases(state),order=state.settings.searchResultOrder).take(12)
+        return rankSearchedPlaces(query,mergePlaceRows(rows),stored=rows,aliases=aliases(state),order=state.settings.searchResultOrder,searched=index.searched).take(12)
+    }
+    /** Build 132: whether [place] was searched before (the suggestion list marks it). */
+    fun searchedBefore(place:Location,state:StoredState):Boolean {
+        if(place.favoriteLabel!=null) return false
+        index.update(state)
+        return index.searched.any {searchedBefore(place,it)}
     }
     private fun key(q:String,s:AppSettings,b:Location?)=listOf(TimetableProfile.identity(s),s.geocodingEndpoint,
         serviceLanguage(),"DE-v3",searchText(q),b?.latitude?.let {(it*100).toInt()},b?.longitude?.let {(it*100).toInt()}).joinToString("|")
@@ -145,7 +172,7 @@ class FastPlaceSearch(
                 val favorite=state.favorites.firstOrNull {placeIdentity(it.location)==placeIdentity(row) || sameSearchPlace(it.location,row)}
                 if(favorite==null)row else row.copy(favoriteLabel=favorite.label,searchTerms=listOfNotNull(row.searchTerms,favorite.label).joinToString(" "))
             }.filter {it.routable && (!stopsOnly || it.kind==LocationKind.STOP)},
-            directory=directory,stored=local,bias=bias,aliases=aliases(state),order=state.settings.searchResultOrder).take(12)
+            directory=directory,stored=local,bias=bias,aliases=aliases(state),order=state.settings.searchResultOrder,searched=index.searched).take(12)
         if(local.isNotEmpty()) send(merge(emptyList(),emptyList()))
         if(cachedRemote!=null) send(merge(cachedRemote,emptyList()))
         // 0 = stops of the timetable service, 1 = Photon, 2 = offline stop directory, 3 = address fallback.

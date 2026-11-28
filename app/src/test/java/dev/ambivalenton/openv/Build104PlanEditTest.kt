@@ -120,12 +120,30 @@ class Build104PlanEditTest {
         val work = Offset(4.5f * pitch, 3.5f * pitch)
         // Hold, then move: the test clock passes the hold time between the two (in one injected batch the move
         // could arrive before the hold timeout ran, depending on what ran before in the same process).
-        compose.onNodeWithTag("network-plan").performTouchInput { down(work) }
-        compose.mainClock.advanceTimeBy(900)
-        compose.onNodeWithTag("network-plan").performTouchInput { advanceEventTime(900); moveBy(Offset(0f, -20f)) }
-        compose.waitForIdle()
-        // While moving, the tools give way to the delete zone (it slides in: wait until it is there).
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("network-delete-zone", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        // While moving, the tools give way to the delete zone (it slides in). Robolectric only draws on request and the
+        // zone learns its place while drawn, so the wait draws the window. The injected hold itself is not always seen
+        // by the plan in Robolectric when other tests ran before in the process; then it is let go and held again.
+        fun zoneShown() = compose.onAllNodesWithTag("network-delete-zone", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        var attempt = 0
+        while (true) {
+            attempt++
+            compose.onNodeWithTag("network-plan").performTouchInput { down(work) }
+            compose.waitForIdle()
+            repeat(9) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+            compose.onNodeWithTag("network-plan").performTouchInput { advanceEventTime(900); moveBy(Offset(0f, -20f)) }
+            compose.waitForIdle()
+            repeat(40) {
+                if (!zoneShown()) {
+                    compose.runOnIdle { val view = compose.activity.window.decorView
+                        Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)); it.recycle() } }
+                    compose.mainClock.advanceTimeBy(32); compose.waitForIdle()
+                }
+            }
+            if (zoneShown() || attempt == 3) break
+            compose.onNodeWithTag("network-plan").performTouchInput { moveBy(Offset(0f, 20f)); up() }
+            compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        }
+        assertTrue("the delete zone appears while a favourite is moved", zoneShown())
         val zone = bounds("network-delete-zone")
         compose.onNodeWithText("Hierhin verschieben, um den Favoriten zu löschen", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("network-plan").performTouchInput { moveTo(Offset(zone.center.x - plan.left, zone.center.y - plan.top)) }

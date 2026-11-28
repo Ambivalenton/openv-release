@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
                     dev.ambivalenton.openv.ui.hints.LocalGestureHints provides dev.ambivalenton.openv.ui.hints.rememberGestureHints(ui.store.gestureHints,
                         ui.ready && ui.storageError==null && ui.store.onboardingVersion>=1 && ui.store.settings.gestureHintsEnabled &&
                             !ui.store.settings.reduceMotion,vm::learnGestureHint,vm::addGestureHintUse),
-                    LocalPlaceSearchGateway provides remember(vm) {PlaceSearchGateway(vm::localLocationMatches,vm::locationSuggestions,startsImmediately=true)},
+                    LocalPlaceSearchGateway provides remember(vm) {PlaceSearchGateway(vm::localLocationMatches,vm::locationSuggestions,startsImmediately=true,searched=vm::searchedBefore)},
                     LocalFavoritePlaces provides ui.store.favorites,
                     LocalWaypointRoutingGateway provides remember(vm) {WaypointRoutingGateway(vm::routeWaypoints)},
                     LocalWalkingNavigationOrigin provides ui.store.routingPosition()

@@ -1,0 +1,3 @@
+• Ortsvorschläge: Bereits gesuchte Orte stehen oben, sobald die Eingabe passt – häufig gesuchte zuerst, mit kleinem Uhr-Abzeichen.
+• Die Treffergruppe „Bereits gesucht“ lässt sich in den Einstellungen verschieben.
+• Alte GPS-Standorte werden nicht mehr als Ort vorgeschlagen.

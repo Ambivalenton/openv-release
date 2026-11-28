@@ -32,7 +32,7 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     FAVORITES("Favoriten","Orte, Symbole und Zeitregeln"),
     TRAVEL("Fahrt & Navigation","Suche, Suchtreffer und Fußwege"),
     SEARCH("Verbindungssuche","Verbindungswahl, Puffer und Abfahrtsumkreis"),
-    SEARCH_PRIORITY("Reihenfolge der Suchtreffer","Favoriten, Haltestellen und Adressen"),
+    SEARCH_PRIORITY("Reihenfolge der Suchtreffer","Favoriten, bereits gesuchte Orte, Haltestellen und Adressen"),
     WALKING_TIMELINE("Fußwege im Balkendiagramm","Anzeige und Gehgeschwindigkeit"),
     WALKING("Fußwege & Navigation","Gehtempo, Gehzeiten und Navigation"),
     SERVICES("Dienste & Daten","Fahrplan, Ortssuche, Karten und Suchverlauf"),

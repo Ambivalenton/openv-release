@@ -80,6 +80,7 @@ Die Ladefolge ist in `JourneyBatchPager.kt` festgelegt (`CONNECTION_WAVES`, `com
 | Reisebegleitung | `data/repository/PinnedJourneyController.kt`, `tracking/` | Aktualisierung, Fortschritt, Alternativen, Benachrichtigung |
 | Widgets | `widget/WidgetRefreshScheduler.kt` | 15-Minuten-Takt nur bei eingeschaltetem Bildschirm, Nachladen beim Entsperren |
 | Haltestellen offline | `data/repository/StaticStopCatalog.kt`, `assets/stops/` | DELFI-Verzeichnis als FTS-Katalog |
+| Ortsvorschläge | `data/repository/FastPlaceSearch.kt`, `PlaceSearchRanking.kt` | Lokaler Index (Favoriten, gesuchte Orte, Abfahrtsliste) sofort, dann Fahrplandienst, Photon, Katalog; Reihenfolge nach Treffergruppen (`SearchResultGroup`, in den Einstellungen verschiebbar). Seit 1.2.1.0 die Gruppe „Bereits gesucht“ (`searchedPlaces`: Ziele, Zwischenhalte und Starte des Verlaufs nach Häufigkeit, ohne GPS- und Kartenpunkte) direkt nach den Favoriten, nur bei Treffern ohne Tippfehlertoleranz; innerhalb nach Namenstreffer, dann Nutzung; Uhr-Abzeichen am Symbol |
 | Designs | `ui/theme/` | Farbschema, Designsprachen; Farbwechsel blenden 460 ms über |
 | Texte | `localization/`, `ui/…/tr()` | Deutsche Vorlagen, englischer Katalog aus `localization/en.json` |
 

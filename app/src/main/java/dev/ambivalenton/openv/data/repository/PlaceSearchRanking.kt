@@ -128,18 +128,34 @@ internal fun sameSearchPlace(a:Location,b:Location):Boolean {
     return name(a)==name(b)&&distanceMeters(a,b)?.let {it<=50.0}==true
 }
 internal fun inGermanSearchScope(p:Location)=!p.hasCoordinates||(p.latitude!! in 47.2..55.2&&p.longitude!! in 5.8..15.1)
-internal fun rankSearchedPlaces(query:String,rows:List<Location>,directory:List<Location> = emptyList(),stored:List<Location> = emptyList(),bias:Location?=null,aliases:Map<String,List<String>> = emptyMap(),order:List<SearchResultGroup> = defaultSearchResultOrder):List<Location> {
+/** Build 132: the same place as an earlier search: the same stop, or a place of that name within 50 m. */
+internal fun searchedBefore(place:Location,searched:Location):Boolean = sameSearchPlace(searched,place) ||
+    (place.kind!=LocationKind.STOP && searched.kind!=LocationKind.STOP && searchText(place.name)==searchText(searched.name) &&
+        distanceMeters(place,searched)?.let {it<=50.0}==true)
+/**
+ * [searched]: places of earlier searches, most used first (Build 132). One that matches the input without guessing
+ * goes to its own group ("Bereits gesucht"), there by closeness of the match and then by use.
+ */
+internal fun rankSearchedPlaces(query:String,rows:List<Location>,directory:List<Location> = emptyList(),stored:List<Location> = emptyList(),bias:Location?=null,aliases:Map<String,List<String>> = emptyMap(),order:List<SearchResultGroup> = defaultSearchResultOrder,searched:List<Location> = emptyList()):List<Location> {
     val priorities=normalizedSearchOrder(order).withIndex().associate {it.value to it.index}
     val ids=(directory+stored.filter {it.kind==LocationKind.STOP}).map(::placeIdentity).toSet()
-    data class Ranked(val place:Location,val group:Int,val station:Int,val score:Int,val distance:Double,val index:Int)
+    data class Ranked(val place:Location,val group:Int,val tier:Int,val use:Int,val station:Int,val score:Int,val distance:Double,val index:Int)
     return rows.mapIndexedNotNull {i,p->
         if(!inGermanSearchScope(p))return@mapIndexedNotNull null
         val localMatch=if(p.kind==LocationKind.STOP)(directory+stored).firstOrNull {sameSearchPlace(it,p)}else null
         val evidence=aliases[placeIdentity(p)].orEmpty()+localMatch?.let {aliases[placeIdentity(it)]}.orEmpty()+listOfNotNull(localMatch?.searchTerms,localMatch?.name)
         val m=placeMatch(query,p,evidence)?:return@mapIndexedNotNull null
         val local=p.kind==LocationKind.STOP&&(p.provider==StaticStopCatalog.PROVIDER||placeIdentity(p)in ids||localMatch!=null)
-        val group=when{p.favoriteLabel!=null->SearchResultGroup.FAVORITES;local->SearchResultGroup.LOCAL_STOPS;p.kind==LocationKind.STOP->SearchResultGroup.REMOTE_STOPS;m.exact->SearchResultGroup.EXACT_PLACES;else->SearchResultGroup.MORE_PLACES}
+        val use=if(p.favoriteLabel==null&&!m.fuzzy)searched.indexOfFirst {searchedBefore(p,it)} else -1
+        val group=when{p.favoriteLabel!=null->SearchResultGroup.FAVORITES;use>=0->SearchResultGroup.SEARCHED;local->SearchResultGroup.LOCAL_STOPS;p.kind==LocationKind.STOP->SearchResultGroup.REMOTE_STOPS;m.exact->SearchResultGroup.EXACT_PLACES;else->SearchResultGroup.MORE_PLACES}
         val station=if(p.kind==LocationKind.STOP&&isCityQuery(query,p.city?:localMatch?.city))stationNameRank(p.name+" "+localMatch?.name.orEmpty())else 3
-        Ranked(p,priorities.getValue(group),station,m.score,if(bias!=null)distanceMeters(bias,p)?:Double.MAX_VALUE else 0.0,i)
-    }.sortedWith(compareBy<Ranked>{it.group}.thenBy{it.station}.thenByDescending{it.score}.thenBy{it.distance}.thenBy{it.index}).map{it.place}
+        // Among earlier searches: the whole name typed, then every word, then beginnings, then places that fit only by
+        // their town ("Her" → Wanne-Eickel Hbf in Herne); then the most used.
+        val named=use>=0&&placeMatch(query,p.copy(city=null,searchTerms=null),aliases[placeIdentity(p)].orEmpty())?.fuzzy==false
+        val tier=if(!named)0 else if(m.score>=4500)3 else if(m.exact)2 else 1
+        Ranked(p,priorities.getValue(group),tier,use.coerceAtLeast(0),station,m.score,if(bias!=null)distanceMeters(bias,p)?:Double.MAX_VALUE else 0.0,i)
+    }.sortedWith(compareBy<Ranked>{it.group}.thenByDescending{it.tier}.thenBy{it.use}.thenBy{it.station}.thenByDescending{it.score}.thenBy{it.distance}.thenBy{it.index})
+        // The same earlier place found by two sources (history and an address service) is shown once.
+        .let {ranked->val seen=mutableSetOf<Int>();ranked.filter {it.group!=priorities.getValue(SearchResultGroup.SEARCHED)||seen.add(it.use)}}
+        .map{it.place}
 }

@@ -20,7 +20,7 @@ Diese Erklärung gilt für die Android-App Öpen-V (dev.ambivalenton.openv). Bei
 | --- | --- |
 | Favoriten mit Orten, Namen, Symbolen, Filtern und Zeitregeln; Netzplan mit Linien, Richtungen und Rollen | Deine Wege planen. Im privaten App-Speicher bis zum Löschen oder Ersetzen. |
 | Einstellungen, persönliche Themes, App-Logo, Einrichtungsentwurf und abgeschlossene Bedienhinweise | Darstellung und Einrichtung beibehalten. Bis zum Zurücksetzen oder Löschen. |
-| Suchverlauf mit bis zu 50 zusammengefassten Suchwegen; Vormerkungen; Haltestellen-Liste und letzte Abfahrten | Häufige Wege und Abfahrten wiederfinden. Bis zum Löschen, Überschreiben oder Ablauf; Vormerkungen nur bis zur bekannten Abfahrt. |
+| Suchverlauf mit bis zu 50 zusammengefassten Suchwegen; Vormerkungen; Haltestellen-Liste und letzte Abfahrten | Häufige Wege und Abfahrten wiederfinden; bereits gesuchte Orte stehen in den Ortsvorschlägen vorn (nur auf dem Gerät). Bis zum Löschen, Überschreiben oder Ablauf; Vormerkungen nur bis zur bekannten Abfahrt. |
 | Textchronik und Zähler für die erste Nutzungswoche | Bereits gelesene Beiträge und Bedienungstipps anzeigen. Lokal, ohne Nutzungsanalyse. |
 | Zuletzt freigegebene Position mit Zeitpunkt und Genauigkeit | Startpunkt und nahe Haltestellen bestimmen. Wird durch neuere Messungen ersetzt; kein fortlaufendes Roh-GPS-Profil. |
 

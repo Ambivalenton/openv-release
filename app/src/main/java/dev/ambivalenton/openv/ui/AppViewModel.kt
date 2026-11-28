@@ -1133,6 +1133,8 @@ class AppViewModel(
         fallback={query,settings->providers.get(settings).addresses(query)},
     )
     fun localLocationMatches(query:String)=fastPlaceSearch.local(query,mutable.value.store)
+    /** Build 132: a place of an earlier search (marked in the suggestions). */
+    fun searchedBefore(place:Location)=fastPlaceSearch.searchedBefore(place,mutable.value.store)
     fun locationSuggestions(query:String): Flow<List<Location>> = flow {
         val saved=loaded()
         emitAll(fastPlaceSearch.suggestions(query,saved,mutable.value.position.value))

@@ -1,0 +1,3 @@
+• Place suggestions: places you searched before come first as soon as your input fits – most searched first, with a small clock badge.
+• The result group "Searched before" can be moved in the settings.
+• Old GPS positions are no longer suggested as places.
