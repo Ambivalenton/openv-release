@@ -1,0 +1,3 @@
+• Remembered timetable: departures and connections you loaded on two days also appear offline – on the device only, without extra requests, can be switched off.
+• Swapping start and destination always works with a GPS start, even with a coarse position.
+• "Leave now": rollers only rewind their own way, the field has a shadow and springs.

@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.0.11] (131) · 2026-11-28
+
+- Gemerkter Fahrplan: Öpen-V merkt sich die Sollzeiten der Abfahrten und Verbindungen, die du lädst, und baut daraus nach und nach einen eigenen Fahrplan auf dem Gerät auf. Ohne Internet erscheinen sie als „Gemerkt aus deinen Abfragen“ bzw. „… Suchen · ohne Echtzeit“, auch an Haltestellen außerhalb des VRR-Sollfahrplans. Gemerkt wird nur, was ohnehin geladen wurde – es gibt keinen zusätzlichen Abruf. Eine Abfahrt erscheint erst, wenn sie an zwei Tagen derselben Art (Werktag, Samstag, Sonn- und Feiertag) geladen wurde; fehlt sie zweimal, fällt sie heraus. Gleise nur, wenn sie stets gleich waren. Nach sechs Wochen ohne Bestätigung tritt ein Eintrag zurück, nach vier Monaten wird er gelöscht, zum Fahrplanwechsel im Dezember beginnt es neu. Ein GPS-Standort wird nur als Haltestelle und Länge des Fußwegs gemerkt. Abschalten und Löschen unter Info & Hilfe → Dienste & Daten → „Fahrpläne merken“. Der VRR-Sollfahrplan bleibt zusätzlich erhalten.
+- Start und Ziel tauschen klappt auch mit GPS-Start immer: Eine ungenaue oder bis 30 Minuten alte Position wird ebenfalls zum Ziel („Ungefährer Standort um 09:41 Uhr“); bei einer älteren Position wartet die App kurz auf eine neuere. Bisher war nach zehn Sekunden Schluss, sobald die Position nicht auf 50 m genau und jünger als fünf Minuten war.
+- „Jetzt abfahren“: Jede Walze dreht nur so weit zurück, wie sie verstellt wurde. Unveränderte Minuten wackeln nur leicht wie ein Uhrwerk und so lange, bis Stunden und Tag angekommen sind.
+- Das Feld „Jetzt abfahren“ wirft einen Schlagschatten im Stil des Designs (hart und versetzt bei Neo-Brutalismus und 8-Bit, knapp bei flachen Designs, sonst weich, bei Knete und organischen Formen getönt). Es fließt beim Öffnen wie ein Tropfen heraus, gibt beim Drücken wie eine Taste nach und hat einen feinen Lichtverlauf.
+
 ## [1.2.0.10] (130) · 2026-11-27
 
 - Datum- und Uhrzeitwalzen: Die Ziffern stehen genau in der Mitte der Linse, in jeder Schrift. Bisher wurden sie mit einem festen Anteil der Schriftgröße gesetzt, was bei Schriften mit großem Zeilenraum wie Fredoka oder Baloo („Weltraumgelee“) sichtbar zu tief saß. Jetzt wird die Mitte an den tatsächlich gezeichneten Ziffern gemessen.

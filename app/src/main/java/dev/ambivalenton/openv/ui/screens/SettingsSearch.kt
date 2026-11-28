@@ -41,6 +41,8 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         listOf("backup", "sicherung", "sichern", "export", "import", "übertragen", "wiederherstellen", "neues handy", "restore", "transfer"), anchor = "backup"),
     SettingsSearchEntry("Suchverlauf löschen", SettingsPage.SERVICES,
         listOf("cache", "verlauf", "history", "zwischenspeicher", "löschen", "gespeicherte fahrten", "delete", "clear")),
+    SettingsSearchEntry("Fahrpläne merken", SettingsPage.SERVICES,
+        listOf("offline", "ohne internet", "merken", "gemerkt", "fahrplan", "sollzeiten", "lokal", "remember", "timetable", "no internet", "local")),
     SettingsSearchEntry("Server, Ortssuche & Karten", SettingsPage.SERVICES,
         listOf("wlan", "wifi", "wi-fi", "internet", "mobile daten", "datenverbrauch", "server", "karten", "map", "online", "netz", "network"),
         noteKey = "Öpen-V nutzt jede Internetverbindung; eine eigene WLAN-Einstellung gibt es nicht."),

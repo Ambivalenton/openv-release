@@ -1,0 +1,3 @@
+• Gemerkter Fahrplan: Abfahrten und Verbindungen, die du an zwei Tagen geladen hast, erscheinen auch ohne Internet – nur auf dem Gerät, ohne zusätzliche Abrufe, abschaltbar.
+• Start und Ziel tauschen klappt auch mit GPS-Start immer, auch bei ungenauer Position.
+• „Jetzt abfahren“: Walzen spulen nur ihren eigenen Weg zurück, das Feld hat einen Schatten und federt.

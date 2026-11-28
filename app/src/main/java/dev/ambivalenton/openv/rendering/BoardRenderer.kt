@@ -137,7 +137,7 @@ fun boardPresentation(
         when {
             // H05: the cause in a few words, then the stand of the rows that are still shown.
             cached.error != null -> {
-                val stand = if (cached.scheduled) tr("Sollfahrplan")
+                val stand = if (cached.scheduled && cached.learned) tr("Gemerkter Fahrplan") else if (cached.scheduled) tr("Sollfahrplan")
                     else if (cached.fetchedAt > 0) tr("Stand %1\$s", clockTime(cached.fetchedAt)) else tr("erneut laden")
                 when (cached.errorKind) {
                     "OFFLINE" -> tr("Offline · %1\$s", stand)

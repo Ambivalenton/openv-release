@@ -319,8 +319,12 @@ fun SearchScreen(
     fun focusDestinationField() { swapScope.launch { kotlinx.coroutines.delay(60); runCatching { destinationFocus.requestFocus() } } }
     fun askStart(text: String) { originOpen = true; startHint = text; startFocus++ }
     /** 2.3: both changes at once; the next search uses them, "Verbindung suchen" starts it. */
-    fun performSwap(target: Location, from: Location? = currentStart) {
-        when (val plan = swapPlan(target, from, System.currentTimeMillis())) {
+    fun performSwap(target: Location, from: Location? = currentStart, fix: DevicePresence? = null) {
+        val now = System.currentTimeMillis()
+        // The position's own moment and precision name the new destination (Build 131).
+        val measured = fix ?: latestPresence?.takeIf { from?.isDevicePosition == true }
+        when (val plan = swapPlan(target, from, now, fixAt = measured?.capturedAt?.takeIf { it <= now } ?: now,
+            approximate = (measured?.accuracyMeters ?: 0f) > SWAP_POSITION_PRECISE_METERS)) {
             SwapPlan.NeedsStart -> askStart(tr("Wähle zuerst einen Startort."))
             SwapPlan.NeedsDestination -> { destinationHint = tr("Wähle zuerst einen Ort aus den Vorschlägen."); focusDestinationField() }
             is SwapPlan.Swap -> {
@@ -351,17 +355,26 @@ fun SearchScreen(
         // Quick repeated taps: one swap at a time, each on the state the previous one left.
         if (swapPendingStart != null || swapGhosts != null || swapResolving) return
         val chosen = destination?.takeIf { it.routable }
-        // Build 121: the location is in use but no fresh fix is there yet: measure it first, then swap.
+        // Build 121/131: the location is in use but no fix precise and fresh enough for a start is there. As the new
+        // destination a coarse fix or one from the last half hour will do: a recent one swaps at once, an older one
+        // waits a moment for a newer measurement; only without any usable position the start field asks.
         if (chosen != null && currentGpsOn && currentStart == null && currentOverride == null) {
+            val now = System.currentTimeMillis()
+            val known = latestPresence?.takeIf { it.usableAsSwapDestination(now) }
+            if (known != null && now - known.capturedAt <= 2 * 60_000L) {
+                performSwap(chosen, known.location.copy(isDevicePosition = true), known)
+                return
+            }
             swapResolving = true
             vm.acquirePosition()
             swapScope.launch {
                 try {
-                    val fix = kotlinx.coroutines.withTimeoutOrNull(10_000) {
-                        snapshotFlow { latestPresence?.takeIf { it.isFresh(System.currentTimeMillis()) && it.location.hasCoordinates } }
-                            .filterNotNull().first()
+                    val newer = kotlinx.coroutines.withTimeoutOrNull(if (known != null) 4_000 else 10_000) {
+                        snapshotFlow { latestPresence?.takeIf { it.usableAsSwapDestination(System.currentTimeMillis()) &&
+                            it.capturedAt > (known?.capturedAt ?: Long.MIN_VALUE) } }.filterNotNull().first()
                     }
-                    if (fix != null) performSwap(chosen, fix.location.copy(isDevicePosition = true))
+                    val fix = newer ?: known?.takeIf { it.usableAsSwapDestination(System.currentTimeMillis()) }
+                    if (fix != null) performSwap(chosen, fix.location.copy(isDevicePosition = true), fix)
                     else askStart(tr("Dein Standort ist gerade nicht verfügbar. Wähle einen Start."))
                 } finally { swapResolving = false }
             }

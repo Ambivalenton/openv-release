@@ -17,7 +17,7 @@ Ohne Konto, Werbung, Tracking-SDKs oder Google Play Services. Favoriten und Eins
 
 Wo funktioniert es? Öpen-V nutzt VRR OpenService mit Schwerpunkt Rhein-Ruhr. Eine vollständige deutschlandweite oder grenzüberschreitende Abdeckung wird nicht zugesichert. Weltweite Ortsuche bedeutet keine weltweite ÖPNV-Auskunft.
 
-Neue Fahrten benötigen Internet. Echtzeitwerte können fehlen; alte Anzeigetafel-Daten sind kein Offline-Fahrplan. Android kann Widget-Aktualisierungen verzögern. Kein Fahrkartenverkauf und keine geprüfte barrierefreie Routenplanung. Die kostenlose gehostete Open-Meteo-API ist für nichtkommerzielle Nutzung begrenzt.
+Neue Fahrten benötigen Internet. Ohne Internet zeigt die App Sollzeiten für deine Haltestellen: aus dem VRR-Fahrplan und aus dem, was du selbst an mehreren Tagen geladen hast – ohne Echtzeit und so gekennzeichnet. Echtzeitwerte können fehlen. Android kann Widget-Aktualisierungen verzögern. Kein Fahrkartenverkauf und keine geprüfte barrierefreie Routenplanung. Die kostenlose gehostete Open-Meteo-API ist für nichtkommerzielle Nutzung begrenzt.
 
 Freie Software unter GPL-3.0-or-later. Unabhängiges Projekt, keine offizielle App eines Verkehrsunternehmens. Die Fahrplanauskunft hängt von externen, teilweise proprietären Hintergrundsystemen ab.
 

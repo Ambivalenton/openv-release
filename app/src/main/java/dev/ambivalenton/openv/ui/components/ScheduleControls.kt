@@ -6,6 +6,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,6 +48,8 @@ import dev.ambivalenton.openv.data.model.AppTheme
 import dev.ambivalenton.openv.data.model.ThemeShape
 import dev.ambivalenton.openv.data.model.TimeMode
 import dev.ambivalenton.openv.data.model.reduceMotion
+import dev.ambivalenton.openv.data.model.spec
+import dev.ambivalenton.openv.data.model.themeLanguage
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.rendering.drawSystemHeader
 import dev.ambivalenton.openv.rendering.systemHeaderForeground
@@ -323,6 +326,9 @@ private val TimeModeMinPadding = 6.dp
     }
 }
 
+/** Build 131 · the manner of the "Jetzt" area's drop shadow. */
+private enum class NowShadow { SOFT, FLAT, HARD }
+
 /** Soft limit: follows [value] closely near zero and approaches ±[reach] without ever hitting a wall. */
 private fun softLimit(value: Float, reach: Float): Float = if (reach <= 0f) 0f else reach * kotlin.math.tanh(value / reach)
 
@@ -385,10 +391,18 @@ private const val SWAY_INERTIA = .13f
         val target = if (open) 1f else 0f
         if (quiet) { body.snapTo(target); label.snapTo(target) }
         else {
-            launch { body.animateTo(target, if (open) motion.fastSpatialSpec<Float>() else motion.defaultSpatialSpec<Float>()) }
+            // Build 131: it flows out like a drop – a little past its length and back – and is drawn in without a bounce.
+            launch { body.animateTo(target, if (open) spring(dampingRatio = .62f, stiffness = 360f) else spring(dampingRatio = 1f, stiffness = 520f)) }
             launch { label.animateTo(target, if (open) motion.defaultSpatialSpec<Float>() else motion.fastSpatialSpec<Float>()) }
         }
     }
+    // Build 131: pressed, the area sinks in a little and its shadow draws together, like a key.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    // With reduced motion it still sinks in (the ripple is replaced), only without the springing back.
+    val press by animateFloatAsState(if (pressed) 1f else 0f,
+        if (quiet) snap() else if (pressed) spring(dampingRatio = .7f, stiffness = 1_400f) else spring(dampingRatio = .45f, stiffness = 520f),
+        label = "schedule-now-press")
     val visuals = LocalAppVisuals.current
     val scheme = MaterialTheme.colorScheme
     val frame = scheme.surfaceContainerHigh
@@ -403,6 +417,23 @@ private const val SWAY_INERTIA = .13f
         WheelLook.MODERN -> lerp(frame.compositeOver(scheme.background), scheme.primary, .16f).copy(alpha = frame.alpha.coerceAtLeast(.92f))
     }
     val ink = if (look == WheelLook.MECHANICAL) Color(0xFFE8C77E) else scheme.primary
+    // Build 131 · a drop shadow in the design's own manner: hard and offset for neo-brutalism and 8-bit, crisp and
+    // tonal for flat designs, soft (tinted for clay and organic forms) everywhere else.
+    val language = visuals.language
+    val shadowKind = when {
+        look != WheelLook.MODERN -> NowShadow.SOFT
+        language == dev.ambivalenton.openv.data.model.DesignLanguage.BRUTAL || language == dev.ambivalenton.openv.data.model.DesignLanguage.PIXEL ||
+            visuals.theme?.themeLanguage == dev.ambivalenton.openv.data.model.ThemeLanguage.NEO_BRUTAL -> NowShadow.HARD
+        visuals.language.spec.shadow == dev.ambivalenton.openv.data.model.LanguageShadow.NONE || visuals.theme?.themeLanguage?.flat == true -> NowShadow.FLAT
+        else -> NowShadow.SOFT
+    }
+    val shadowInk = when (shadowKind) {
+        NowShadow.HARD -> scheme.onSurface
+        NowShadow.FLAT -> lerp(fill, Color.Black, .45f).copy(alpha = .28f)
+        NowShadow.SOFT -> if (language == dev.ambivalenton.openv.data.model.DesignLanguage.CLAY ||
+            visuals.theme?.themeLanguage == dev.ambivalenton.openv.data.model.ThemeLanguage.ORGANIC) lerp(fill, scheme.primary, .5f).copy(alpha = .32f)
+            else Color.Black.copy(alpha = .22f)
+    }
     val rewind = remember { Animatable(0f) }
     val tapScope = rememberCoroutineScope()
     val style = visuals.theme?.shapeStyle ?: ThemeShape.ROUNDED
@@ -443,6 +474,8 @@ private const val SWAY_INERTIA = .13f
                 }
                 val bs = bottomStart.coerceAtMost(bottom - fillet).coerceAtLeast(0f)
                 val be = bottomEnd.coerceAtMost(bottom).coerceAtLeast(0f)
+                // Build 131: while it flows out, the lower edge sags like the front of a drop, then tightens.
+                val sag = if (straight || quiet) 0f else (body.velocity * .006f * size.height).coerceIn(-2.dp.toPx(), 7.dp.toPx())
                 val path = Path().apply {
                     moveTo(right, -overlap)
                     lineTo(left - fillet, -overlap)
@@ -451,11 +484,27 @@ private const val SWAY_INERTIA = .13f
                     if (straight) lineTo(left, fillet) else quadraticTo(left, 0f, left, fillet)
                     lineTo(left, bottom - bs)
                     if (straight) lineTo(left + bs, bottom) else quadraticTo(left, bottom, left + bs, bottom)
-                    lineTo(right - be, bottom)
+                    if (sag == 0f) lineTo(right - be, bottom)
+                    else quadraticTo((left + bs + right - be) / 2f, bottom + 2f * sag, right - be, bottom)
                     if (straight) lineTo(right, bottom - be) else quadraticTo(right, bottom, right, bottom - be)
                     close()
                 }
-                drawPath(path, fill)
+                // The drop shadow first (the frame above hides its upper part), then the area itself.
+                val lift = (1f - .75f * press) * p.coerceIn(0f, 1f)
+                when (shadowKind) {
+                    NowShadow.HARD -> translate(3.dp.toPx() * lift, 3.dp.toPx() * lift) { drawPath(path, shadowInk) }
+                    NowShadow.FLAT -> translate(0f, 2.dp.toPx() * lift) { drawPath(path, shadowInk) }
+                    NowShadow.SOFT -> for (k in 1..6) translate(k * .25.dp.toPx() * lift, k * .8.dp.toPx() * lift) {
+                        drawPath(path, shadowInk.copy(alpha = shadowInk.alpha / (k + 1.5f)))
+                    }
+                }
+                translate(press * 1.dp.toPx(), press * 1.5.dp.toPx()) {
+                    if (look == WheelLook.MODERN && shadowKind != NowShadow.FLAT)
+                        drawPath(path, Brush.verticalGradient(listOf(lerp(fill, Color.White, .07f), fill, lerp(fill, Color.Black, .04f)),
+                            startY = 0f, endY = bottom.coerceAtLeast(1f)))
+                    else drawPath(path, fill)
+                    if (shadowKind == NowShadow.HARD) drawPath(path, shadowInk, style = Stroke(2.dp.toPx()))
+                }
             }
             this@drawWithContent.drawContent()
         }
@@ -473,7 +522,9 @@ private const val SWAY_INERTIA = .13f
                     alpha = (t * 1.6f).coerceIn(0f, 1f)
                     transformOrigin = TransformOrigin(.5f, 0f)
                 }
-                .clickable(enabled = open, role = Role.Button, onClickLabel = tr("Jetzt abfahren")) {
+                .graphicsLayer { translationX = press * 1.dp.toPx(); translationY = press * 1.5.dp.toPx() }
+                .clickable(interactionSource = interaction, indication = null, enabled = open, role = Role.Button,
+                    onClickLabel = tr("Jetzt abfahren")) {
                     // Build 124: the clock shows the current time again; while the rollers spool back, its minute
                     // hand winds back once round the face and settles on the current minute with a small swing.
                     if (!quiet) tapScope.launch { rewind.snapTo(360f); rewind.animateTo(0f, spring(dampingRatio = .62f, stiffness = 170f)) }

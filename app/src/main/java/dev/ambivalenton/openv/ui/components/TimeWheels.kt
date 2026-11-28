@@ -184,6 +184,19 @@ fun rollerSkin(theme: AppTheme?): RollerSkin {
     }
 }
 
+/**
+ * Build 131 · a roller that has reached its value while others still turn rocks like a clockwork's escapement: a
+ * quick nudge forward, a smaller one back, again and again while [busy]; then it settles exactly on [rest]. The
+ * nudges stay well inside one row, so the value shown never changes.
+ */
+internal suspend fun escapement(roller: RollerState, rest: Float, busy: () -> Boolean) {
+    while (busy()) {
+        roller.position.animateTo(rest + .09f, tween(60, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+        roller.position.animateTo(rest - .05f, tween(90, easing = FastOutSlowInEasing))
+    }
+    if (abs(roller.position.value - rest) > .001f) roller.position.animateTo(rest, spring(dampingRatio = .5f, stiffness = 700f))
+}
+
 /** One roller: its visual position (unbounded index), its labels and what a value means for TalkBack. */
 @Stable internal class RollerState(start: Float) {
     val position = Animatable(start)
@@ -270,11 +283,26 @@ internal fun dayRollerLabel(index: Int, today: LocalDate, todayWord: String, tom
         val from = committed
         committed = target
         if (rewind && !quiet) {
-            // Spool back: every roller runs the whole way back, the minute fastest.
+            // Build 131 · back to "now": every roller turns only its own way back (the shortest), not the whole span
+            // in minutes. A roller that was not changed – or is back already – rocks gently like the escapement of a
+            // clockwork until the larger units have arrived; then all come to rest together.
+            val dayTo = (target / 1440).toFloat()
+            val hourTo = nearestIndex(hour.position.value, (target % 1440) / 60, 24).toFloat()
+            val minuteTo = nearestIndex(minute.position.value, target % 60, 60).toFloat()
             kotlinx.coroutines.coroutineScope {
-                launch { minute.position.animateTo(minute.position.value + (target - from), tween(820, easing = FastOutSlowInEasing)) }
-                launch { hour.position.animateTo(hour.position.value + ((target / 60) - (from / 60)), tween(780, easing = FastOutSlowInEasing)) }
-                launch { day.position.animateTo((target / 1440).toFloat(), spring(dampingRatio = .6f, stiffness = 240f)) }
+                val dayRun = launch {
+                    if (abs(day.position.value - dayTo) > .01f) day.position.animateTo(dayTo, spring(dampingRatio = .7f, stiffness = 220f))
+                }
+                val hourRun = launch {
+                    val steps = abs(hour.position.value - hourTo)
+                    if (steps > .01f) hour.position.animateTo(hourTo, tween((260 + 70 * steps).roundToInt().coerceAtMost(1_100), easing = FastOutSlowInEasing))
+                    escapement(hour, hourTo) { dayRun.isActive }
+                }
+                launch {
+                    val steps = abs(minute.position.value - minuteTo)
+                    if (steps > .01f) minute.position.animateTo(minuteTo, tween((220 + 22 * steps).roundToInt().coerceAtMost(800), easing = FastOutSlowInEasing))
+                    escapement(minute, minuteTo) { hourRun.isActive || dayRun.isActive }
+                }
             }
             tick(strong = true)
         } else follow(target)

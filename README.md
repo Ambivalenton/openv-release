@@ -34,6 +34,7 @@ Version 1.0 ist fertig und im Alltag in Gebrauch. Die Veröffentlichung bei Goog
 - **Balkendiagramm**, das kommende und gerade verpasste Verbindungen nebeneinanderstellt
 - **Anzeigetafel** und Widgets für den Startbildschirm
 - **Reisebegleitung** für eine laufende Fahrt mit Hinweisen zu Umstiegen und Alternativen
+- **Gemerkter Fahrplan:** Abfahrten und Verbindungen, die man selbst an mehreren Tagen geladen hat, bleiben ohne Internet als Sollzeiten sichtbar – nur auf dem Gerät, ohne zusätzliche Abrufe
 - Deutsch und Englisch, helles und dunkles Design, große Schrift, TalkBack
 
 Die Fahrplandaten kommen von **VRR OpenService**, die Auskunft deckt damit Rhein-Ruhr ab. Ein Haltestellenverzeichnis für ganz Deutschland ist offline in der App enthalten. Rund 600 automatisierte Tests laufen bei jeder Änderung.

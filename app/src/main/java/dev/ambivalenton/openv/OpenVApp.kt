@@ -67,6 +67,7 @@ class OpenVApp : Application() {
                             single { GeocodingRepository(get()) }
                             single { RegularRouteMemory(get<android.content.Context>()) }
                             single { RegionalTimetable(get<android.content.Context>()) }
+                            single { LearnedTimetable(get<android.content.Context>()) }
                             single { StaticStopCatalog(get<android.content.Context>()) }
                             single { TransitProviderFactory(get()) }
                             single { OverviewRepository(get<TransitProviderFactory>()::get) }
@@ -79,6 +80,7 @@ class OpenVApp : Application() {
                                     get<TransitProviderFactory>()::get,
                                     { tracker.focusIsOpen },
                                     get<RegionalTimetable>(),
+                                    get<LearnedTimetable>(),
                                 )
                             }
                             single { WidgetUpdater(get()) }
@@ -88,7 +90,7 @@ class OpenVApp : Application() {
                                 OverviewViewModel(get(), get(), get<DeviceLocationProvider>(), weather = get<WeatherRepository>())
                             }
                             viewModel {
-                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get())
+                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get())
                             }
                         }
                     )

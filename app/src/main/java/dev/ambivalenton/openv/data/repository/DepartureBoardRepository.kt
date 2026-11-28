@@ -129,6 +129,8 @@ class DepartureBoardRepository(
     private val paused: () -> Boolean,
     /** Build 129: planned departures of the person's stations when no live answer comes. */
     private val timetable: RegionalTimetable? = null,
+    /** Build 131: remembers the boards loaded here and stands in for stations without a shipped timetable. */
+    private val learned: LearnedTimetable? = null,
 ) {
     constructor(locations: LocationRepository, providerFor: (AppSettings) -> TransitRepository) :
         this(locations, providerFor, { false })
@@ -200,6 +202,8 @@ class DepartureBoardRepository(
                 // Departures only: no connections, no favourite pairs and no network plan nodes.
                 val rows =
                     provider.departures(nearest,wanted)
+                        // Build 131: remembered exactly as loaded – every row, before this board's own filters.
+                        .also { loaded -> if (state.settings.learnTimetable) learned?.observeDepartures(nearest, loaded) }
                         .filter {
                             it.time >= now - 60_000 &&
                                 it.lineType in state.settings.board.products &&
@@ -225,8 +229,16 @@ class DepartureBoardRepository(
                         else DepartureBoardState(configurationKey = key)
                     // Build 129: the last live rows that are still ahead, then the local timetable.
                     val stop = chosen ?: retained.stop ?: activeBoardSelection(state)
+                    // The shipped regional timetable where it knows the station, else what the person's own earlier boards
+                    // and searches taught (Build 131).
+                    var remembered = false
                     val planned = stop?.let { place ->
-                        try { timetable?.departures(place, now - 60_000, wanted, state.settings.board.products) }
+                        try {
+                            timetable?.departures(place, now - 60_000, wanted, state.settings.board.products).orEmpty().ifEmpty {
+                                if (!state.settings.learnTimetable) emptyList()
+                                else learned?.departures(place, now - 60_000, wanted, state.settings.board.products).orEmpty().also { remembered = it.isNotEmpty() }
+                            }
+                        }
                         catch (c: CancellationException) { throw c } catch (_: Exception) { null }
                     }.orEmpty().filter { state.settings.includeLongDistance || !isLongDistance(it.lineType, it.lineName) }
                     val live = retained.departures.takeIf { retained.stop?.let(::boardLocationKey) == stop?.let(::boardLocationKey) }.orEmpty()
@@ -235,6 +247,7 @@ class DepartureBoardRepository(
                             stop = stop ?: retained.stop,
                             departures = if (planned.isEmpty()) retained.departures else mergeScheduledDepartures(live, planned, now),
                             scheduled = planned.isNotEmpty(),
+                            learned = planned.isNotEmpty() && remembered,
                             error = e.message ?: tr("Abfahrten konnten nicht geladen werden."),
                             errorKind = transitFailure(e).kind.name,
                         )

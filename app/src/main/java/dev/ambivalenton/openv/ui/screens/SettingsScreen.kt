@@ -135,6 +135,8 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             TextButton({provider=true}) {Text(tr("Fahrplandienst wählen"))}
                             TextButton({services=true}) {Text(tr("Server, Ortssuche & Karten"))}
                             TextButton(vm::clearHistory) {Text(tr("Suchverlauf löschen"))}
+                            // Build 131: the remembered timetable – on/off, what it holds, delete.
+                            LearnedTimetableSettings(settings.learnTimetable, vm::setLearnTimetable, vm::clearLearnedTimetable, vm::learnedCounts)
                             // Build 117: own punctuality reports (reliability estimate), local only.
                             if(!ui.store.reliability.isEmpty)TextButton(vm::clearPunctuality,Modifier.testTag("clear-punctuality")) {
                                 Text(tr("Eigene Pünktlichkeitsangaben löschen (%1\$s)",ui.store.reliability.reports))}

@@ -89,4 +89,9 @@ data class AppSettings(
     val plannerMode: Boolean = false,
     /** The favourites' lines are shown as a list instead of the network plan. */
     val favoriteListView: Boolean = false,
+    /**
+     * Build 131 · "Fahrpläne merken": the timetable part of departures and connections the person loaded is kept on
+     * the device (LearnedTimetable) and shown without a connection. Off deletes what was remembered.
+     */
+    val learnTimetable: Boolean = true,
 )

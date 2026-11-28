@@ -42,13 +42,14 @@ Direct requests expose the IP address, time, requested resource and technical he
 
 ## 5 · Sessions and caches
 
-The active journey is stored privately with sections, times, confirmed progress, dismissed alternatives and shown notices. Up to 24 observed stop/departure events can inform local predictions. At most 16 recent telemetry readings from two minutes are held only in RAM. Up to eight closed/replaced journeys with the last reliable position can remain recoverable for six hours while usable; expired entries are removed on the next load/save. Clearing search history also clears recoverable journeys and the connection cache.
+The active journey is stored privately with sections, times, confirmed progress, dismissed alternatives and shown notices. Up to 24 observed stop/departure events can inform local predictions. At most 16 recent telemetry readings from two minutes are held only in RAM. Up to eight closed/replaced journeys with the last reliable position can remain recoverable for six hours while usable; expired entries are removed on the next load/save. Clearing search history also clears recoverable journeys, the connection cache and the remembered timetable.
 
 | Cache | Limit |
 | --- | --- |
 | Connection views | Eight views, 30 minutes and 8 MiB in private cache; clearing search history removes these. |
 | Repeated direct-journey searches | Up to 64 local entries with a hashed search key, hashed timetable pattern, boarding-stop ID, count and last check. Inactive after 48 hours, pruned on the next write after 14 days, and removed when the connection cache is cleared. |
 | Personal timetable | Extract of the bundled VRR timetable for at most 24 own stops (favourites, departure list, chosen start, places searched in the last 30 days), at most 8 MiB. Holds only timetable data and the list of these stops, no location or live data. A stop that no longer belongs is removed with the next rebuild. |
+| Remembered timetable | Only the planned times from departure boards and connections you loaded anyway: stop ID, line, direction, platform, kind of service day and time, plus up to 400 shown connections with start and destination as in the search history. A GPS fix or map point is kept only as its stop and the length of the walk, not as a place. No live data, no extra request. Entries appear only once loaded on two days; unseen ones step back after six weeks and are deleted after four months, at most 20,000 departures. On this device only, not in backups or exports. Switch off under Info & help → Services & data → "Remember timetables"; switching off, "Delete remembered timetable" and clearing search history remove everything. |
 | HTTP responses | 20 MiB, following server caching rules. Android can remove the cache. |
 | Walking-map tiles | 32 MiB on disk and 16 MiB in RAM; server expiry, otherwise seven days. MapLibre has an additional map cache. |
 | Detailed walking routes | 32 entries for up to 24 hours in RAM; requests use HTTP no-store. |

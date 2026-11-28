@@ -106,8 +106,14 @@ fun ResultsScreen(
     val trips = remember(allTrips, removed) { allTrips.filter { it.id !in removed } }
     val timetableSource=if (ui.showingRegionalPlan) {
         val checked=ui.regionalBoardAt
-        if (checked==null) tr("Direktfahrten laut VRR-Sollfahrplan · ohne Echtzeit")
-        else tr("VRR-Sollfahrplan · Abfahrten geprüft um %1\$s Uhr",clockTime(checked))
+        // Build 131: remembered connections say so; they come from the person's own earlier searches.
+        val shown=ui.regionalResults?.second.orEmpty()
+        val remembered=shown.any { it.source==dev.ambivalenton.openv.data.repository.LEARNED_TRIP_SOURCE }
+        val official=shown.any { it.source!=dev.ambivalenton.openv.data.repository.LEARNED_TRIP_SOURCE }
+        if (checked!=null) tr("VRR-Sollfahrplan · Abfahrten geprüft um %1\$s Uhr",clockTime(checked))
+        else if (remembered && official) tr("VRR-Sollfahrplan und gemerkte Verbindungen · ohne Echtzeit")
+        else if (remembered) tr("Gemerkt aus deinen Suchen · ohne Echtzeit")
+        else tr("Direktfahrten laut VRR-Sollfahrplan · ohne Echtzeit")
     } else null
     val selected = allTrips.firstOrNull { it.id == selectedId }
     // H08: small search parameters survive the process; after a restart they reopen the search.

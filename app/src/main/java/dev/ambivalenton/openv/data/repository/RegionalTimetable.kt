@@ -295,7 +295,7 @@ class RegionalTimetable(context: Context) {
             val leg = TripSegment(id,query.origin,query.destination,ride.dep,ride.arr,ride.product,ride.line,
                 direction=ride.direction,stops=stops,departurePlatform=ride.departurePlatform,arrivalPlatform=ride.arrivalPlatform,
                 departureSource=TimeSource.PLANNED,arrivalSource=TimeSource.PLANNED)
-            Trip(id,listOf(leg),"VRR GTFS",feed.published)
+            Trip(id,listOf(leg),REGIONAL_TRIP_SOURCE,feed.published)
         }.filter { it.matchesTransportFilter(query.transportFilter) }.take(6).sortedBy { it.startTime }.toList()
     }
 }

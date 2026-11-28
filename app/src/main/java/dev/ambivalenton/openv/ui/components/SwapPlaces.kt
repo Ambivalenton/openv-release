@@ -31,6 +31,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import dev.ambivalenton.openv.data.model.DevicePresence
 import dev.ambivalenton.openv.data.model.Location
 import dev.ambivalenton.openv.data.model.LocationKind
 import dev.ambivalenton.openv.data.model.clockTime
@@ -53,15 +54,32 @@ sealed interface SwapPlan {
     data object NeedsStart : SwapPlan
 }
 
-fun swapPlan(destination: Location?, start: Location?, now: Long): SwapPlan {
+fun swapPlan(destination: Location?, start: Location?, now: Long, fixAt: Long = now, approximate: Boolean = false): SwapPlan {
     val target = destination?.takeIf { it.routable && !it.isDevicePosition } ?: return SwapPlan.NeedsDestination
     val from = start?.takeIf { it.routable || it.hasCoordinates } ?: return SwapPlan.NeedsStart
+    // Build 131: named after the moment of the fix it comes from; a coarse fix says so.
     val fixed = if (!from.isDevicePosition) from
-        else if (from.hasCoordinates) Location(tr("Standort um %1\$s Uhr", clockTime(now)), latitude = from.latitude, longitude = from.longitude,
-            kind = LocationKind.COORDINATE)
+        else if (from.hasCoordinates) Location(if (approximate) tr("Ungefährer Standort um %1\$s Uhr", clockTime(fixAt))
+            else tr("Standort um %1\$s Uhr", clockTime(fixAt)), latitude = from.latitude, longitude = from.longitude, kind = LocationKind.COORDINATE)
         else return SwapPlan.NeedsStart
     return SwapPlan.Swap(newStart = target, newDestination = fixed)
 }
+
+/** Build 131 · how old and how coarse a device position may be to become the destination of a swap. */
+const val SWAP_POSITION_MAX_AGE_MILLIS = 30 * 60_000L
+const val SWAP_POSITION_MAX_ACCURACY_METERS = 3_000f
+/** A position counts as approximate (and is called so) beyond this accuracy. */
+const val SWAP_POSITION_PRECISE_METERS = 100f
+
+/**
+ * Build 131 · whether the device position can become the destination when start and destination change sides.
+ * A destination needs far less precision than a start (the start decides the first walk, the destination only
+ * the area to arrive in), so a coarse fix (indoors, approximate location) or one from the last half hour will do –
+ * swapping "to where I am now" is one of the main uses of the button, also for a later trip.
+ */
+fun DevicePresence.usableAsSwapDestination(now: Long): Boolean =
+    location.hasCoordinates && accuracyMeters.isFinite() && accuracyMeters in 0f..SWAP_POSITION_MAX_ACCURACY_METERS &&
+        now - capturedAt in 0..SWAP_POSITION_MAX_AGE_MILLIS
 
 /**
  * 2.3: free text is used for a swap only when the place search resolves it unambiguously: a single

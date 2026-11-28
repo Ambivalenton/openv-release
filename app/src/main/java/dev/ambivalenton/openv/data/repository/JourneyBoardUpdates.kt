@@ -30,7 +30,7 @@ internal fun upcomingBoardStops(rows: List<Trip>, now: Long): List<Location> =
 private val regionalBrand = Regex("""\s*\(RRX\)\s*$""",RegexOption.IGNORE_CASE)
 private val platformSuffix = Regex("""\s+(?:Bstg|Gleis)\s+.*$""",RegexOption.IGNORE_CASE)
 internal fun boardLine(value:String)=value.replace(regionalBrand,"").filterNot(Char::isWhitespace).uppercase(Locale.ROOT)
-private fun boardDirection(value:String)=value.replace(platformSuffix,"").filter(Char::isLetterOrDigit).lowercase(Locale.ROOT)
+internal fun boardDirection(value:String)=value.replace(platformSuffix,"").filter(Char::isLetterOrDigit).lowercase(Locale.ROOT)
 
 private fun sameBoardStop(a: Location, b: Location): Boolean =
     (a.id != null && a.id == b.id && a.provider == b.provider) ||

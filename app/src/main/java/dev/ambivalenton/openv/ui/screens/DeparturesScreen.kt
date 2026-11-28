@@ -343,7 +343,7 @@ private fun DepartureStationCard(
                     // Build 129: rows of the own timetable say so; "Nur Fahrplan" marks each of them.
                     if (board != null && board.scheduled && (board.rows.error != null || board.rows.loading))
                         Text(
-                            tr("VRR-Sollfahrplan · ohne Echtzeit"),
+                            if (board.learned) tr("Gemerkt aus deinen Abfragen · ohne Echtzeit") else tr("VRR-Sollfahrplan · ohne Echtzeit"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

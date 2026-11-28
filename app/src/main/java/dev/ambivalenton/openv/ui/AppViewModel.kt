@@ -36,6 +36,8 @@ data class StationBoard(
     val canLoadMore: Boolean = false,
     /** Build 129: the rows (or some of them) come from the person's local timetable, without live data. */
     val scheduled: Boolean = false,
+    /** Build 131: those rows were remembered from the person's own earlier boards and searches. */
+    val learned: Boolean = false,
 )
 
 data class AppUiState(
@@ -100,6 +102,8 @@ class AppViewModel(
     private val personalDesigns:PersonalDesignRepository?=null,
     private val timetable:RegionalTimetable?=null,
     private val regularRoutes:RegularRouteMemory?=null,
+    /** Build 131: the timetable remembered from what the person loaded (departures and connections). */
+    private val learned:LearnedTimetable?=null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(AppUiState())
     val state = mutable.asStateFlow()
@@ -170,6 +174,17 @@ class AppViewModel(
         viewModelScope.launch {
             journeyCache.initialize()
             journeyCache.entries.collect {entries->mutable.update {it.copy(cachedSearches=entries)}}
+        }
+        // Build 131: the connections a search showed are remembered as loaded – live answers only (no regional or
+        // remembered plan), once they have settled; nothing here asks the timetable service for anything.
+        if (learned != null) viewModelScope.launch {
+            state.map { ui -> ui.query to (ui.trips.value.orEmpty() + ui.historicalTrips.takeIf { ui.historicalQuery == ui.query }.orEmpty()) }
+                .distinctUntilChanged()
+                .collectLatest { (query, trips) ->
+                    if (query == null || trips.isEmpty() || !mutable.value.store.settings.learnTimetable) return@collectLatest
+                    delay(1_500)
+                    learned.observeJourneys(query, trips)
+                }
         }
         // K02: a store that cannot be read shows the recovery screen; the collector below waits for a
         // repaired store instead of ending, so a successful import or reload reaches this view model.
@@ -453,12 +468,15 @@ class AppViewModel(
             var answered = false
             val generation=cacheGeneration
             val plan = if (cached == null && saved.settings.efaEndpoint.trimEnd('/') == TimetableServices.vrr.endpoint.trimEnd('/') &&
-                TimetableServices.active == TimetableServices.vrr && timetable != null) async {
-                val rows = timetable.direct(query)
+                TimetableServices.active == TimetableServices.vrr && timetable != null) async { timetable.direct(query) } else null
+            // Build 131: connections remembered from the person's own earlier searches – any timetable service.
+            val remembered = if (cached == null && learned != null && saved.settings.learnTimetable) async { learned.journeys(query) } else null
+            // Both are local reads: shown at once while the live answer is on its way, and kept when it fails.
+            val preview = if (plan != null || remembered != null) launch {
+                val rows = mergePlannedJourneys(plan?.await().orEmpty(), remembered?.await().orEmpty())
                 if (!answered && rows.isNotEmpty()) mutable.update {
                     if (it.query == query && it.trips.value.isNullOrEmpty()) it.copy(regionalResults=query to rows) else it
                 }
-                rows
             } else null
             if (plan != null && regularRoutes?.candidate(query,saved.settings,System.currentTimeMillis()) == true) {
                 val scheduled=plan.await()
@@ -468,6 +486,8 @@ class AppViewModel(
                     val confirmed=try { providers.get(saved.settings).verifyDirectDepartures(query,scheduled,stop) }
                         catch (e:CancellationException) { throw e } catch (_:Exception) { null }
                     if (confirmed != null && generation==cacheGeneration) {
+                        // The board-checked plan wins; an unchecked preview must not replace it afterwards.
+                        preview?.cancel(); remembered?.cancel()
                         regularBoard=stop
                         fullSearchAt=System.currentTimeMillis()
                         boardCheckedAt=fullSearchAt
@@ -494,18 +514,19 @@ class AppViewModel(
                     if (generation==cacheGeneration && scheduled.isNotEmpty())
                         regularRoutes?.observe(query,saved.settings,scheduled,live,System.currentTimeMillis())
                 } else plan?.cancel()
+                remembered?.cancel(); preview?.cancel()
             } catch (_:AlreadyAtDestinationException) {
                 answered = true
-                plan?.cancel()
+                plan?.cancel(); remembered?.cancel(); preview?.cancel()
                 mutable.update { it.copy(sameLocationMessage=arrivalHumor.next(),journeyWindow=null,regionalResults=null,
                     trips=LoadState(emptyList(),updatedAt=System.currentTimeMillis()),staleTripIds=emptySet(),activeCacheId=null) }
             } catch (e:CancellationException) { throw e }
             catch (e:Exception) {
                 if ((e as? TransitException)?.kind in setOf(FailureKind.NO_CONNECTION,FailureKind.NO_COVERAGE)) {
                     answered=true
-                    plan?.cancel()
+                    plan?.cancel(); remembered?.cancel(); preview?.cancel()
                     mutable.update { it.copy(regionalResults=null) }
-                } else plan?.join()
+                } else preview?.join()
                 throw e
             }
         }
@@ -1086,6 +1107,7 @@ class AppViewModel(
         try {
             for (stop in stops) {
                 val rows=withContext(FreshTransitResponse + transitRequestBudget(2)) { provider.departures(stop,30) }
+                if (ui.store.settings.learnTimetable) learned?.observeDepartures(stop, rows)
                 if (batchPager !== pager || mutable.value.query != query || cacheGeneration != generation) return
                 val window=pager.applyBoardDepartures(rows,System.currentTimeMillis())
                 if (batchPager !== pager || cacheGeneration != generation) return
@@ -1202,13 +1224,19 @@ class AppViewModel(
             }
     }
 
-    /** Build 129: planned departures of one of the person's own stations; local, never a request. */
-    private suspend fun plannedBoard(stop: Location, limit: Int): List<Departure> {
-        val source = timetable ?: return emptyList()
+    /**
+     * Build 129/131: planned departures without a request: the shipped regional timetable where it knows the station,
+     * else the departures remembered from the person's own earlier boards and searches (second: remembered).
+     */
+    private suspend fun plannedBoard(stop: Location, limit: Int): Pair<List<Departure>, Boolean> {
         val settings = mutable.value.store.settings
-        val rows = try { source.departures(stop, System.currentTimeMillis() - 60_000, limit) }
+        val from = System.currentTimeMillis() - 60_000
+        val official = try { timetable?.departures(stop, from, limit).orEmpty() }
             catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
-        return rows.filter { settings.includeLongDistance || !isLongDistance(it.lineType, it.lineName) }
+        val remembered = if (official.isNotEmpty() || !settings.learnTimetable) emptyList()
+            else try { learned?.departures(stop, from, limit).orEmpty() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+        val rows = official.ifEmpty { remembered }.filter { settings.includeLongDistance || !isLongDistance(it.lineType, it.lineName) }
+        return rows to (official.isEmpty() && rows.isNotEmpty())
     }
 
     /**
@@ -1253,7 +1281,7 @@ class AppViewModel(
                         ?: StationBoard(key, title, place)
                 // Build 129: one of the person's own stations shows its planned departures at once;
                 // the live answer then takes their place.
-                val instant = if (current.rows.value == null) plannedBoard(current.stop ?: place, demand) else emptyList()
+                val (instant, instantLearned) = if (current.rows.value == null) plannedBoard(current.stop ?: place, demand) else emptyList<Departure>() to false
                 mutable.update {
                     it.copy(
                         boards =
@@ -1263,6 +1291,7 @@ class AppViewModel(
                                         rows = current.rows.copy(value = instant.ifEmpty { current.rows.value }, loading = true, error = null),
                                         requestedLimit = demand,
                                         scheduled = instant.isNotEmpty() || current.scheduled,
+                                        learned = if (instant.isNotEmpty()) instantLearned else current.learned,
                                     ))
                     )
                 }
@@ -1285,6 +1314,8 @@ class AppViewModel(
                                 cached?.second
                                     ?: provider.departures(stop, demand).also {
                                         departureCache[cacheKey] = System.currentTimeMillis() to it
+                                        // Build 131: a board the person opened is remembered as loaded (all rows, planned values only).
+                                        if (saved.settings.learnTimetable) learned?.observeDepartures(stop, it)
                                     }
                             Triple(
                                 stop,
@@ -1309,6 +1340,7 @@ class AppViewModel(
                                         current.copy(
                                             stop = pair.first,
                                             scheduled = false,
+                                            learned = false,
                                             requestedLimit = demand,
                                             canLoadMore = pair.third,
                                             rows =
@@ -1323,10 +1355,10 @@ class AppViewModel(
                     throw e
                 } catch (e: Exception) {
                     // Build 129: what is known stays: the last live rows still ahead, then the own timetable.
-                    val planned = plannedBoard(mutable.value.boards[key]?.stop ?: current.stop ?: place, demand)
+                    val (planned, plannedLearned) = plannedBoard(mutable.value.boards[key]?.stop ?: current.stop ?: place, demand)
                     mutable.update { state ->
                         val board = state.boards[key] ?: current
-                        val live = board.rows.value.orEmpty().filterNot { it.id.startsWith("gtfs-") }
+                        val live = board.rows.value.orEmpty().filterNot { it.id.startsWith("gtfs-") || it.id.startsWith("learned-") }
                         state.copy(
                             boards =
                                 state.boards +
@@ -1340,6 +1372,7 @@ class AppViewModel(
                                                     error = errorText(e),
                                                 ),
                                             scheduled = planned.isNotEmpty() || board.scheduled,
+                                            learned = if (planned.isNotEmpty()) plannedLearned else board.learned,
                                         ))
                         )
                     }
@@ -1472,12 +1505,28 @@ class AppViewModel(
 
     /** M07: the search history, and only on request also the saved journeys of the cache. */
     fun clearHistory(alsoCache: Boolean = true) = mutate {
-        if (alsoCache) clearJourneyCache()
+        if (alsoCache) { clearJourneyCache(); learned?.clear() }
         preferences.clearHistory()
         messages.send(if (alsoCache) tr("Suchverlauf und zwischengespeicherte Fahrten gelöscht") else tr("Suchverlauf gelöscht"))
     }
 
     fun updateWidgets() = mutate { Unit }
+
+    /** Build 131: "Fahrpläne merken" on or off; off deletes what was remembered. */
+    fun setLearnTimetable(enabled: Boolean) {
+        settings { it.copy(learnTimetable = enabled) }
+        if (!enabled) viewModelScope.launch { learned?.clear() }
+    }
+
+    fun clearLearnedTimetable() {
+        viewModelScope.launch {
+            learned?.clear()
+            messages.send(tr("Gemerkter Fahrplan gelöscht"))
+        }
+    }
+
+    /** Remembered departures and connections that are confirmed (shown in the settings). */
+    suspend fun learnedCounts(): Pair<Int, Int> = learned?.counts() ?: (0 to 0)
 
     fun loadMoreBoard(key: String, title: String, place: Location) {
         val current = mutable.value.boards[key] ?: return

@@ -22,4 +22,6 @@ data class DepartureBoardState(
     val requestedRows:Int=8,
     /** Build 129: without a live answer the rows continue from the person's local timetable. */
     val scheduled:Boolean=false,
+    /** Build 131: those rows come from the remembered timetable (the person's own earlier boards and searches). */
+    val learned:Boolean=false,
 )

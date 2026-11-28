@@ -17,7 +17,7 @@ No account, ads, tracking SDKs or Google Play Services. Saved places and setting
 
 Where does it work? Öpen-V uses VRR OpenService, focused on Rhine-Ruhr. Complete German or cross-border coverage is not guaranteed. Worldwide place search does not imply worldwide transit routing.
 
-New journeys need internet. Realtime data may be missing; old board departures are not an offline timetable. Android may delay widget updates. No ticket sales or verified accessible-route planning. Open-Meteo’s free hosted API is limited to non-commercial use.
+New journeys need internet. Offline, the app shows planned times for your stops: from the VRR timetable and from what you loaded yourself on several days – without realtime data and marked as such. Realtime data may be missing. Android may delay widget updates. No ticket sales or verified accessible-route planning. Open-Meteo’s free hosted API is limited to non-commercial use.
 
 Free software under GPL-3.0-or-later. An independent project, not an official transport operator app. Transit results rely on external, partly proprietary upstream systems.
 
