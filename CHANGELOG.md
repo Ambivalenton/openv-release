@@ -1,6 +1,6 @@
 # Änderungen
 
-Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning](https://semver.org/lang/de/); kleine Folgeversionen zählen seit 1.2.0.1 in einer vierten Stelle. In Klammern steht der Android-`versionCode`.
+Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning](https://semver.org/lang/de/); kleine Folgeversionen zählen seit 1.2.0.1 in einer vierten Stelle von 0 bis 9, danach rückt die dritte weiter (nach 1.2.0.11 folgt 1.2.1.0, dann 1.2.1.1 …). In Klammern steht der Android-`versionCode`.
 
 ## [Unveröffentlicht]
 

@@ -5,7 +5,7 @@ Verbindliche Arbeitsregeln: @PROJEKTREGELN.md
 
 ## Stand und Identität
 
-- Paket `dev.ambivalenton.openv`; `versionCode`/`versionName` in `app/build.gradle.kts` (öffentlicher Start: 100 / 1.0.0).
+- Paket `dev.ambivalenton.openv`; `versionCode`/`versionName` in `app/build.gradle.kts` (öffentlicher Start: 100 / 1.0.0). Kleine Folgeversionen in der vierten Stelle von 0 bis 9, danach rückt die dritte weiter: nach 1.2.0.11 (131) kommt 1.2.1.0, dann 1.2.1.1 usw.
 - Kotlin 2.3.21, Jetpack Compose (Material 3 Expressive), AGP 8.13.2, Gradle 8.13 (Wrapper), compile/targetSdk 36, minSdk 26, Java-Ziel 17.
 - Eine einzige Variante, keine Product Flavors. Build-Typen: `debug`, `preview` („Öpen-V · Vorschau“, `dev.ambivalenton.openv.next`), `release`.
 - Quellcode: `app/src/main/java/dev/ambivalenton/openv/`, Tests: `app/src/test/`. Architektur: `docs/architecture.md`.

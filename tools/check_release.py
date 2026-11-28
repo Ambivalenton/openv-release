@@ -24,6 +24,11 @@ check(code is not None and int(code[1]) >= 100, 'Missing or invalid versionCode'
 # Build 121: small follow-up versions count in a fourth place (1.2.0.1, 1.2.0.2, …).
 check(name is not None and re.fullmatch(r'\d+\.\d+\.\d+(\.\d+)?', name[1]) is not None, 'versionName must look like 1.2.3 or 1.2.3.4')
 version_code = code[1] if code else '0'
+# The fourth place runs from 0 to 9, then the third place counts on: 1.2.0.9 → 1.2.1.0 → 1.2.1.1 (1.2.0.10 and 1.2.0.11,
+# builds 130/131, came before this rule).
+if name and int(version_code) > 131:
+    parts = name[1].split('.')
+    check(len(parts) < 4 or len(parts[3]) == 1, f'versionName {name[1]}: the fourth place runs from 0 to 9, after x.y.z.9 comes x.y.(z+1).0')
 check('productFlavors' not in build, 'The app has one edition; product flavours are not used')
 
 # Free software only: no proprietary location, analytics or ad SDKs.
