@@ -18,15 +18,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
@@ -38,6 +33,7 @@ import dev.ambivalenton.openv.ui.theme.LocalAppSettings
 import dev.ambivalenton.openv.ui.theme.appCorner
 import dev.ambivalenton.openv.ui.tutorial.LocalTutorialSurfaceActive
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import kotlin.math.*
 
 /** Build 133 · one place of the planner's route on its map. [number] counts the stops (0 for start and destination). */
@@ -71,19 +67,28 @@ internal fun plannerArc(a: Offset, b: Offset): Path = Path().apply {
     moveTo(a.x, a.y); quadraticTo(mid.x + bend.x, mid.y + bend.y, b.x, b.y)
 }
 
-private class PlannerPin(val id: Long) {
-    val elevation = Animatable(0f)
-    val out = Animatable(PIN_REST_OUT)
-    val squash = Animatable(1f)
+/** How long a dashed arc takes to reach the next place, ms; the place appears when it arrives. */
+private const val PLANNER_ARC_MILLIS = 420L
+
+/** A place's symbol: how far it has grown in (0..1, springing past 1) and the ring it sends out on landing. */
+private class PlannerMarkerMotion {
+    val appear = Animatable(0f)
     val ripple = Animatable(1f)
 }
 
+/** A symbol leaving the map (its place removed or moved): it shrinks away where it stood. */
+private class PlannerLeaving(val place: PlannerMapPlace, val shrink: Animatable<Float, AnimationVector1D>)
+
+/** A dashed arc that is no longer part of the route, fading where it was. */
+private class PlannerFadingArc(val from: MapPoint, val to: MapPoint, val alpha: Animatable<Float, AnimationVector1D>)
+
 /**
- * Build 133 · the planner's map: every place of the route as a push pin and the way between them. A pin that is
- * added is knocked into the sheet; one that leaves pops out and falls off. Between the places a dashed arc grows
- * first (only the direction), and once the next connection of the route is known its real path is drawn from the
- * start to the destination, rides in their line's colour, walks dotted. The view glides to keep all of it in sight.
- * Folding and unfolding work like the destination map's.
+ * Build 133/134 · the planner's map. Start, stops and destination have their own symbols (a ringed dot, numbered dots,
+ * a drop with a flag) in the same colours as their fields. The route builds up piece by piece along its order: a
+ * symbol springs up and sends out a ring, a dashed arc grows to the next place, which appears when the arc arrives;
+ * a new stop does the same between its neighbours. Once the next connection of the route is known, its real path is
+ * drawn from the start to the destination behind a glowing head, rides in their line's colour, walks dotted. The view
+ * glides to keep all of it in sight. Folding and unfolding work like the destination map's.
  */
 @Composable internal fun PlannerRouteMap(
     places: List<PlannerMapPlace>,
@@ -93,7 +98,7 @@ private class PlannerPin(val id: Long) {
     visibleHeight: () -> Float,
     closing: Boolean,
     modifier: Modifier = Modifier,
-    /** Room the search button takes at the bottom of the map. */
+    /** Room kept free at the bottom of the map (for a button lying on it). */
     bottomInset: Dp = 0.dp,
     editorCreasePx: () -> Float = { 0f },
 ) {
@@ -104,15 +109,17 @@ private class PlannerPin(val id: Long) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val surfaceActive = LocalTutorialSurfaceActive.current
     val haptics = LocalHapticFeedback.current
-    val window = LocalWindowInfo.current
     val uri = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
+    val colors = plannerRoleColors()
     val shape = appCorner(28.dp)
     val dark = scheme.background.luminance() < .3f
     val measurer = rememberTextMeasurer()
+    // The symbols' motions run here: a change of the route while one is growing must not leave it half grown.
+    val motionScope = rememberCoroutineScope()
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
-    var topInWindow by remember { mutableFloatStateOf(0f) }
     val w = mapSize.width.toFloat(); val h = mapSize.height.toFloat()
+    val fullyRevealed = { !closing && abs(unfold() - 1f) < .004f && visibleHeight() >= h - .5f }
 
     // The view: fitted to the places and the drawn path, gliding to a new fit.
     val mercator = remember(places) { places.mapNotNull { p -> mercatorPoint(p.place)?.let { p.id to it } }.toMap() }
@@ -120,7 +127,7 @@ private class PlannerPin(val id: Long) {
     val target = remember(mercator, linePoints, mapSize, d, bottomInset) {
         val all = mercator.values + linePoints.flatten()
         val latitude = places.firstOrNull()?.place?.latitude ?: 51.0
-        plannerMapCamera(all, latitude, w, h, d, top = 44 * d, bottom = bottomInset.value * d + 26 * d, side = 30 * d)
+        plannerMapCamera(all, latitude, w, h, d, top = 56 * d, bottom = bottomInset.value * d + 30 * d, side = 30 * d)
     }
     // The glide between two views: centre and scale interpolated in full precision (a float would be pixels off).
     var camFrom by remember { mutableStateOf<DestinationMapCamera?>(null) }
@@ -164,75 +171,85 @@ private class PlannerPin(val id: Long) {
         }
     }
 
-    // Pins: knocked in when a place arrives, falling off when it leaves.
-    val pins = remember { mutableStateMapOf<Long, PlannerPin>() }
+    // The route builds up along its order: each new place appears when the arc from its predecessor arrives.
+    val markers = remember { mutableStateMapOf<Long, PlannerMarkerMotion>() }
     val known = remember { mutableMapOf<Long, PlannerMapPlace>() }
-    val fallers = remember { mutableStateListOf<Pair<FallingPin, Color>>() }
-    var frame by remember { mutableLongStateOf(0L) }
-    val roleColor = { role: PlannerRole -> when (role) { PlannerRole.START -> scheme.tertiary; PlannerRole.STOP -> scheme.secondary; PlannerRole.DESTINATION -> scheme.primary } }
-    val latestCamera by rememberUpdatedState(::camera)
+    val leaving = remember { mutableStateListOf<PlannerLeaving>() }
+    val arcs = remember { mutableStateMapOf<Pair<Long, Long>, Animatable<Float, AnimationVector1D>>() }
+    val fading = remember { mutableStateListOf<PlannerFadingArc>() }
+    var built by remember { mutableStateOf(false) }
+    val latestRevealed by rememberUpdatedState(fullyRevealed)
     LaunchedEffect(places) {
-        val ids = places.map { it.id }.toSet()
-        // Gone or moved elsewhere: the old pin pops out and falls.
+        // The first build waits until the map has unfolded, so it is seen.
+        if (!built && !quiet) snapshotFlow { latestRevealed() }.first { it }
+        built = true
+        // Places gone or moved: their symbols shrink away, arcs that no longer belong fade out.
         for ((id, old) in known.toMap()) {
-            val now = places.firstOrNull { it.id == id }?.place
-            if (now == null || mercatorPoint(now) != mercatorPoint(old.place)) {
-                val cam = latestCamera(); val at = mercatorPoint(old.place)?.let { cam?.toPx(it, w, h) }
-                if (!quiet && at != null) fallers += FallingPin(at, -1L, if (id % 2 == 0L) 1f else -1f, if (id % 2 == 0L) 1f else -1f, PIN_TILT) to
-                    roleColor(old.role)
-                known.remove(id); if (now == null) pins.remove(id)
+            val now = places.firstOrNull { it.id == id }
+            if (now != null && mercatorPoint(now.place) == mercatorPoint(old.place)) {
+                known[id] = now
+                // A stop that became start or destination (or back) changes its symbol with a small hop and a ring.
+                val motion = markers[id]
+                if (now.role != old.role && motion != null && !quiet) motionScope.launch {
+                    launch { motion.ripple.snapTo(0f); motion.ripple.animateTo(1f, tween(620, easing = LinearOutSlowInEasing)) }
+                    motion.appear.snapTo(.55f)
+                    motion.appear.animateTo(1f, spring(dampingRatio = .42f, stiffness = 420f))
+                }
+                continue
+            }
+            known.remove(id)
+            val motion = markers.remove(id)
+            if (!quiet) {
+                val shrink = Animatable(motion?.appear?.value?.coerceIn(0f, 1f) ?: 1f)
+                val gone = PlannerLeaving(old, shrink).also { leaving += it }
+                motionScope.launch { shrink.animateTo(0f, tween(240, easing = FastOutLinearInEasing)); leaving.remove(gone) }
             }
         }
-        var order = 0
-        for (p in places) {
-            if (known[p.id] != null) { known[p.id] = p; continue }
-            known[p.id] = p
-            val pin = pins.getOrPut(p.id) { PlannerPin(p.id) }
-            if (quiet) continue
-            val delayMillis = 90L * order++
-            launch {
-                delay(delayMillis)
-                pin.elevation.snapTo(PIN_STRIKE_HEIGHT); pin.out.snapTo(PIN_PULLED_OUT); pin.squash.snapTo(1f)
-                pin.elevation.animateTo(0f, tween(170, easing = CubicBezierEasing(.55f, 0f, 1f, .45f)))
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                coroutineScope {
-                    launch { pin.ripple.snapTo(0f); pin.ripple.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)) }
-                    launch { pin.squash.snapTo(.74f); pin.squash.animateTo(1f, spring(dampingRatio = .32f, stiffness = 720f)) }
-                    pin.out.animateTo(PIN_REST_OUT - 2.2f, tween(60, easing = LinearEasing))
-                    pin.out.animateTo(PIN_REST_OUT, spring(dampingRatio = .38f, stiffness = 900f))
+        val pairs = places.zipWithNext().map { (a, b) -> a.id to b.id }
+        for (pair in arcs.keys.toList()) if (pair !in pairs || pair.first !in known || pair.second !in known) {
+            val grown = arcs.remove(pair) ?: continue
+            val a = known[pair.first]?.place?.let(::mercatorPoint); val b = known[pair.second]?.place?.let(::mercatorPoint)
+            if (!quiet && a != null && b != null && grown.value > .05f) {
+                val alpha = Animatable(1f)
+                val arc = PlannerFadingArc(a, b, alpha).also { fading += it }
+                motionScope.launch { alpha.animateTo(0f, tween(260)); fading.remove(arc) }
+            }
+        }
+        // Along the route: symbols spring up, arcs grow on to the next place.
+        var clock = 0L
+        places.forEachIndexed { i, place ->
+            if (place.id !in known) {
+                known[place.id] = place
+                val motion = PlannerMarkerMotion().also { markers[place.id] = it }
+                if (quiet) motionScope.launch { motion.appear.snapTo(1f) }
+                else {
+                    val at = clock
+                    motionScope.launch {
+                        delay(at)
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        launch { motion.ripple.snapTo(0f); motion.ripple.animateTo(1f, tween(720, easing = LinearOutSlowInEasing)) }
+                        motion.appear.animateTo(1f, spring(dampingRatio = .42f, stiffness = 420f))
+                    }
+                    clock = at + 150
+                }
+            }
+            val next = places.getOrNull(i + 1) ?: return@forEachIndexed
+            val pair = place.id to next.id
+            if (pair !in arcs) {
+                val grow = Animatable(if (quiet) 1f else 0f).also { arcs[pair] = it }
+                if (!quiet) {
+                    val at = clock
+                    motionScope.launch { delay(at); grow.animateTo(1f, tween(PLANNER_ARC_MILLIS.toInt(), easing = FastOutSlowInEasing)) }
+                    clock = at + PLANNER_ARC_MILLIS
                 }
             }
         }
-        pins.keys.retainAll(ids)
     }
-    LaunchedEffect(fallers.size) {
-        while (fallers.isNotEmpty()) {
-            withFrameNanos { now ->
-                frame = now
-                for (i in fallers.indices) if (fallers[i].first.startNanos < 0) fallers[i] = fallers[i].copy(first = fallers[i].first.copy(startNanos = now))
-            }
-            val limit = window.containerSize.height - topInWindow + 140 * d
-            fallers.removeAll { fallerAt(it.first, frame, d).first.y > limit }
-        }
-    }
-
-    // The arcs between neighbours grow when a pair is new; the real path is drawn from start to destination.
-    val pairs = remember(places) { places.zipWithNext().map { (a, b) -> a.id to b.id } }
-    val arcGrowth = remember { mutableMapOf<Pair<Long, Long>, Animatable<Float, AnimationVector1D>>() }
-    LaunchedEffect(pairs) {
-        arcGrowth.keys.retainAll(pairs.toSet())
-        pairs.forEachIndexed { i, pair ->
-            if (pair !in arcGrowth) {
-                val grow = Animatable(if (quiet) 1f else 0f).also { arcGrowth[pair] = it }
-                if (!quiet) launch { delay(120L + 70L * i); grow.animateTo(1f, spring(dampingRatio = .9f, stiffness = 110f)) }
-            }
-        }
-    }
+    // The real path: drawn from the start to the destination behind a glowing head.
     val drawn = remember(lines) { Animatable(if (quiet || lines.isNullOrEmpty()) 1f else 0f) }
-    LaunchedEffect(lines) { if (!lines.isNullOrEmpty() && !quiet) drawn.animateTo(1f, tween(1300, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(lines) { if (!lines.isNullOrEmpty() && !quiet) drawn.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
     val arcFade by animateFloatAsState(if (lines.isNullOrEmpty()) 1f else 0f, if (quiet) snap() else tween(500), label = "planner-arcs")
 
-    val fullyRevealed = { !closing && abs(unfold() - 1f) < .004f && visibleHeight() >= h - .5f }
     val described = places.joinToString(", ") { p -> when (p.role) {
         PlannerRole.START -> tr("Start %1\$s", p.place.name)
         PlannerRole.STOP -> tr("Zwischenstopp %1\$s", p.place.name)
@@ -242,10 +259,9 @@ private class PlannerPin(val id: Long) {
     val ink = scheme.onSurface
     val walkInk = scheme.onSurfaceVariant
     val casing = scheme.surface
-    val numberStyle = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    val ring = scheme.surface
     Box(modifier
         .onSizeChanged { mapSize = it }
-        .onGloballyPositioned { topInWindow = it.positionInWindow().y }
         .testTag("planner-map")
         .semantics { contentDescription = description }) {
         val paper = scheme.surfaceContainer; val grid = scheme.outlineVariant.copy(alpha = .35f)
@@ -254,33 +270,50 @@ private class PlannerPin(val id: Long) {
             val cam = camera() ?: return@Canvas
             val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@Canvas)) }
             fun DrawScope.route() {
-                // Dashed arcs: only the order and direction of the places.
-                if (arcFade > .01f) for ((a, b) in pairs) {
-                    val pa = mercator[a]?.let { cam.toPx(it, size.width, size.height) } ?: continue
-                    val pb = mercator[b]?.let { cam.toPx(it, size.width, size.height) } ?: continue
-                    val g = arcGrowth[a to b]?.value ?: 1f
-                    if (g <= .001f) continue
+                // Dashed arcs: only the order and direction of the places; they grow along and fade for the real path.
+                val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                fun arc(pa: Offset, pb: Offset, grown: Float, alpha: Float, from: Color, to: Color) {
+                    if (grown <= .001f || alpha <= .01f) return
                     val full = plannerArc(pa, pb)
                     val measure = PathMeasure().apply { setPath(full, false) }
-                    val part = Path(); measure.getSegment(0f, measure.length * g, part, true)
-                    drawPath(part, ink.copy(alpha = .55f * arcFade), style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 7.dp.toPx()))))
+                    val part = Path(); measure.getSegment(0f, measure.length * grown, part, true)
+                    drawPath(part, casing.copy(alpha = .7f * alpha), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
+                    drawPath(part, Brush.linearGradient(listOf(from.copy(alpha = alpha), to.copy(alpha = alpha)), pa, pb),
+                        style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
                 }
-                // The real path, drawn along from the start.
+                for (fade in fading) arc(cam.toPx(fade.from, size.width, size.height), cam.toPx(fade.to, size.width, size.height),
+                    1f, fade.alpha.value * arcFade, ink, ink)
+                for (i in 0 until places.size - 1) {
+                    val a = places[i]; val b = places[i + 1]
+                    val pa = mercator[a.id]?.let { cam.toPx(it, size.width, size.height) } ?: continue
+                    val pb = mercator[b.id]?.let { cam.toPx(it, size.width, size.height) } ?: continue
+                    arc(pa, pb, arcs[a.id to b.id]?.value ?: 0f, arcFade, colors.of(a.role).mark, colors.of(b.role).mark)
+                }
+                // The real path, drawn along from the start behind a glowing head.
                 val paths = linePoints.map { pts -> Path().apply { pts.forEachIndexed { i, p -> val o = cam.toPx(p, size.width, size.height); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } } }
-                val lengths = paths.map { PathMeasure().apply { setPath(it, false) }.length }
+                val measures = paths.map { PathMeasure().apply { setPath(it, false) } }
+                val lengths = measures.map { it.length }
                 var left = lengths.sum() * drawn.value
+                var head: Pair<Offset, Color>? = null
                 lines.orEmpty().forEachIndexed { i, line ->
                     if (left <= 0f) return@forEachIndexed
-                    val measure = PathMeasure().apply { setPath(paths[i], false) }
-                    val part = Path(); measure.getSegment(0f, min(left, lengths[i]), part, true)
+                    val shown = min(left, lengths[i])
+                    val part = Path(); measures[i].getSegment(0f, shown, part, true)
                     left -= lengths[i]
+                    val tone = if (line.walk) walkInk else Color(line.lineType.argb)
                     if (line.walk) drawPath(part, walkInk, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(.1f, 6.dp.toPx()))))
                     else {
-                        drawPath(part, casing, style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        drawPath(part, Color(line.lineType.argb), style = Stroke(4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(part, casing, style = Stroke(7.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(part, tone, style = Stroke(4.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
+                    if (shown < lengths[i] || i == lines.orEmpty().lastIndex) head = measures[i].getPosition(shown) to tone
+                }
+                val (tip, tone) = head ?: return
+                if (drawn.value < 1f && tip.x.isFinite() && tip.y.isFinite()) {
+                    val fadeOut = ((1f - drawn.value) * 6f).coerceIn(0f, 1f)
+                    drawCircle(Brush.radialGradient(listOf(tone.copy(alpha = .55f * fadeOut), Color.Transparent), tip, 16.dp.toPx()), 16.dp.toPx(), tip)
+                    drawCircle(Color.White.copy(alpha = .95f * fadeOut), 3.dp.toPx(), tip)
                 }
             }
             fun DrawScope.content() { drawPlannerTiles(cam, tiles, paper, grid, dark); route() }
@@ -308,30 +341,29 @@ private class PlannerPin(val id: Long) {
                 }
             }
         }
-        // The pins above the sheet (a falling one may leave the map downwards).
+        // The symbols above the sheet: stops first, start and destination on top.
         Canvas(Modifier.matchParentSize()) {
-            @Suppress("UNUSED_VARIABLE") val tick = frame
             val cam = camera() ?: return@Canvas
-            if (fullyRevealed()) for (p in places) {
-                val at = mercator[p.id]?.let { cam.toPx(it, size.width, size.height) } ?: continue
-                val pin = pins[p.id]
-                val color = roleColor(p.role)
-                val r = pin?.ripple?.value ?: 1f
-                if (r < 1f) drawCircle(color.copy(alpha = .38f * (1 - r)), (4 + 22 * r) * d, at, style = Stroke((2.2f * (1 - r) + .6f) * d))
-                val elevation = pin?.elevation?.value ?: 0f
-                drawPushPin(at, pin?.out?.value ?: PIN_REST_OUT, elevation, pin?.squash?.value ?: 1f, color, PIN_TILT, d)
-                if (p.role == PlannerRole.STOP && p.number > 0) {
-                    // The stop's number on the pin's head.
-                    val grow = 1f + elevation / 80f
-                    val axis = Offset(sin(PIN_TILT), -cos(PIN_TILT))
-                    val head = at - Offset(0f, elevation * .55f * d) + axis * ((pin?.out?.value ?: PIN_REST_OUT) * d * grow + 10.5f * d * grow * .78f)
-                    val text = measurer.measure(p.number.toString(), numberStyle.copy(color = if (color.luminance() > .45f) Color(0xFF1B1B1F) else Color.White))
-                    drawText(text, topLeft = head - Offset(text.size.width / 2f, text.size.height / 2f))
+            if (!fullyRevealed()) return@Canvas
+            fun symbol(place: PlannerMapPlace, at: Offset, scale: Float, ripple: Float) {
+                val tone = colors.of(place.role)
+                if (ripple < 1f) drawCircle(tone.mark.copy(alpha = .45f * (1 - ripple)), (8f + 22f * ripple) * d,
+                    if (place.role == PlannerRole.DESTINATION) at - Offset(0f, 2f * d) else at, style = Stroke((2.4f * (1 - ripple) + .6f) * d))
+                when (place.role) {
+                    PlannerRole.START -> drawPlannerStart(at, tone, ring, scale)
+                    PlannerRole.STOP -> drawPlannerStop(at, tone, ring, place.number, measurer, scale)
+                    PlannerRole.DESTINATION -> drawPlannerDestination(at, tone, ring, scale)
                 }
             }
-            for ((f, color) in fallers) {
-                val (at, motion) = fallerAt(f, frame, d)
-                drawPushPin(at, motion.out, motion.elevation, 1f, color, motion.tilt, d, scale = motion.scale, shadow = motion.shadow)
+            for (gone in leaving) {
+                val at = mercatorPoint(gone.place.place)?.let { cam.toPx(it, size.width, size.height) } ?: continue
+                symbol(gone.place, at, gone.shrink.value, 1f)
+            }
+            for (layer in listOf(PlannerRole.STOP, PlannerRole.START, PlannerRole.DESTINATION)) for (p in places) {
+                if (p.role != layer) continue
+                val at = mercator[p.id]?.let { cam.toPx(it, size.width, size.height) } ?: continue
+                val motion = markers[p.id] ?: continue
+                symbol(p, at, motion.appear.value, motion.ripple.value)
             }
         }
         if (failed && tiles.isEmpty()) Text(tr("Kartenhintergrund nicht verfügbar"), Modifier.align(Alignment.Center).graphicsLayer { alpha = if (fullyRevealed()) 1f else 0f },

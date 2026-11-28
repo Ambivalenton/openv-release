@@ -62,9 +62,20 @@ internal val PlannerArrowWidth = 32.dp
 /** Quick stays at a stop, minutes; any other value can be typed. */
 internal val plannerStayChoices = listOf(0, 5, 10, 15, 20, 30, 45, 60, 90, 120)
 
-/** What one field of the route gets from the editor. */
+/**
+ * What one field of the route gets from the editor: its place in the route, the role's colours and symbol number,
+ * and [onRemove] for its clear button (Build 134: removes the whole row, the next one takes over start or destination).
+ */
 @Immutable class PlannerFieldSlot(val index: Int, val role: PlannerRole, val entry: PlannerPlace, val count: Int,
-    val focusRequester: FocusRequester, val onFocusChange: (Boolean) -> Unit, val actions: List<CustomAccessibilityAction>)
+    val focusRequester: FocusRequester, val onFocusChange: (Boolean) -> Unit, val actions: List<CustomAccessibilityAction>,
+    val colors: PlannerRoleColors, val number: Int, val onRemove: () -> Unit)
+
+/** The TalkBack and button label for removing a row of [role]. */
+internal fun plannerRemoveLabel(role: PlannerRole) = when (role) {
+    PlannerRole.START -> tr("Start entfernen")
+    PlannerRole.STOP -> tr("Zwischenstopp entfernen")
+    PlannerRole.DESTINATION -> tr("Ziel entfernen")
+}
 
 /** Top of every row in [order], each [height] high, with [seam] between them. */
 internal fun plannerSlots(order: List<Long>, height: (Long) -> Float, seam: Float): Map<Long, Float> {
@@ -174,11 +185,14 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
         focusNext = id
     }
 
+    // Build 134: any row can go; without its start or destination the neighbouring stop takes over. With only two rows
+    // the place is cleared and the row stays.
     fun remove(id: Long) {
         if (dragging != null) return
         haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
         if (stayOpen == id) stayOpen = null
         focus.clearFocus()
+        if (latestRoute.size <= 2) { latestOnRoute(plannerRemoved(latestRoute, id)); return }
         scope.launch {
             if (!quiet) grown(id).animateTo(0f, spring(dampingRatio = .9f, stiffness = 520f))
             latestOnRoute(plannerRemoved(latestRoute, id))
@@ -256,6 +270,7 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
     }
 
     val rowShape = dev.ambivalenton.openv.ui.theme.appCorner(20.dp)
+    val colors = plannerRoleColors()
     val order = route.map { it.id }
     val slotsForArrow = plannerSlots(order, { (heights[it] ?: 0).toFloat() }, seam)
     val better = remember(route) { optimized(route) }
@@ -270,14 +285,15 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
             route.forEachIndexed { index, entry ->
                 key(entry.id) {
                     val role = plannerRole(index, route.size)
-                    val moveUp = tr("Nach oben verschieben"); val moveDown = tr("Nach unten verschieben"); val removeLabel = tr("Zwischenstopp entfernen")
+                    val moveUp = tr("Nach oben verschieben"); val moveDown = tr("Nach unten verschieben"); val removeLabel = plannerRemoveLabel(role)
                     val actions = buildList {
                         if (index > 0) add(CustomAccessibilityAction(moveUp) { move(index, index - 1); true })
                         if (index < route.lastIndex) add(CustomAccessibilityAction(moveDown) { move(index, index + 1); true })
-                        if (role == PlannerRole.STOP) add(CustomAccessibilityAction(removeLabel) { remove(entry.id); true })
+                        if (route.size > 2 || entry.place != null) add(CustomAccessibilityAction(removeLabel) { remove(entry.id); true })
                     }
                     val slot = PlannerFieldSlot(index, role, entry, route.size, requester(role, entry.id),
-                        { on -> focused = if (on) entry.id else if (focused == entry.id) null else focused }, actions)
+                        { on -> focused = if (on) entry.id else if (focused == entry.id) null else focused }, actions,
+                        colors, number = if (role == PlannerRole.STOP) index else 0, onRemove = { remove(entry.id) })
                     // A row keeps its gesture while its role changes (start, stop, destination); a tap opens its current input.
                     val currentRequester by rememberUpdatedState(slot.focusRequester)
                     Column(Modifier.fillMaxWidth().onSizeChanged { heights[entry.id] = it.height }.testTag("planner-row-$index")) {
@@ -320,9 +336,9 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
                                 })
                         }
                         if (role == PlannerRole.STOP) PlannerStayRow(entry, open = stayOpen == entry.id, index = index,
+                            tone = colors.stop,
                             onToggle = { stayOpen = if (stayOpen == entry.id) null else entry.id },
-                            onStay = { latestOnRoute(plannerWithStay(latestRoute, entry.id, it)) },
-                            onRemove = { remove(entry.id) })
+                            onStay = { latestOnRoute(plannerWithStay(latestRoute, entry.id, it)) })
                     }
                 }
             }
@@ -370,7 +386,7 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
             top = slotsForArrow[order.first()]?.let { it + (heights[order.first()] ?: 0) * .62f } ?: 0f,
             bottom = slotsForArrow[order.last()]?.let { it + (heights[order.last()] ?: 0) * .62f } ?: 0f,
             turn = { turn.value }, enabled = route.any { it.place != null } && dragging == null,
-            onClick = ::reverse)
+            colors = colors, onClick = ::reverse)
     }
     // Build 133: with two or more stops, a shorter order of travel is offered (start and destination stay).
     androidx.compose.animation.AnimatedVisibility(better != null && dragging == null,
@@ -386,7 +402,7 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
     }
 }
 
-/** The plus on a seam: a small round button that turns and pops when a stop grows out of it. */
+/** The plus on a seam: a small, quiet round button that turns and pops when a stop grows out of it. */
 @Composable private fun PlannerPlus(shown: Float, enabled: Boolean, index: Int, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = tr("Zwischenstopp hier einfügen")
@@ -394,28 +410,31 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
     val spin by animateFloatAsState(spun * 90f, spring(dampingRatio = .42f, stiffness = 360f), label = "plus-spin")
     Box(Modifier.size(44.dp).graphicsLayer { alpha = shown.coerceIn(0f, 1f); scaleX = .4f + .6f * shown; scaleY = scaleX }
         .testTag("planner-plus-$index"), contentAlignment = Alignment.Center) {
-        if (shown > .05f) Surface({ spun++; onClick() }, Modifier.size(30.dp).semantics { contentDescription = label },
-            enabled = enabled, shape = CircleShape, color = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer,
-            border = BorderStroke(2.dp, scheme.background), shadowElevation = 2.dp) {
+        if (shown > .05f) Surface({ spun++; onClick() }, Modifier.size(26.dp).semantics { contentDescription = label },
+            enabled = enabled, shape = CircleShape, color = scheme.surfaceContainerHighest, contentColor = scheme.primary,
+            border = BorderStroke(1.5.dp, scheme.background)) {
             Box(contentAlignment = Alignment.Center) {
-                AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp).graphicsLayer { rotationZ = spin })
+                AppIcon(R.drawable.ic_add, null, Modifier.size(16.dp).graphicsLayer { rotationZ = spin })
             }
         }
     }
 }
 
 /**
- * The arrow on the right edge, from the start field down to the destination field, its heads pointing at both.
- * While the route turns around, it bows out and a light runs along it.
+ * The arrow on the right edge, from the start field down to the destination field: a slim bow in the start's colour
+ * running into the destination's, small filled heads pointing at both fields and a round knob in the middle. While
+ * the route turns around, the bow swells, the knob turns half around and a light runs along.
  */
-@Composable private fun PlannerTurnArrow(top: Float, bottom: Float, turn: () -> Float, enabled: Boolean, onClick: () -> Unit) {
+@Composable private fun PlannerTurnArrow(top: Float, bottom: Float, turn: () -> Float, enabled: Boolean, colors: PlannerRoleColors,
+    onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = tr("Start und Ziel tauschen")
-    val ink = if (enabled) scheme.primary else scheme.onSurfaceVariant.copy(alpha = .38f)
-    val fill = if (enabled) scheme.primaryContainer else scheme.surfaceContainerHigh
-    val onFill = if (enabled) scheme.onPrimaryContainer else scheme.onSurfaceVariant.copy(alpha = .5f)
+    val faint = scheme.onSurfaceVariant.copy(alpha = .38f)
+    val startInk = if (enabled) colors.start.mark else faint
+    val endInk = if (enabled) colors.destination.mark else faint
+    val knobFill = scheme.surfaceContainerHighest
+    val glyph = if (enabled) scheme.onSurface else faint
     val halo = scheme.background
-    val glow = scheme.tertiary
     Box(Modifier.width(PlannerArrowWidth).fillMaxHeight()) {
         val density = LocalDensity.current
         val hit = with(density) { Modifier.offset(y = top.toDp()).height(((bottom - top).coerceAtLeast(0f)).toDp()) }
@@ -423,76 +442,68 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
             color = Color.Transparent, shape = dev.ambivalenton.openv.ui.theme.appCorner(14.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val t = turn(); val arc = sin(PI * t.coerceIn(0f, 1f)).toFloat()
-                val stroke = 2.6.dp.toPx(); val head = 7.dp.toPx()
-                val left = 1.dp.toPx(); val bow = size.width * (.5f + .2f * arc)
-                val r = minOf(12.dp.toPx(), size.height / 4f)
+                val stroke = 2.dp.toPx(); val head = 5.5.dp.toPx()
+                val left = 5.dp.toPx(); val bow = size.width * (.5f + .16f * arc)
+                val r = minOf(10.dp.toPx(), size.height / 4f)
+                val brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(startInk, endInk), 0f, size.height)
                 val path = Path().apply {
-                    moveTo(left, 0f)
+                    moveTo(left + head * .6f, 0f)
                     lineTo(bow - r, 0f)
                     quadraticTo(bow, 0f, bow, r)
                     lineTo(bow, size.height - r)
                     quadraticTo(bow, size.height, bow - r, size.height)
-                    lineTo(left, size.height)
+                    lineTo(left + head * .6f, size.height)
                 }
-                drawPath(path, ink, style = Stroke(stroke, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                // Both heads point into the fields.
-                for (y in listOf(0f, size.height)) {
-                    drawLine(ink, Offset(left, y), Offset(left + head, y - head * .8f), stroke, StrokeCap.Round)
-                    drawLine(ink, Offset(left, y), Offset(left + head, y + head * .8f), stroke, StrokeCap.Round)
+                drawPath(path, brush, style = Stroke(stroke, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                // Small filled heads pointing into the fields.
+                for ((y, ink) in listOf(0f to startInk, size.height to endInk)) {
+                    drawPath(Path().apply {
+                        moveTo(left - head * .4f, y)
+                        lineTo(left + head, y - head * .7f)
+                        quadraticTo(left + head * .7f, y, left + head, y + head * .7f)
+                        close()
+                    }, ink)
                 }
-                // In the middle of the bow a round knob with the two arrows; it turns half around with the route.
-                val knob = 12.dp.toPx() * (1f + .12f * arc)
+                // The knob: a round button on the bow with the swap glyph, turning half around with the route.
+                val knob = 13.dp.toPx() * (1f + .1f * arc)
                 val c = Offset(bow, size.height / 2f)
-                drawCircle(halo, knob + 2.dp.toPx(), c)
-                drawCircle(fill, knob, c)
-                rotate(180f * t, c) {
-                    val h = knob * .5f; val tip = h * .55f; val gap = knob * .26f
-                    for ((x, up) in listOf(c.x - gap to true, c.x + gap to false)) {
-                        val from = if (up) c.y + h else c.y - h; val to = if (up) c.y - h else c.y + h
-                        val back = if (up) tip else -tip
-                        drawLine(onFill, Offset(x, from), Offset(x, to), 2.dp.toPx(), StrokeCap.Round)
-                        drawLine(onFill, Offset(x, to), Offset(x - tip * .8f, to + back), 2.dp.toPx(), StrokeCap.Round)
-                        drawLine(onFill, Offset(x, to), Offset(x + tip * .8f, to + back), 2.dp.toPx(), StrokeCap.Round)
-                    }
-                }
+                drawCircle(halo, knob + 2.5.dp.toPx(), c)
+                drawCircle(knobFill, knob, c)
+                drawCircle(brush, knob, c, style = Stroke(1.6.dp.toPx()))
+                rotate(180f * t, c) { drawSwapGlyph(c, knob, glyph) }
                 // The light travelling along the bow while the places change sides.
                 if (t > .01f) {
                     val along = 1f - t
-                    drawCircle(glow.copy(alpha = .9f * arc), stroke * 1.6f, Offset(bow, size.height * along))
-                    drawCircle(glow.copy(alpha = .9f * arc), stroke * 1.6f, Offset(bow, size.height * (1f - along)))
+                    drawCircle(startInk.copy(alpha = .9f * arc), stroke * 1.8f, Offset(bow, size.height * along))
+                    drawCircle(endInk.copy(alpha = .9f * arc), stroke * 1.8f, Offset(bow, size.height * (1f - along)))
                 }
             }
         }
     }
 }
 
-/** Below a stop: its stay as a small clock chip (it opens quick choices and a minute field) and "Entfernen". */
+/** Below a stop: its stay as a small clock chip; it opens quick choices and a minute field. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun PlannerStayRow(entry: PlannerPlace, open: Boolean, index: Int, onToggle: () -> Unit,
-    onStay: (Float) -> Unit, onRemove: () -> Unit) {
+@Composable private fun PlannerStayRow(entry: PlannerPlace, open: Boolean, index: Int, tone: PlannerRoleTone, onToggle: () -> Unit,
+    onStay: (Float) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val stay = normalizedWaypointStay(entry.stayMinutes)
     val quiet = plannerMotionCalm()
-    Column(Modifier.fillMaxWidth().padding(start = 10.dp, top = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val tint by animateColorAsStateCompat(if (stay > 0f) scheme.secondaryContainer else scheme.surfaceContainerHigh)
-            Surface(onToggle, Modifier.heightIn(min = 36.dp).testTag("planner-stay-$index").semantics {
+            // Quiet while there is no stay; in the stop's own tone once one is set.
+            val tint by animateColorAsStateCompat(if (stay > 0f) tone.tint else scheme.surfaceContainerHigh)
+            Surface(onToggle, Modifier.heightIn(min = 32.dp).testTag("planner-stay-$index").semantics {
                 stateDescription = if (stay > 0f) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt") },
                 shape = CircleShape, color = tint,
-                contentColor = if (stay > 0f) scheme.onSecondaryContainer else scheme.onSurfaceVariant) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                contentColor = if (stay > 0f) scheme.onSurface else scheme.onSurfaceVariant) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     val tick by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 300f), label = "stay-clock")
-                    AppIcon(R.drawable.ic_clock, null, Modifier.size(16.dp).graphicsLayer { rotationZ = 360f * tick })
+                    AppIcon(R.drawable.ic_clock, null, Modifier.size(14.dp).graphicsLayer { rotationZ = 360f * tick })
                     Text(if (stay > 0f) tr("%1\$s Aufenthalt", waypointMinutesLabel(stay)) else tr("Aufenthalt"),
-                        style = MaterialTheme.typography.labelLarge)
+                        style = MaterialTheme.typography.labelMedium)
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(onRemove, Modifier.heightIn(min = 40.dp).testTag("planner-stop-remove-$index")) {
-                AppIcon(R.drawable.ic_remove, null, Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(tr("Entfernen"), style = MaterialTheme.typography.labelLarge)
             }
         }
         AnimatedVisibility(open, enter = expandVertically(if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 380f)) + fadeIn(),

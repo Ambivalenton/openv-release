@@ -52,9 +52,16 @@ class DeviceLocationProvider(private val context: Context) : CurrentPositionSour
      */
     @Volatile var locationOff:Boolean=false
         private set
+    /**
+     * Build 134: the same switch as a flow. Whoever caches [hasPermission] (the manual-location fallback) must hear
+     * it change: leaving the planner mode sends no Android broadcast and no resume.
+     */
+    private val offChanges=kotlinx.coroutines.flow.MutableStateFlow(false)
+    val locationOffChanges:kotlinx.coroutines.flow.StateFlow<Boolean> get()=offChanges
     fun setLocationOff(enabled:Boolean) {
         if(locationOff==enabled)return
         locationOff=enabled
+        offChanges.value=enabled
         if(enabled) {cached=null;measuredPresence=null;motion.stop()}
     }
     override fun hasPermission() = !locationOff &&

@@ -240,6 +240,17 @@ fun PlaceSearchField(
     chooseHint: Boolean = true,
     /** Build 133: extra TalkBack actions on the input (the planner moves and removes its rows with them). */
     accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    /** Build 134: an own symbol in front of the input instead of the pin (the planner's start, stop, destination). */
+    leading: (@Composable () -> Unit)? = null,
+    /** Build 134: a light tint of the field and the colour of its label (the planner's role colours). */
+    tint: androidx.compose.ui.graphics.Color? = null,
+    labelColor: androidx.compose.ui.graphics.Color? = null,
+    /**
+     * Build 134: once a place is chosen and the keyboard closed, the clear button becomes a round button that removes
+     * the whole field. While typing it still only clears the text.
+     */
+    onRemove: (() -> Unit)? = null,
+    removeLabel: String = "",
 ) {
     val firstResult=remember {BringIntoViewRequester()}
     val suggestionsScroll=rememberScrollState()
@@ -346,11 +357,15 @@ fun PlaceSearchField(
                 ) else
                 OutlinedTextFieldDefaults.colors(
                     focusedContainerColor =
-                        if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
+                        if (tint != null) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, .32f)
+                        else if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
                         else MaterialTheme.colorScheme.surface,
                     unfocusedContainerColor =
-                        if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
+                        if (tint != null) androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHigh, tint, .22f)
+                        else if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh
                         else MaterialTheme.colorScheme.surface,
+                    focusedLabelColor = labelColor ?: MaterialTheme.colorScheme.primary,
+                    unfocusedLabelColor = labelColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     focusedBorderColor =
                         if (expressive) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.outline,
@@ -363,9 +378,21 @@ fun PlaceSearchField(
                 if (expressive || bare) MaterialTheme.typography.titleLarge
                 else MaterialTheme.typography.bodyLarge,
             singleLine = true,
-            leadingIcon = { AppIcon(R.drawable.ic_place, null) },
+            leadingIcon = leading ?: { AppIcon(R.drawable.ic_place, null) },
             // Build 133: no room is kept for the clear button while there is nothing to clear (the label keeps one line).
-            trailingIcon = if (text.isNotEmpty()) {
+            trailingIcon = if (onRemove != null && value != null && !fieldFocused) {
+                {
+                    // Build 134: a chosen place, keyboard closed: a clear round button removes the whole field.
+                    Surface(onRemove, Modifier.size(34.dp).semantics { contentDescription = removeLabel }.testTag("place-remove"),
+                        enabled = enabled, shape = androidx.compose.foundation.shape.CircleShape,
+                        // A soft disc in the role's own colour, clearly a button on every field.
+                        color = (labelColor ?: tint)?.let { androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHighest, it, .2f) }
+                            ?: MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface) {
+                        Box(contentAlignment = Alignment.Center) { AppIcon(R.drawable.ic_close, null, Modifier.size(18.dp)) }
+                    }
+                }
+            } else if (text.isNotEmpty()) {
                 {
                     IconButton(
                         {

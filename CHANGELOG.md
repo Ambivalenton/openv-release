@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.2] (134) · 2026-11-28
+
+- Planermodus aufgeräumt: Datum, Uhrzeit, Abfahrt/Ankunft und „Jetzt abfahren“ stehen ganz oben, darunter die Route. Start, Zwischenstopps und Ziel haben eigene Farben aus dem Design (Start grün, Ziel korallenrot, Stopps in der Zweitfarbe) und davor ihr Symbol: ein Punkt im Ring für den Start, nummerierte Punkte für Stopps, ein Tropfen mit Fähnchen für das Ziel. Über einem gewählten Ort steht nur noch „Start“, „Zwischenstopp“ oder „Ziel“. Pfeil und Plus sind schlanker, die Abstände großzügiger.
+- Das „x“ im Feld: Solange du tippst, leert es nur den Text. Ist ein Ort gewählt und die Tastatur zu, wird es ein runder Knopf, der das ganze Feld entfernt – auch Start und Ziel: Der erste bzw. letzte Zwischenstopp rückt dann an ihre Stelle. Mit nur Start und Ziel wird das Feld geleert. Der Knopf „Entfernen“ unter Zwischenstopps entfällt.
+- Der Knopf „Verbindung suchen“ schwebt im Planermodus unten über der ganzen Seite, direkt über der Navigationsleiste, und ist jederzeit erreichbar; fehlt noch etwas, sagt er, was. Bei geöffneter Tastatur und beim Bearbeiten des Netzplans macht er Platz.
+- Streckenkarte neu: Statt Nadeln zeigt sie dieselben Symbole wie die Felder. Die Route baut sich Stück für Stück auf – ein Symbol springt auf und sendet einen Ring aus, ein gestrichelter Bogen in den Farben beider Orte wächst zum nächsten, der erscheint, wenn der Bogen ankommt. Neue Stopps bauen sich ebenso zwischen ihren Nachbarn ein, entfernte schrumpfen weg. Die echte Strecke zeichnet sich hinter einem leuchtenden Kopf ein. Behoben: Eine unterbrochene Animation konnte eine riesige Nadel stehen lassen.
+- Netzplan bearbeiten: Die Karte rückt nach oben, sobald „Abfahrt/Ankunft“ aus dem Bild ist, ohne Pause dazwischen; beim Schließen gleiten beide ineinander.
+- Behoben: Nach dem Tauschen von Start und Ziel blitzte oben links auf der Karte kurz eine Nadel auf.
+- Behoben: Nach dem Verlassen des Planermodus ließ sich der GPS-Standort als Start nicht mehr einschalten (der Schalter sprang zurück), bis die App neu gestartet wurde.
+
 ## [1.2.1.1] (133) · 2026-11-28
 
 - Planermodus mit Zwischenstopps: Zwischen Start und Ziel sitzt mittig ein Plus. Ein Tipp lässt dort ein neues Feld für einen Zwischenstopp herauswachsen, zwischen allen Feldern gibt es wieder ein Plus, bis zu vier Stopps. Unter jedem Zwischenstopp legt eine kleine Uhr den Aufenthalt fest: schnelle Auswahl von 5 bis 120 Minuten oder eine eigene Minutenzahl. „Entfernen“ nimmt den Stopp wieder heraus.

@@ -1,0 +1,4 @@
+• Planermodus aufgeräumt: Zeit oben, Start, Stopps und Ziel in eigenen Farben und Symbolen; das „x“ entfernt ein Feld, auch Start oder Ziel.
+• Schwebender Knopf „Verbindung suchen“, jederzeit erreichbar.
+• Streckenkarte baut sich Stück für Stück mit klaren Symbolen auf.
+• Netzplan bearbeiten flüssiger; GPS-Start nach dem Planermodus wieder einschaltbar.

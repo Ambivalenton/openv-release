@@ -33,6 +33,11 @@ internal data class DeviceLocationAvailability(val available:Boolean,val openedA
     fun available()=device.hasPermission() && device.locationEnabled()
     var value by remember(device){mutableStateOf(available())}
     var openedAt by remember(device){mutableLongStateOf(System.currentTimeMillis())}
+    // Build 134: the planner mode switches the app's own location access off and on without a broadcast or a
+    // resume. Without this the value stayed "unavailable" after leaving the planner mode, and every attempt to
+    // switch the GPS start on was turned back to the manual start at once (until the app was restarted).
+    val off by device.locationOffChanges.collectAsState()
+    LaunchedEffect(device,off) {value=available()}
     DisposableEffect(device,lifecycle,context) {
         val receiver=object:BroadcastReceiver() {override fun onReceive(c:Context?,intent:Intent?){value=available()}}
         val filter=IntentFilter(LocationManager.MODE_CHANGED_ACTION).apply {addAction(LocationManager.PROVIDERS_CHANGED_ACTION)}
@@ -53,7 +58,9 @@ internal data class DeviceLocationAvailability(val available:Boolean,val openedA
     val status=rememberDeviceLocationAvailable(device)
     val available=status.available
     LaunchedEffect(ui.ready,introduction,available,ui.store.settings.originMode,ui.store.settings.manualOrigin) {
-        if(ui.ready && ui.storageError==null && !introduction && !available && ui.store.settings!=ui.store.settings.manualLocationFallback())
+        // Asked again right now: a value that is out of date must never take the GPS start away.
+        if(ui.ready && ui.storageError==null && !introduction && !available && ui.store.settings!=ui.store.settings.manualLocationFallback()
+            && !(device.hasPermission() && device.locationEnabled()))
             vm.useManualLocationFallback()
     }
     var dismissed by rememberSaveable(available,status.openedAt){mutableStateOf(false)}

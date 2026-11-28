@@ -9,10 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -33,6 +36,8 @@ internal fun rememberSearchEditorMotion(
     sheetKey: Int?,
     mapWanted: Boolean,
     quiet: Boolean,
+    /** Build 134: false where "Abfahrt/Ankunft" stays (the planner): the map folds at once, nothing waits for the row. */
+    withRow: Boolean = true,
     sheetRevealed: () -> Boolean = { true },
 ): SearchEditorMotion {
     val target = if (editing) 1f else 0f
@@ -40,7 +45,8 @@ internal fun rememberSearchEditorMotion(
     val paper = remember(sheetKey) { Animatable(target) }
     val motion = remember(row, paper) { SearchEditorMotion(row, paper) }
     val revealed by rememberUpdatedState(sheetRevealed)
-    LaunchedEffect(editing, mapWanted, paper, quiet) {
+    LaunchedEffect(editing, mapWanted, paper, quiet, withRow) {
+        if (quiet || !withRow) row.snapTo(target)
         if (quiet) {
             row.snapTo(target)
             paper.snapTo(target)
@@ -53,14 +59,29 @@ internal fun rememberSearchEditorMotion(
                 visibilityThreshold = .001f,
             ))
         }
-        if (editing) slideRow()
-        if (mapWanted && paper.value != target) {
+        suspend fun foldPaper() {
+            if (!mapWanted || paper.value == target) return
             // Keep the horizontal destination reveal and the vertical editor fold on separate frames.
             snapshotFlow { revealed() }.first { it }
             val duration = (460 * abs(target - paper.value)).roundToInt().coerceAtLeast(1)
             paper.animateTo(target, tween(duration, easing = FastOutSlowInEasing))
         }
-        if (!editing) slideRow()
+        // Build 134: one fluid motion. Opening, the map rises as soon as "Abfahrt/Ankunft" has left the screen (not
+        // after its spring has settled); closing, the row slides back while the map is still settling.
+        // Each waits for the other's progress or its end (a flag, as a finished job is not a state to observe).
+        coroutineScope {
+            if (editing) {
+                val slid = mutableStateOf(false)
+                launch { slideRow(); slid.value = true }
+                snapshotFlow { row.value >= .82f || slid.value }.first { it }
+                foldPaper()
+            } else {
+                val folded = mutableStateOf(false)
+                launch { foldPaper(); folded.value = true }
+                snapshotFlow { paper.value <= .45f || folded.value }.first { it }
+                slideRow()
+            }
+        }
     }
     return motion
 }

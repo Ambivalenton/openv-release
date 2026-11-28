@@ -1,0 +1,4 @@
+• Planner mode tidied up: time at the top, start, stops and destination in their own colours and symbols; the "x" removes a field, start or destination too.
+• A floating "search connection" button, always within reach.
+• The route map builds up piece by piece with clear symbols.
+• Smoother network plan editing; the GPS start can be switched on again after the planner mode.

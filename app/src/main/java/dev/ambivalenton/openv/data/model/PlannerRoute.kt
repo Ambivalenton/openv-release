@@ -32,10 +32,15 @@ fun plannerInserted(route: List<PlannerPlace>, index: Int, id: Long): List<Plann
     return route.toMutableList().apply { add(at, PlannerPlace(id)) }
 }
 
-/** Without the row [id]; only stops can be removed (start and destination always stay). */
+/**
+ * Without the row [id]. Every row can go while more than two remain (Build 134): without its start, the first stop is
+ * the start; without its destination, the last stop is the destination. With only two rows, the place is cleared and
+ * the row stays.
+ */
 fun plannerRemoved(route: List<PlannerPlace>, id: Long): List<PlannerPlace> {
     val index = route.indexOfFirst { it.id == id }
-    return if (index <= 0 || index >= route.size - 1) route else route.filterIndexed { i, _ -> i != index }
+    if (index < 0) return route
+    return if (route.size > 2) route.filterIndexed { i, _ -> i != index } else plannerWithPlace(route, id, null)
 }
 
 /**

@@ -58,7 +58,8 @@ class SearchEditorMotionTest {
         advanceUntil { motion.row.value in .01f..0.99f }
         assertEquals(0f, motion.paper.value, 0f)
         advanceUntil { motion.paper.value > .2f }
-        assertEquals(1f, motion.row.value, 0f)
+        // Build 134: the map rises once the row has left (from 82 %), while its spring is still settling – no pause.
+        assertTrue("row=${motion.row.value}", motion.row.value >= .82f)
     }
 
     @Test fun foldFollowsRowAndPrecedesItsReturn() {
@@ -70,9 +71,11 @@ class SearchEditorMotionTest {
         advanceUntil { motion.paper.value < .8f }
         assertEquals(1f, motion.row.value, 0f)
         advanceUntil { motion.row.value < .9f }
-        assertEquals(0f, motion.paper.value, 0f)
+        // Build 134: closing, the row comes back while the map is settling (from 45 % of the fold on).
+        assertTrue("paper=${motion.paper.value}", motion.paper.value <= .45f)
         compose.mainClock.advanceTimeBy(1_000)
         assertEquals(0f, motion.row.value, 0f)
+        assertEquals(0f, motion.paper.value, 0f)
     }
 
     @Test fun deletingDuringFoldHandsThePoseToExitAndNewSelectionStartsFlat() {

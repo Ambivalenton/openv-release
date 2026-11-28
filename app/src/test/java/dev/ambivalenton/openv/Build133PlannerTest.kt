@@ -3,6 +3,7 @@ package dev.ambivalenton.openv
 
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -58,9 +59,13 @@ class Build133PlannerLogicTest {
         // Never before the start or after the destination.
         assertEquals(listOf(1L, 4L, 2L), plannerInserted(two, 0, 4).map { it.id })
         assertEquals(listOf(1L, 4L, 2L), plannerInserted(two, 9, 4).map { it.id })
-        // Start and destination cannot be removed, a stop can.
-        assertEquals(three, plannerRemoved(three, 1)); assertEquals(three, plannerRemoved(three, 2))
+        // Build 134: every row can be removed; the next stop becomes the start or the destination.
+        assertEquals(listOf(3L, 2L), plannerRemoved(three, 1).map { it.id })
+        assertEquals(listOf(1L, 3L), plannerRemoved(three, 2).map { it.id })
         assertEquals(two, plannerRemoved(three, 3))
+        // With only start and destination left the row stays and is emptied.
+        assertEquals(listOf(PlannerPlace(1, null), PlannerPlace(2, bochum)), plannerRemoved(two, 1))
+        assertEquals(listOf(PlannerPlace(1, essen), PlannerPlace(2, null)), plannerRemoved(two, 2))
         // Moved: whatever ends up first is the start.
         assertEquals(listOf(3L, 2L, 1L), plannerMoved(three, 0, 2).map { it.id })
         assertEquals(listOf(2L, 3L, 1L), plannerReversed(three).map { it.id })
@@ -162,6 +167,9 @@ class Build133PlannerEditorTest {
                         Box(m.height(64.dp).focusRequester(slot.focusRequester).focusable()
                             .semantics { customActions = slot.actions }.testTag("field-${slot.entry.id}")) {
                             Text(slot.entry.place?.name ?: "leer")
+                            // As the real field's "x" once a place is chosen.
+                            Text("x", Modifier.align(androidx.compose.ui.Alignment.CenterEnd)
+                                .clickable { slot.onRemove() }.testTag("remove-${slot.entry.id}"))
                         }
                     })
             } } }
@@ -227,7 +235,7 @@ class Build133PlannerEditorTest {
         compose.onNodeWithText("15 Min Aufenthalt").assertExists()
         compose.onNodeWithTag("planner-stay-minutes-1").performTextInput("25"); settle()
         assertEquals(25f, route[1].stayMinutes)
-        compose.onNodeWithTag("planner-stop-remove-1").performClick(); settle()
+        compose.onNodeWithTag("remove-3").performClick(); settle()
         assertEquals(listOf(1L, 2L), route.map { it.id })
     }
 
@@ -238,8 +246,12 @@ class Build133PlannerEditorTest {
         compose.runOnIdle { actions.first { it.label == "Nach unten verschieben" }.action() }
         settle()
         assertEquals(listOf(1L, 2L, 3L), route.map { it.id })
-        // Start and destination have no "Entfernen".
-        assertTrue(compose.onNodeWithTag("field-1").fetchSemanticsNode().config[SemanticsActions.CustomActions].none { it.label == "Zwischenstopp entfernen" })
+        // Build 134: start and destination are removed in their own words; the stop next to them takes their place.
+        val start = compose.onNodeWithTag("field-1").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertTrue(start.none { it.label == "Zwischenstopp entfernen" })
+        compose.runOnIdle { start.first { it.label == "Start entfernen" }.action() }
+        settle()
+        assertEquals(listOf(2L, 3L), route.map { it.id })
     }
 
     @Test fun aShorterOrderIsOfferedAndTaken() {

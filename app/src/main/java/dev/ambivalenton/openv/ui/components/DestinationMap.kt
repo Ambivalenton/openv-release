@@ -226,7 +226,10 @@ internal const val PIN_STRIKE_HEIGHT = 46f
     var carried by remember { mutableStateOf<Offset?>(null) }
     val fallers = remember { mutableStateListOf<FallingPin>() }
     var frame by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(home) { if (!busy && home != null) tip.snapTo(home) }
+    // Build 134: a new map (another place after a swap) knows its pin's spot only after the first frame; until then
+    // no pin is drawn, otherwise it flashed in the upper left corner.
+    var tipPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(home) { if (!busy && home != null) { tip.snapTo(home); tipPlaced = true } }
     LaunchedEffect(fallers.size) {
         while (fallers.isNotEmpty()) {
             withFrameNanos { now ->
@@ -401,7 +404,7 @@ internal const val PIN_STRIKE_HEIGHT = 46f
         // behind the search button (drawn after) and the navigation pill (drawn above the screen).
         Canvas(Modifier.matchParentSize()) {
             @Suppress("UNUSED_VARIABLE") val tick = frame
-            if (settledNow()) {
+            if (settledNow() && (tipPlaced || carried != null)) {
                 val r = ripple.value
                 if (r < 1f) drawCircle(pinColor.copy(alpha = .38f * (1 - r)), (4 + 22 * r) * d, rippleAt, style = Stroke((2.2f * (1 - r) + .6f) * d))
                 drawPushPin(carried ?: tip.value, out.value, elevation.value, squash.value, pinColor, PIN_TILT, d)

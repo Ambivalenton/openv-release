@@ -522,7 +522,9 @@ fun SearchScreen(
         Modifier.fillMaxSize().nestedScroll(pullStart.connection).graphicsLayer { translationY = pullStart.offset }
             .testTag("search-list"),
         state=grid,
-        contentPadding = PaddingValues(start=20.dp,end=20.dp,top=8.dp,bottom=8.dp+navigation),
+        // Build 134: in the planner the page ends above its floating search button.
+        contentPadding = PaddingValues(start=20.dp,end=20.dp,top=8.dp,
+            bottom=8.dp+navigation+(if (planner) dev.ambivalenton.openv.ui.components.searchButtonHeight() + PlannerButtonAbovePill + 12.dp else 0.dp)),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "search-controls") {
@@ -536,13 +538,15 @@ fun SearchScreen(
             val anchor = if (planner) plannerRoute.firstNotNullOfOrNull { it.place?.takeIf { p -> p.hasCoordinates } }
                 else mapAnchor?.takeIf { it.hasCoordinates }
             val showMap = showArea && anchor != null && !settings.powerSaving && placement.mapHeight > 0.dp
-            val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff) {
+            val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff,
+                withRow = !planner) {
                 unfold.value == 1f && !unfold.isRunning && area.value == 1f && !area.isRunning
             }
             val creaseDepth = minOf(32.dp, placement.mapHeight * .13f)
             // Borrow just enough of the vacated mode row to clear the toolbar. The sheet keeps its
             // measured size, so editing never zooms the map or moves the network plan below.
-            val lift = (placement.mapHeight + 8.dp + NetworkEditBarGeometry.INFO_HEIGHT - 16.dp - placement.height)
+            // Build 134: in the planner "Abfahrt/Ankunft" stands at the top and stays; nothing is borrowed.
+            val lift = if (planner) 0.dp else (placement.mapHeight + 8.dp + NetworkEditBarGeometry.INFO_HEIGHT - 16.dp - placement.height)
                 .coerceIn(0.dp, 48.dp)
             val intoModeRow = if (showMap) Modifier.offset {
                 IntOffset(0, -(lift.toPx() * editorMotion.paper.value * area.value.coerceIn(0f, 1f)).roundToInt())
@@ -554,6 +558,16 @@ fun SearchScreen(
             }) {
             Column(Modifier.onSizeChanged { controlsHeight = it.height },verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val providerKey = "${settings.engine}:${settings.geocodingEndpoint}"
+                // The departure/arrival pill and the "Ab jetzt" area that springs out of the frame.
+                val schedule: @Composable () -> Unit = {
+                    ScheduleControls(selectedTime, { selectedTime = it }, mode, { mode = it },
+                        onNow = { selectedTime = null; mode = TimeMode.DEPARTURE },
+                        // Build 104: the open plan editor reaches up into this row; "Abfahrt/Ankunft" steps aside.
+                        // Build 134: not in the planner, where the row stands at the top of the page.
+                        modeAway = editing && !planner, modeSlide = editorMotion.row.takeIf { !planner })
+                }
+                // Build 134: in the planner the time comes first, then the route.
+                if (planner) schedule()
                 val destinationField: @Composable (Modifier) -> Unit = { fieldModifier ->
                 PlaceSearchField(
                     tr("Ziel, Adresse oder Haltestelle"),
@@ -579,11 +593,14 @@ fun SearchScreen(
                         requester = ::plannerRequester,
                         optimized = { r -> dev.ambivalenton.openv.data.repository.plannerOptimized(r) },
                         field = { slot, m ->
+                            // Build 134: a chosen place carries only its role above it; an empty field says what it takes.
+                            val chosen = slot.entry.place != null
                             val label = when (slot.role) {
-                                PlannerRole.START -> tr("Start, Adresse oder Haltestelle")
-                                PlannerRole.STOP -> tr("Zwischenstopp, Adresse oder Haltestelle")
-                                PlannerRole.DESTINATION -> tr("Ziel, Adresse oder Haltestelle")
+                                PlannerRole.START -> if (chosen) tr("Start") else tr("Start, Adresse oder Haltestelle")
+                                PlannerRole.STOP -> if (chosen) tr("Zwischenstopp") else tr("Zwischenstopp, Adresse oder Haltestelle")
+                                PlannerRole.DESTINATION -> if (chosen) tr("Ziel") else tr("Ziel, Adresse oder Haltestelle")
                             }
+                            val tone = slot.colors.of(slot.role)
                             val roleModifier = when (slot.role) {
                                 PlannerRole.START -> Modifier.testTag("planner-start-field")
                                 PlannerRole.STOP -> Modifier.testTag("planner-stop-field")
@@ -601,7 +618,11 @@ fun SearchScreen(
                                     val next = plannerRoute.indexOfFirst { it.place?.routable != true }
                                     if (next < 0) startSearch() else focusPlannerRow(next)
                                 },
-                                accessibilityActions = slot.actions)
+                                accessibilityActions = slot.actions,
+                                leading = { dev.ambivalenton.openv.ui.components.PlannerRoleSymbol(slot.role, slot.number, slot.colors) },
+                                tint = tone.tint, labelColor = tone.mark,
+                                onRemove = slot.onRemove,
+                                removeLabel = dev.ambivalenton.openv.ui.components.plannerRemoveLabel(slot.role))
                         })
                     startHint?.let { SearchHint(it, "search-start-hint") }
                     plannerHint?.let { SearchHint(it, "planner-hint") }
@@ -653,11 +674,7 @@ fun SearchScreen(
                     else { destination = null; destinationText = "" }
                     sameHint = false; focusDestinationField()
                 })
-                // The departure/arrival pill and the "Ab jetzt" area that springs out of the frame.
-                ScheduleControls(selectedTime, { selectedTime = it }, mode, { mode = it },
-                    onNow = { selectedTime = null; mode = TimeMode.DEPARTURE },
-                    // Build 104: the open plan editor reaches up into this row; "Abfahrt/Ankunft" steps aside.
-                    modeAway = editing, modeSlide = editorMotion.row)
+                if (!planner) schedule()
                 if (!planner && settings.originMode == OriginMode.AUTOMATIC && (ui.position.error != null || !locationPermissionGranted(context)))
                     androidx.compose.foundation.layout.FlowRow(intoModeRow.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
                         Text(
@@ -712,7 +729,8 @@ fun SearchScreen(
                 }
                 // The button falls far down and the favourites move behind the navigation pill;
                 // its lower edge keeps the pill's own height above the pill. On small screens it stays below the controls.
-                if (areaWanted || actionMounted) LiquidSearchAction(destinationEdge,revealSerial,
+                // Build 134: the planner's button floats at the bottom of the screen instead (see below).
+                if (!planner && (areaWanted || actionMounted)) LiquidSearchAction(destinationEdge,revealSerial,
                     enabled=destination?.routable==true&&settings.products.isNotEmpty()&&ui.ready,animate=revealedSerial!=revealSerial,
                     visible=destination?.routable==true,onHidden={actionMounted=false},
                     onRevealed={revealedSerial=revealSerial},onClick=::startSearch,
@@ -913,6 +931,15 @@ fun SearchScreen(
             }
         }
     }
+    // Build 134: the planner's search button floats over the whole page, fixed above the navigation pill; it can be
+    // pressed whatever is in view. It makes room while the keyboard is open and while the network plan is edited.
+    if (planner) {
+        val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        dev.ambivalenton.openv.ui.components.PlannerSearchButton(searchButtonLabel(selectedTime, mode, nowMillis),
+            enabled = settings.products.isNotEmpty() && ui.ready, shown = !imeOpen && !editing, onClick = ::startSearch,
+            modifier = Modifier.align(Alignment.BottomCenter).zIndex(3f)
+                .padding(bottom = (navigation - dev.ambivalenton.openv.ui.components.PillNavigationTop).coerceAtLeast(0.dp) + PlannerButtonAbovePill))
+    }
     // 2.3: both fields as they swap, drawn over the hidden real fields.
     swapGhosts?.let { ghosts ->
         SwapGhostOverlay(ghosts, { swapProgress }, reveal = { swapFieldReveal(swapProgress) },
@@ -1019,6 +1046,8 @@ internal data class SearchActionPlacement(val buttonTop: androidx.compose.ui.uni
 
 /** Free space between the button's lower edge and the navigation pill's upper edge: the pill's own height. */
 internal val SearchButtonAbovePill = dev.ambivalenton.openv.ui.components.PillNavigationHeight
+/** Build 134: gap between the planner's floating search button and the navigation pill. */
+internal val PlannerButtonAbovePill = 14.dp
 /** Gap between the destination map and the navigation pill. */
 internal val SearchMapAbovePill = 12.dp
 /** Below this the map would be a strip; the search area then stays as it was. */
