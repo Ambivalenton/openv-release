@@ -267,6 +267,9 @@ class Build133PlannerFlowTest {
     private val app get() = RuntimeEnvironment.getApplication() as OpenVApp
     private var requests = 0
 
+    // The app's own store outlives a test in the same process: planner and power saving must not reach other tests.
+    @org.junit.Before @org.junit.After fun reset() { runBlocking { app.locations.updateSettings { AppSettings() } } }
+
     private fun await(why: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 20_000
         while (!condition()) {
