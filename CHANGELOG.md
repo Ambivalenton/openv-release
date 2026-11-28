@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.1] (133) · 2026-11-28
+
+- Planermodus mit Zwischenstopps: Zwischen Start und Ziel sitzt mittig ein Plus. Ein Tipp lässt dort ein neues Feld für einen Zwischenstopp herauswachsen, zwischen allen Feldern gibt es wieder ein Plus, bis zu vier Stopps. Unter jedem Zwischenstopp legt eine kleine Uhr den Aufenthalt fest: schnelle Auswahl von 5 bis 120 Minuten oder eine eigene Minutenzahl. „Entfernen“ nimmt den Stopp wieder heraus.
+- Jedes Feld lässt sich gedrückt halten und nach oben oder unten an eine neue Stelle ziehen; die anderen weichen federnd aus. Was oben landet, ist der Start, was unten landet, das Ziel. Mit TalkBack geht das über „Nach oben/unten verschieben“.
+- Der Knopf „Wechseln“ zwischen den Feldern ist einem Pfeil am rechten Rand gewichen, der auf Start und Ziel zeigt. Ein Tipp dreht die Route um: Die Felder kreisen an ihren neuen Platz, Zwischenstopps in umgekehrter Reihenfolge.
+- Bei zwei oder mehr Stopps bietet „Stopps in Fahrtrichtung ordnen“ eine kürzere Reihenfolge an. Rundwege (Start gleich Ziel über einen Stopp) lassen sich jetzt suchen.
+- Streckenkarte: Statt nur des Ziels zeigt die Karte alle Orte als Nadeln, die beim Hinzufügen eingeschlagen werden, verbunden mit einer gestrichelten Luftlinie. Ist die Route vollständig, wird die echte Strecke der nächsten Verbindung vom Start zum Ziel eingezeichnet: Fahrten in Linienfarbe, Fußwege gepunktet, mit Abfahrt und Ankunft. Die Karte gleitet dabei zum passenden Ausschnitt. Dafür gibt es eine einzelne Abfrage, erst wenn die Route 1,5 Sekunden unverändert ist.
+
 ## [1.2.1.0] (132) · 2026-11-28
 
 - Ortsvorschläge: Orte, die du schon gesucht hast, stehen oben, sobald deine Eingabe zu ihnen passt – direkt nach den Favoriten, schon bevor eine Online-Antwort da ist, und sie bleiben dort, wenn sie eintrifft. Was du öfter suchst, steht weiter vorn; ein Treffer im Namen zählt vor einem Treffer nur über die Stadt. Ein kleines Uhr-Abzeichen am Symbol zeigt sie an, TalkBack sagt „bereits gesucht“. Nur eindeutige Treffer rücken vor, ein Tippfehler nicht. Dieselbe Adresse aus zwei Quellen erscheint nur einmal.

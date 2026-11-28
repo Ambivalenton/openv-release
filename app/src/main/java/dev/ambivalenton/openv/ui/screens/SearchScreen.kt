@@ -139,14 +139,20 @@ fun SearchScreen(
     val destinationFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // The start is a field of its own above the destination.
     val planner = ui.store.settings.plannerMode
-    var plannerStart by rememberSaveable(stateSaver = locationSaver) {
-        mutableStateOf(ui.store.settings.manualOrigin?.takeIf { it.routable && !it.isDevicePosition }) }
-    var plannerFields by rememberSaveable { mutableIntStateOf(0) }
-    // Build 106: a favourite held on the plan becomes the start; the start field is renewed to show it.
-    var plannerStartPicked by rememberSaveable { mutableIntStateOf(0) }
+    // Build 133: the planner's route as one list – start, stops, destination. Its last place is also [destination].
+    var plannerRoute by rememberSaveable(stateSaver = plannerRouteSaver) {
+        mutableStateOf(listOf(PlannerPlace(1, ui.store.settings.manualOrigin?.takeIf { it.routable && !it.isDevicePosition }), PlannerPlace(2, destination)))
+    }
+    var plannerNextId by rememberSaveable { mutableLongStateOf(3L) }
+    val plannerStart = plannerRoute.first().place
     val plannerStartFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val plannerMotion = dev.ambivalenton.openv.ui.components.rememberPlannerSwapMotion()
-    val plannerCalm = dev.ambivalenton.openv.ui.components.plannerMotionCalm()
+    val plannerStopFocus = remember { mutableMapOf<Long, androidx.compose.ui.focus.FocusRequester>() }
+    var plannerHint by rememberSaveable { mutableStateOf<String?>(null) }
+    // Entering the planner with a destination from the regular search keeps it as the route's destination.
+    LaunchedEffect(planner) {
+        if (planner && plannerRoute.last().place != destination)
+            plannerRoute = plannerRoute.dropLast(1) + plannerRoute.last().copy(place = destination)
+    }
     var swapGhosts by remember { mutableStateOf<dev.ambivalenton.openv.ui.components.SwapGhosts?>(null) }
     var swapProgress by remember { mutableFloatStateOf(0f) }
     var swapPendingStart by remember { mutableStateOf<Location?>(null) }
@@ -186,7 +192,8 @@ fun SearchScreen(
     LaunchedEffect(destination) { if (destination?.routable == true) mapPin = destination }
     // M04: a tap on the map is a draft; only "Kartenpunkt verwenden" makes it the destination.
     // Height of the search area (button and map) as a share of its full height; the favourites follow it.
-    val areaWanted = destination?.routable == true
+    // Build 133: in the planner the map shows the route as soon as one place of it is known.
+    val areaWanted = if (planner) plannerRoute.any { it.place?.hasCoordinates == true } else destination?.routable == true
     val motionOff = ui.store.settings.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val area = remember { androidx.compose.animation.core.Animatable(if (areaWanted) 1f else 0f) }
     val unfold = remember { androidx.compose.animation.core.Animatable(if (areaWanted) 1f else 0f) }
@@ -219,6 +226,27 @@ fun SearchScreen(
         if (active && swapPendingStart == null && !planner) vm.prefetchSearch(destination?.takeIf { it.routable }, selectedTime, mode)
         // M15: a pre-search belongs to the visible search form; leaving it ends the request.
         else if (!active || planner) vm.cancelPrefetch()
+    }
+    // Build 133: the next connection of the planner's complete route, asked for once it rests – only for its map.
+    val plannerPreview by vm.plannerPreview.collectAsState()
+    val plannerComplete = planner && plannerProblem(plannerRoute) { a, b -> samePlannerPlace(a, b) || routingSameLocation(a, b, null) } == null
+    val plannerPreviewQuery = if (plannerComplete) plannerQuery(plannerRoute, selectedTime ?: System.currentTimeMillis(), mode, settings.products) else null
+    val plannerPreviewKey = plannerPreviewQuery?.let { plannerPreviewKey(it, selectedTime == null) }
+    LaunchedEffect(planner, active, plannerPreviewKey, settings.powerSaving) {
+        when {
+            !planner -> vm.previewPlannerRoute(null, true)
+            !active -> vm.pausePlannerPreview()
+            else -> vm.previewPlannerRoute(plannerPreviewQuery?.copy(time = selectedTime ?: System.currentTimeMillis()), selectedTime == null)
+        }
+    }
+    val plannerTrip = plannerPreview?.takeIf { it.key == plannerPreviewKey }?.trip
+    val plannerLines = remember(plannerTrip) { plannerTrip?.let(::plannerRouteLines)?.takeIf { it.isNotEmpty() } }
+    val plannerMapped = plannerRoute.count { it.place?.hasCoordinates == true }
+    val plannerCaption = when {
+        plannerTrip != null -> tr("Strecke der nächsten Verbindung · %1\$s–%2\$s", clockTime(plannerTrip.startTime), clockTime(plannerTrip.endTime))
+        plannerPreviewKey != null && plannerPreview?.key != plannerPreviewKey && !settings.powerSaving -> tr("Luftlinie · die Strecke wird gesucht …")
+        plannerMapped >= 2 -> tr("Luftlinie")
+        else -> null
     }
     val saved=ui.store.savedJourneys.filter {it.available(now.toInstant().toEpochMilli())}
     LaunchedEffect(ui.store.savedJourneys,now.toInstant().epochSecond/60) {
@@ -393,16 +421,31 @@ fun SearchScreen(
         }
     }
     fun focusPlannerStart() { swapScope.launch { kotlinx.coroutines.delay(60); runCatching { plannerStartFocus.requestFocus() } } }
-    /** Planermodus: both places change sides at once; the fields then turn around the button. */
-    fun plannerSwap() {
-        if (plannerMotion.running) return
-        val oldStart = plannerStart; val oldDestination = destination
-        if (oldStart == null && oldDestination == null) return
-        startHint = null; destinationHint = null; sameHint = false
-        plannerStart = oldDestination; destination = oldStart; destinationText = oldStart?.name.orEmpty()
-        if (oldStart?.routable == true) mapAnchor = oldStart
-        plannerFields++
-        swapScope.launch { plannerMotion.play(plannerCalm) }
+    fun plannerRequester(role: PlannerRole, id: Long) = when (role) {
+        PlannerRole.START -> plannerStartFocus
+        PlannerRole.DESTINATION -> destinationFocus
+        PlannerRole.STOP -> plannerStopFocus.getOrPut(id) { androidx.compose.ui.focus.FocusRequester() }
+    }
+    fun focusPlannerRow(index: Int) {
+        val route = plannerRoute
+        val entry = route.getOrNull(index) ?: return
+        swapScope.launch { kotlinx.coroutines.delay(60); runCatching { plannerRequester(plannerRole(index, route.size), entry.id).requestFocus() } }
+    }
+    /**
+     * Build 133: the planner's route changed (a place, a stop, the order or the direction). Its last place is the
+     * search form's destination; hints about the old route go.
+     */
+    fun setPlannerRoute(next: List<PlannerPlace>) {
+        if (next.size < 2) return
+        val hadPlace = plannerRoute.any { it.place?.hasCoordinates == true }
+        plannerRoute = next
+        val end = next.last().place
+        if (destination != end) { destination = end; destinationText = end?.name.orEmpty() }
+        if (end?.routable == true) mapAnchor = end
+        startHint = null; destinationHint = null; sameHint = false; plannerHint = null
+        plannerStopFocus.keys.retainAll(next.map { it.id }.toSet())
+        // The map unfolds when the first place of the route arrives.
+        if (!hadPlace && next.any { it.place?.hasCoordinates == true }) revealSerial++
     }
     /** Planermodus: a favourite or a line, searched from the typed start. */
     fun plannerFavorite(id: String, time: Long, mode: TimeMode) {
@@ -415,18 +458,25 @@ fun SearchScreen(
     /** Planermodus: holding a favourite on the plan enters it as the start in the field above. */
     fun plannerStartFrom(id: String) {
         val favorite = currentFavorites.firstOrNull { it.id == id } ?: return
-        plannerStart = favorite.location; startHint = null; sameHint = false
-        plannerStartPicked++
+        setPlannerRoute(plannerWithPlace(plannerRoute, plannerRoute.first().id, favorite.location))
     }
     fun startSearch() {
         val target = destination?.takeIf { it.routable }
         if (currentPlanner) {
-            val origin = plannerStart?.takeIf { it.routable }
-            when {
-                target == null -> { destinationHint = tr("Wähle einen Ort aus den Vorschlägen."); focusDestinationField() }
-                origin == null -> { startHint = tr("Wähle einen Start für diese Fahrt."); focusPlannerStart() }
-                routingSameLocation(origin, target, null) -> { sameHint = true; focusDestinationField() }
-                else -> currentOnSearchFrom(origin, target, selectedTime ?: System.currentTimeMillis(), mode, null)
+            // Build 133: the whole route – start, stops in the person's order with their stays, destination.
+            val route = plannerRoute
+            when (val problem = plannerProblem(route) { a, b -> samePlannerPlace(a, b) || routingSameLocation(a, b, null) }) {
+                is PlannerProblem.MissingStart -> { startHint = tr("Wähle einen Start für diese Fahrt."); focusPlannerStart() }
+                is PlannerProblem.MissingDestination -> { destinationHint = tr("Wähle einen Ort aus den Vorschlägen."); focusDestinationField() }
+                is PlannerProblem.EmptyStop -> { plannerHint = tr("Wähle einen Ort für den Zwischenstopp oder entferne ihn."); focusPlannerRow(problem.index) }
+                is PlannerProblem.SamePlace ->
+                    if (route.size == 2) { sameHint = true; focusDestinationField() }
+                    else { plannerHint = tr("Zwei aufeinanderfolgende Orte sind gleich. Ändere einen davon."); focusPlannerRow(problem.index) }
+                null -> {
+                    val time = selectedTime ?: System.currentTimeMillis()
+                    val query = if (route.size > 2) plannerQuery(route, time, mode, ui.store.settings.products) else null
+                    currentOnSearchFrom(route.first().place!!, route.last().place!!, time, mode, query)
+                }
             }
             return
         }
@@ -479,10 +529,12 @@ fun SearchScreen(
             // Below the controls lies the search area (map and button). Its height grows and shrinks
             // with a spring and the favourites follow it directly; the map folds with them.
             val density = LocalDensity.current
-            val placement = searchActionPlacement(viewport, navigation, with(density) { controlsHeight.toDp() })
+            val placement = searchActionPlacement(viewport, navigation, with(density) { controlsHeight.toDp() },
+                minimumMap = if (planner) 280.dp else 0.dp)
             val areaFull = with(density) { (16.dp + placement.height).toPx() }
             val showArea = areaWanted || actionMounted || areaOpen
-            val anchor = mapAnchor?.takeIf { it.hasCoordinates }
+            val anchor = if (planner) plannerRoute.firstNotNullOfOrNull { it.place?.takeIf { p -> p.hasCoordinates } }
+                else mapAnchor?.takeIf { it.hasCoordinates }
             val showMap = showArea && anchor != null && !settings.powerSaving && placement.mapHeight > 0.dp
             val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff) {
                 unfold.value == 1f && !unfold.isRunning && area.value == 1f && !area.isRunning
@@ -521,17 +573,38 @@ fun SearchScreen(
                 }
                 // Start above the destination, the swap button on the seam.
                 if (planner) {
-                    dev.ambivalenton.openv.ui.components.PlannerFieldPair(plannerMotion, ::plannerSwap,
-                        swapEnabled = plannerStart != null || destination != null,
-                        first = { m -> key(plannerFields, plannerStartPicked) {
-                            PlaceSearchField(tr("Start, Adresse oder Haltestelle"), plannerStart, providerKey, vm::findLocations,
-                                { plannerStart = it; startHint = null },
-                                modifier = m.testTag("planner-start-field"), expressive = true,
-                                focusRequester = plannerStartFocus,
-                                onImeSearch = { if (destination?.routable == true) startSearch() else focusDestinationField() })
-                        } },
-                        second = { m -> key(plannerFields) { destinationField(m) } })
+                    // Build 133: start, stops and destination; plus buttons on the seams, the turn-around arrow on the right.
+                    dev.ambivalenton.openv.ui.components.PlannerRouteEditor(plannerRoute, ::setPlannerRoute,
+                        newId = { plannerNextId.also { plannerNextId = it + 1 } },
+                        requester = ::plannerRequester,
+                        optimized = { r -> dev.ambivalenton.openv.data.repository.plannerOptimized(r) },
+                        field = { slot, m ->
+                            val label = when (slot.role) {
+                                PlannerRole.START -> tr("Start, Adresse oder Haltestelle")
+                                PlannerRole.STOP -> tr("Zwischenstopp, Adresse oder Haltestelle")
+                                PlannerRole.DESTINATION -> tr("Ziel, Adresse oder Haltestelle")
+                            }
+                            val roleModifier = when (slot.role) {
+                                PlannerRole.START -> Modifier.testTag("planner-start-field")
+                                PlannerRole.STOP -> Modifier.testTag("planner-stop-field")
+                                PlannerRole.DESTINATION -> Modifier.testTag("planner-destination-field").onGloballyPositioned {
+                                    val b = it.boundsInRoot(); destinationEdge = Offset(b.center.x, b.bottom); destinationBounds = b.translate(-screenOrigin) }
+                            }
+                            PlaceSearchField(label, slot.entry.place, providerKey, vm::findLocations,
+                                { picked -> setPlannerRoute(plannerWithPlace(plannerRoute, slot.entry.id, picked)) },
+                                modifier = m.then(roleModifier), expressive = true,
+                                onSuggestionLongClick = { addLocation = it; edit = null; add = true },
+                                onFocusChange = slot.onFocusChange,
+                                onTextChange = { if (slot.role == PlannerRole.DESTINATION) destinationText = it },
+                                focusRequester = slot.focusRequester,
+                                onImeSearch = {
+                                    val next = plannerRoute.indexOfFirst { it.place?.routable != true }
+                                    if (next < 0) startSearch() else focusPlannerRow(next)
+                                },
+                                accessibilityActions = slot.actions)
+                        })
                     startHint?.let { SearchHint(it, "search-start-hint") }
+                    plannerHint?.let { SearchHint(it, "planner-hint") }
                 } else {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     // 2.3: the swap arrow takes the former filter button's place. It appears with a spring
@@ -576,7 +649,9 @@ fun SearchScreen(
                 }
                 destinationHint?.let { SearchHint(it, "search-destination-hint") }
                 if (sameHint) SameStartHint(onChange = {
-                    destination = null; destinationText = ""; sameHint = false; focusDestinationField()
+                    if (planner) setPlannerRoute(plannerWithPlace(plannerRoute, plannerRoute.last().id, null))
+                    else { destination = null; destinationText = "" }
+                    sameHint = false; focusDestinationField()
                 })
                 // The departure/arrival pill and the "Ab jetzt" area that springs out of the frame.
                 ScheduleControls(selectedTime, { selectedTime = it }, mode, { mode = it },
@@ -607,7 +682,24 @@ fun SearchScreen(
                 // The merged button stands 10 dp above the map's lower edge; without the map its lower
                 // edge stays where the round button's was (the pill's height above the pill).
                 val buttonOnMap = placement.mapHeight - dev.ambivalenton.openv.ui.components.SearchActionMapGap - buttonHeight
-                if (centre != null && pinned != null) key(revealSerial, centre) {
+                if (planner) {
+                    // Build 133: the whole route on the map, its pins and the way between them.
+                    if (centre != null) key(revealSerial) {
+                        var stopNumber = 0
+                        val mapPlaces = plannerRoute.mapIndexedNotNull { i, e ->
+                            val role = plannerRole(i, plannerRoute.size)
+                            if (role == PlannerRole.STOP) stopNumber++
+                            e.place?.takeIf { it.hasCoordinates }?.let { PlannerMapPlace(e.id, it, role, if (role == PlannerRole.STOP) stopNumber else 0) }
+                        }
+                        PlannerRouteMap(mapPlaces, plannerLines, plannerCaption,
+                            unfold = { unfold.value },
+                            visibleHeight = { areaFull * area.value - gap },
+                            closing = !areaWanted,
+                            bottomInset = (placement.mapHeight - buttonOnMap).coerceAtLeast(0.dp),
+                            editorCreasePx = { with(density) { creaseDepth.toPx() } * editorFold(editorMotion.paper.value) },
+                            modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(placement.mapHeight))
+                    }
+                } else if (centre != null && pinned != null) key(revealSerial, centre) {
                     DestinationMap(centre, pinned,
                         onPick = { picked -> if (destination?.routable == true) destination = picked },
                         unfold = { unfold.value },
@@ -934,7 +1026,9 @@ internal val SearchMapMinimumHeight = 180.dp
 internal const val SEARCH_BUTTON_SIZE_DP = 64
 
 internal fun searchActionPlacement(viewport: androidx.compose.ui.unit.Dp, navigation: androidx.compose.ui.unit.Dp,
-    controls: androidx.compose.ui.unit.Dp): SearchActionPlacement {
+    controls: androidx.compose.ui.unit.Dp,
+    /** Build 133: the planner's route map stays at least this tall however many stops the form has (the page scrolls). */
+    minimumMap: androidx.compose.ui.unit.Dp = 0.dp): SearchActionPlacement {
     val top = 8.dp + controls + 16.dp
     // Upper edge of the visible pill, in list coordinates.
     val pill = viewport - navigation + dev.ambivalenton.openv.ui.components.PillNavigationTop
@@ -944,7 +1038,8 @@ internal fun searchActionPlacement(viewport: androidx.compose.ui.unit.Dp, naviga
     val favourites = viewport - navigation + 32.dp
     val height = maxOf(buttonTop + LiquidSearchActionHeight + 12.dp, favourites - 16.dp - top)
     val map = (pill - SearchMapAbovePill - top).takeIf { it >= SearchMapMinimumHeight && it >= buttonTop + SEARCH_BUTTON_SIZE_DP.dp + 24.dp }
-    return SearchActionPlacement(buttonTop, height, map ?: 0.dp)
+    val mapHeight = if (minimumMap > 0.dp) maxOf(map ?: 0.dp, minimumMap) else map ?: 0.dp
+    return SearchActionPlacement(buttonTop, maxOf(height, mapHeight), mapHeight)
 }
 
 

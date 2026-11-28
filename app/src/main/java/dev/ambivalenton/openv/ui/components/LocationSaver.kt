@@ -16,3 +16,14 @@ val locationSaver =
             else runCatching { StateSerializer.json.decodeFromString<Location>(it) }.getOrNull()
         },
     )
+
+/** Build 133 · the planner's route across a process restart; an unreadable value starts with an empty route. */
+val plannerRouteSaver =
+    Saver<List<dev.ambivalenton.openv.data.model.PlannerPlace>, String>(
+        save = { StateSerializer.json.encodeToString(it) },
+        restore = {
+            runCatching { StateSerializer.json.decodeFromString<List<dev.ambivalenton.openv.data.model.PlannerPlace>>(it) }.getOrNull()
+                ?.takeIf { route -> route.size >= 2 && route.map { p -> p.id }.toSet().size == route.size }
+                ?: listOf(dev.ambivalenton.openv.data.model.PlannerPlace(1), dev.ambivalenton.openv.data.model.PlannerPlace(2))
+        },
+    )

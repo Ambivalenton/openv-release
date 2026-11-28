@@ -441,8 +441,9 @@ class AppViewModel(
         val current=isCurrentDeparture(time,mode)
         mutable.update { it.copy(query=query,searchFromNow=current) }
         // Resolve the origin first, then short-circuit *before* constructing a network provider.
+        // Build 133: a round trip over stops (start = destination) is a real route, not "already there".
         if (
-            routingSameLocation(
+            query.waypoints.isEmpty() && routingSameLocation(
                 query.origin,
                 query.destination,
                 device.lastPresence ?: saved.presence,
@@ -771,6 +772,42 @@ class AppViewModel(
     }
 
     fun cancelPrefetch() {prefetch?.job?.cancel();prefetch=null}
+
+    // Build 133 · the planner map's route: one request for the next connection of a complete route, after it rested.
+    private val plannerPreviewState=MutableStateFlow<PlannerPreview?>(null)
+    val plannerPreview=plannerPreviewState.asStateFlow()
+    private var plannerPreviewJob:Job?=null
+    private var plannerPreviewPending:String?=null
+
+    /**
+     * The planner's route changed: its next connection is asked for once the route rests (only for the map: the path
+     * and the times). Nothing while the route is incomplete, in power saving or during a live journey; the same route is
+     * not asked again for five minutes. [query] null forgets the preview.
+     */
+    fun previewPlannerRoute(query:JourneyQuery?,now:Boolean) {
+        val settings=mutable.value.store.settings
+        if(query==null) {plannerPreviewJob?.cancel();plannerPreviewJob=null;plannerPreviewPending=null;plannerPreviewState.value=null;return}
+        if(liveFocus || settings.powerSaving || settings.products.isEmpty()) {pausePlannerPreview();return}
+        val key=plannerPreviewKey(query,now)
+        val known=plannerPreviewState.value
+        if(known?.key==key && System.currentTimeMillis()-known.fetchedAt in 0 until PLANNER_PREVIEW_MAX_AGE_MILLIS) return
+        if(plannerPreviewJob?.isActive==true && plannerPreviewPending==key) return
+        plannerPreviewJob?.cancel()
+        if(known?.key!=key) plannerPreviewState.value=null
+        plannerPreviewPending=key
+        plannerPreviewJob=viewModelScope.launch {
+            delay(PLANNER_PREVIEW_SETTLE_MILLIS)
+            val trip=try {withContext(Dispatchers.IO+transitRequestBudget(PREFETCH_REQUEST_BUDGET)) {
+                providers.get(settings).firstJourney(query.withWalking(settings))}}
+            catch(e:CancellationException) {throw e}
+            catch(_:Exception) {null}
+            plannerPreviewState.value=PlannerPreview(key,trip,System.currentTimeMillis())
+            plannerPreviewPending=null
+        }
+    }
+
+    /** The planner is not on screen: a pending request ends, a finished preview is kept for the return. */
+    fun pausePlannerPreview() {plannerPreviewJob?.cancel();plannerPreviewJob=null;plannerPreviewPending=null}
 
     /** Bars of the finished pre-search, if any (for tests and diagnostics). */
     internal val prefetchedTrips:List<Trip>? get()=prefetch?.ready()?.trips

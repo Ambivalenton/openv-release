@@ -238,6 +238,8 @@ fun PlaceSearchField(
     clearText: Int = 0,
     /** Build 102: false leaves out "Wähle einen Ort aus den Vorschlägen." where the results speak for themselves. */
     chooseHint: Boolean = true,
+    /** Build 133: extra TalkBack actions on the input (the planner moves and removes its rows with them). */
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val firstResult=remember {BringIntoViewRequester()}
     val suggestionsScroll=rememberScrollState()
@@ -326,7 +328,8 @@ fun PlaceSearchField(
             },
             Modifier.fillMaxWidth().then(if(label==tr("Ziel, Adresse oder Haltestelle")) Modifier.tutorialTarget("search-destination") else Modifier)
                 .then(if(focusRequester!=null) Modifier.focusRequester(focusRequester) else Modifier)
-                .onFocusChanged {fieldFocused=it.isFocused;onFocusChange(it.isFocused)},
+                .onFocusChanged {fieldFocused=it.isFocused;onFocusChange(it.isFocused)}
+                .then(if(accessibilityActions.isNotEmpty()) Modifier.semantics {customActions=accessibilityActions} else Modifier),
             enabled = enabled,
             label = if(externalLabel || bare) null else { { Text(label) } },
             // The bare field's label moves into the host's frame while typing; otherwise it reads like a label.
@@ -361,8 +364,9 @@ fun PlaceSearchField(
                 else MaterialTheme.typography.bodyLarge,
             singleLine = true,
             leadingIcon = { AppIcon(R.drawable.ic_place, null) },
-            trailingIcon = {
-                if (text.isNotEmpty())
+            // Build 133: no room is kept for the clear button while there is nothing to clear (the label keeps one line).
+            trailingIcon = if (text.isNotEmpty()) {
+                {
                     IconButton(
                         {
                             text = ""
@@ -373,7 +377,8 @@ fun PlaceSearchField(
                     ) {
                         AppIcon(R.drawable.ic_close, tr("Eingabe löschen"))
                     }
-            },
+                }
+            } else null,
             // H03: free text alone is not a destination; the hint stays visible (also in minimalist mode).
             supportingText =
                 if (chooseHint && value == null && text.isNotBlank()) {

@@ -48,7 +48,7 @@ import kotlin.math.*
 const val DESTINATION_MAP_RADIUS_METERS = 500.0
 /** Half the height of the resting pin (from its tip to the top of its head). */
 internal val DESTINATION_PIN_HALF_HEIGHT = 12.dp
-private const val EARTH_CIRCUMFERENCE_METERS = 40_075_016.686
+internal const val EARTH_CIRCUMFERENCE_METERS = 40_075_016.686
 
 /**
  * Fixed view: mercator centre, pixels per world unit and the tile zoom drawn at that scale. The centre
@@ -144,16 +144,16 @@ internal fun accordionCenters(count: Int, length: Float, cos: Float, sin: Float,
     }
 }
 
-private data class FallingPin(val start: Offset, val startNanos: Long, val drift: Float, val spin: Float, val tilt: Float)
+internal data class FallingPin(val start: Offset, val startNanos: Long, val drift: Float, val spin: Float, val tilt: Float)
 
-private const val MAP_PANELS = 6
-private const val MAP_ROWS = 5
-private const val PIN_TILT = -.17f
+internal const val MAP_PANELS = 6
+internal const val MAP_ROWS = 5
+internal const val PIN_TILT = -.17f
 /** Needle above the paper at rest and pulled out, dp; height of a carried pin and where a knocked-in pin starts. */
-private const val PIN_REST_OUT = 5f
-private const val PIN_PULLED_OUT = 12f
+internal const val PIN_REST_OUT = 5f
+internal const val PIN_PULLED_OUT = 12f
 private const val PIN_CARRIED = 11f
-private const val PIN_STRIKE_HEIGHT = 46f
+internal const val PIN_STRIKE_HEIGHT = 46f
 
 /**
  * [unfold] is the opening fold (0 folded in the middle, 1 flat; above 1 the sheet stretches and
@@ -423,10 +423,10 @@ private const val PIN_STRIKE_HEIGHT = 46f
     }
 }
 
-private data class FallerMotion(val out: Float, val elevation: Float, val tilt: Float, val scale: Float, val shadow: Float)
+internal data class FallerMotion(val out: Float, val elevation: Float, val tilt: Float, val scale: Float, val shadow: Float)
 
 /** Where a falling pin is: first it pops out of the sheet (0.13 s), then it falls, drifts and spins. */
-private fun fallerAt(f: FallingPin, now: Long, d: Float): Pair<Offset, FallerMotion> {
+internal fun fallerAt(f: FallingPin, now: Long, d: Float): Pair<Offset, FallerMotion> {
     val t = if (f.startNanos < 0) 0f else ((now - f.startNanos) / 1e9f).coerceAtLeast(0f)
     val pop = .13f
     if (t < pop) {
@@ -466,7 +466,7 @@ private fun DrawScope.drawSheet(cam: DestinationMapCamera, tiles: Map<MapTileId,
     if (dark) drawRect(Color.Black.copy(alpha = .2f))
 }
 
-private fun DrawScope.drawFolded(count: Int, length: Float, cross: Float, cos: Float, sin: Float, stretch: Float, distance: Float,
+internal fun DrawScope.drawFolded(count: Int, length: Float, cross: Float, cos: Float, sin: Float, stretch: Float, distance: Float,
     alongX: Boolean, centred: Boolean, outline: Path, content: DrawScope.() -> Unit) {
     val panel = length / count
     val matrix = Matrix(); val platform = android.graphics.Matrix()

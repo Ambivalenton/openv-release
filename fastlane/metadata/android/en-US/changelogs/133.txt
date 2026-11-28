@@ -1,0 +1,3 @@
+• Planner mode with stops: a plus between the fields, a stay for each stop, fields reordered by holding them.
+• The arrow on the edge turns the route around; stops can be ordered along the way; round trips work.
+• Route map: every place as a pin, the real path of the next connection drawn in.

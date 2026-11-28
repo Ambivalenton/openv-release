@@ -88,3 +88,19 @@ fun waypointDetours(origin:Location,destination:Location,stops:List<Location>,sl
         along< -slack || along>length+slack
     }
 }
+
+/**
+ * Build 133 · the planner's stops in the order of travel, start and destination where they are. Null when there is
+ * nothing to order (fewer than two stops, a place without coordinates, a round trip) or the order is already that.
+ */
+fun plannerOptimized(route:List<PlannerPlace>):List<PlannerPlace>? {
+    if(route.size<4) return null
+    val places=route.map {it.place?.takeIf {p->p.hasCoordinates} ?: return null}
+    val stops=route.subList(1,route.size-1)
+    val ordered=runCatching {WaypointOrderOptimizer().order(places.first(),places.last(),stops.map {it.place!!})}.getOrNull() ?: return null
+    if(ordered.size!=stops.size) return null
+    val left=stops.toMutableList()
+    val middle=ordered.map {place->left.firstOrNull {waypointIdentity(it.place!!)==waypointIdentity(place)}?.also {left.remove(it)} ?: return null}
+    val next=listOf(route.first())+middle+route.last()
+    return next.takeIf {it.map {e->e.id}!=route.map {e->e.id}}
+}

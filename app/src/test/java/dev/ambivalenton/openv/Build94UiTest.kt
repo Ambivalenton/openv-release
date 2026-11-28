@@ -49,29 +49,20 @@ class Build94UiTest {
         compose.runOnIdle { assertFalse(settings.plannerMode) }
     }
 
-    /** The swap button sits between the two fields, swaps once per tap and the fields come back to rest. */
-    @Test fun theSwapButtonBetweenTheFieldsSwapsAndSettles() {
-        var start by mutableStateOf<String?>("Essen Hbf"); var destination by mutableStateOf<String?>("Bochum Hbf")
-        val motion = PlannerSwapMotion()
+    /** Build 133: the former swap button between the fields is the arrow on the right edge (Build133PlannerEditorTest). */
+    @Test fun theSwapArrowOnTheEdgeSwapsAndSettles() {
+        var route by mutableStateOf(listOf(PlannerPlace(1, stop("Essen Hbf", "e", 7.0)), PlannerPlace(2, stop("Bochum Hbf", "b", 7.22))))
         content(AppSettings(quietMode = false)) {
-            val scope = rememberCoroutineScope()
             Column(Modifier.padding(20.dp)) {
-                PlannerFieldPair(motion, {
-                    val old = start; start = destination; destination = old
-                    scope.launch { motion.play(false) }
-                }, swapEnabled = start != null || destination != null,
-                    first = { m -> Text(start.orEmpty(), m.fillMaxWidth().height(56.dp).testTag("first")) },
-                    second = { m -> Text(destination.orEmpty(), m.fillMaxWidth().height(56.dp).testTag("second")) })
+                PlannerRouteEditor(route, { route = it }, { 3L }, { _, _ -> androidx.compose.ui.focus.FocusRequester() },
+                    field = { slot, m -> Text(slot.entry.place?.name.orEmpty(), m.fillMaxWidth().height(56.dp).testTag("row-${slot.index}")) })
             }
         }
-        val first = compose.onNodeWithTag("first").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithContentDescription("Start und Ziel tauschen").assertHasClickAction().fetchSemanticsNode().boundsInRoot
-        val second = compose.onNodeWithTag("second").fetchSemanticsNode().boundsInRoot
-        assertTrue("on the seam: $first $button $second", button.top < first.bottom + 1f && button.bottom > second.top - 1f)
-        compose.onNodeWithContentDescription("Start und Ziel tauschen").performClick()
-        compose.waitForIdle()
-        compose.runOnIdle { assertEquals("Bochum Hbf", start); assertEquals("Essen Hbf", destination); assertFalse(motion.running) }
-        assertEquals(first, compose.onNodeWithTag("first").fetchSemanticsNode().boundsInRoot)
+        val first = compose.onNodeWithTag("row-0").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithContentDescription("Start und Ziel tauschen").assertHasClickAction().performClick()
+        compose.mainClock.advanceTimeBy(3_000); compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf("Bochum Hbf", "Essen Hbf"), route.map { it.place?.name }) }
+        assertEquals(first, compose.onNodeWithTag("row-0").fetchSemanticsNode().boundsInRoot)
         compose.onNodeWithText("Bochum Hbf").assertIsDisplayed()
     }
 

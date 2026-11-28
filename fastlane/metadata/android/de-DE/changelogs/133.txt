@@ -1,0 +1,3 @@
+• Planermodus mit Zwischenstopps: Plus zwischen den Feldern, Aufenthalt je Stopp, Felder per Gedrückthalten verschieben.
+• Pfeil am Rand dreht die Route um; Stopps lassen sich in Fahrtrichtung ordnen; Rundwege möglich.
+• Streckenkarte: alle Orte als Nadeln, die echte Strecke der nächsten Verbindung wird eingezeichnet.
