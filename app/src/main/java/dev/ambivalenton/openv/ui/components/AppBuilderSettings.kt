@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.R
 import dev.ambivalenton.openv.data.model.*
@@ -230,7 +231,7 @@ private val PageBlock.weight: Float get() = when (this) {
                 val spec: AnimationSpec<Float> = if (quiet) snap() else spring(dampingRatio = .68f, stiffness = 360f)
                 val at by animateFloatAsState(targetY.value, spec, label = "sketch-y")
                 val grow by animateFloatAsState(if (shown) 1f else 0f, spec, label = "sketch-grow")
-                if (grow > .01f) Canvas(Modifier.padding(horizontal = pad).fillMaxWidth().height(h).offset(y = at.dp)
+                if (grow > .01f) Canvas(Modifier.padding(horizontal = pad).fillMaxWidth().height(h).offset { IntOffset(0, at.dp.roundToPx()) }
                     .graphicsLayer { alpha = grow.coerceIn(0f, 1f); scaleY = grow.coerceIn(0f, 1.2f); transformOrigin = TransformOrigin(.5f, 0f) }) {
                     drawBlockGlyph(block, size, scheme.primary, scheme.secondary, scheme.onSurfaceVariant, scheme.surfaceContainerHighest)
                 }
