@@ -68,6 +68,8 @@ fun OverviewScreen(
     onPinnedRemove: () -> Unit = {},
     onPinnedBubble: (() -> Unit)? = null,
     onCorrectAlighting: ((Boolean) -> Unit)? = null,
+    /** Build 138: the answer to "Schon früher eingestiegen?". */
+    onEarlyBoarding: ((Boolean) -> Unit)? = null,
     onHeaderArrivalDismiss: () -> Unit = {},
     textHistory:List<SeenEditorialText> = emptyList(),
     onTextShown:(JourneyContent,String)->Unit={_,_->},
@@ -167,7 +169,7 @@ fun OverviewScreen(
         Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp,
             bottom = 12.dp + dev.ambivalenton.openv.ui.components.LocalNavigationClearance.current).testTag("pinned-journey-page")) {
             PinnedJourneyCard(pinnedState!!, onPinnedOpen, onPinnedRemove, onPinnedBubble, onCorrectAlighting,
-                modifier = Modifier.fillMaxSize().then(journeyBounds), showSource = false, expanded = true)
+                modifier = Modifier.fillMaxSize().then(journeyBounds), showSource = false, expanded = true, onEarlyBoarding = onEarlyBoarding)
         }
     } else
     JourneyPullRefresh(ui.loading,onRefresh,enabled=isActive) {
@@ -179,7 +181,7 @@ fun OverviewScreen(
         // No rectangular backdrop behind the rounded card: the card draws its own shape and shadow.
         if (pinnedState?.session != null && !pinnedAsBubble) stickyHeader(key="pinned-card") {
             PinnedJourneyCard(pinnedState,onPinnedOpen,onPinnedRemove,onPinnedBubble,onCorrectAlighting,
-                modifier=Modifier.fillMaxWidth().then(journeyBounds),showSource=false)
+                modifier=Modifier.fillMaxWidth().then(journeyBounds),showSource=false,onEarlyBoarding=onEarlyBoarding)
         }
         // M03: an empty overview starts with the question and the main action, above the info text.
         if (ui.ready && !ui.loading && ui.error == null && ui.entries.isEmpty())

@@ -901,6 +901,7 @@ private fun OpenVNavigation(
         onAlternative = { automaticComparison=false;alternativeComparison=true },
         autoAlternativePrompt=false,
         onAlternativeSelected={id,key->adopt(id,key)},
+        onEarlyBoarding={boarded->pinned.session?.id?.let {id->scope.launch {tracker.answerEarlyBoarding(id,boarded)}}},
         onLocationPermission = requestPermission,
         animateEntry=!skipFocusEntry,
         pinTransition=pinAnimation,
@@ -1114,6 +1115,7 @@ private fun OpenVNavigation(
                                         onPinnedOpen = { navigationHiddenPin=null;scope.launch { tracker.setMinimized(false);startTracking();tracker.requestRefresh() } },
                                         onPinnedRemove = { removingPinnedId=pinned.session?.id },
                                         onCorrectAlighting = {alighted->pinned.session?.id?.let {id->scope.launch {tracker.correctAlighting(id,alighted)}}},
+                                        onEarlyBoarding = {boarded->pinned.session?.id?.let {id->scope.launch {tracker.answerEarlyBoarding(id,boarded)}}},
                                         // Explicitly reopens the bubble for this pin; the app moves to the
                                         // background so the bubble becomes visible. Without access: settings.
                                         onPinnedBubble = {pinned.session?.id?.let(::requestBubble)},

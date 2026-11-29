@@ -218,6 +218,23 @@ class PinnedJourneyController(
         true
     }
 
+    /**
+     * Build 138: the answer to "Schon früher eingestiegen?". Yes: the ride counts as boarded and the provider is asked
+     * for the service that passes the current position (next refresh). No: the plan stays, quiet for this ride.
+     */
+    suspend fun answerEarlyBoarding(expectedId:String,boarded:Boolean) = lock.withLock {
+        val session=mutable.value.session?.takeIf {it.id==expectedId} ?: return@withLock false
+        val timestamp=now()
+        val suspect=mutable.value.earlyBoarding ?: return@withLock false
+        val updated=if(boarded)confirmEarlyBoarding(session,suspect,timestamp) else declineEarlyBoarding(session,suspect.rideKey,timestamp)
+        val progress=resolvedJourneyProgress(updated,timestamp,mutable.value.presence)
+        publish {it.copy(session=updated,visualProgress=progress,earlyBoarding=null)}
+        val error=save(updated)
+        publish {it.copy(storageError=error)}
+        if(boarded)wakeup.trySend(Unit)
+        true
+    }
+
     /** Overlay visibility only: the pin and the journey companion stay as they are. */
     suspend fun setBubbleDismissed(expectedId:String,dismissed:Boolean) = lock.withLock {
         val session=mutable.value.session?.takeIf {it.id==expectedId} ?: return@withLock false
@@ -486,7 +503,9 @@ class PinnedJourneyController(
             publish { it.copy(session=updated,presence=currentJourneyGps(fix,timestamp),
                 arrivalPhase=pinnedArrivalPhase(updated,timestamp,observations),storageError=storageError,
                 visualProgress=progress,
-                alert=smartJourneyAlert(updated,timestamp,fix,progress)) }
+                alert=smartJourneyAlert(updated,timestamp,fix,progress),
+                // Build 138: asked on the card, never decided here.
+                earlyBoarding=earlyBoardingSuspect(updated,observations,timestamp)) }
         }
     }
 

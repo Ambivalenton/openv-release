@@ -171,8 +171,11 @@ fun resolvedJourneyProgress(session:PinnedJourneySession,now:Long,presence:Devic
         // A signal gap may update arrival forecasts, but cannot pass a physical stop.
         // Retain the last confirmed target instead of oscillating with timetable progress.
         val remembered=session.lastTrackedPresence?:DevicePresence(gpsCursorLeg(session)!!.value.origin,cursor.updatedAt,100f)
-        return resolvedJourneyProgress(session,cursor.updatedAt,remembered.copy(capturedAt=cursor.updatedAt)).copy(
-            computedAt=now,physicalEtaMinutes=null,positionSource=JourneyPositionSource.GPS_LAST_KNOWN)
+        val replay=remembered.copy(capturedAt=cursor.updatedAt)
+        // Build 138: only a usable position is replayed – a coarse one would land here again, without end.
+        if(currentJourneyGps(replay,cursor.updatedAt)!=null)
+            return resolvedJourneyProgress(session,cursor.updatedAt,replay).copy(
+                computedAt=now,physicalEtaMinutes=null,positionSource=JourneyPositionSource.GPS_LAST_KNOWN)
     }
     if(fix==null) {
         val index=stops.indexOfFirst {it.departure>=now}.let {if(it<0) stops.size else it}

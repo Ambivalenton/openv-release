@@ -32,16 +32,18 @@ import dev.ambivalenton.openv.localization.tr
     /** Build 102: false where the screen title already names the source (Übersicht). */
     showSource:Boolean=true,
     /** Build 116: the running journey fills the overview – larger type and room. */
-    expanded:Boolean=false) {
+    expanded:Boolean=false,
+    /** Build 138: the answer to "Schon früher eingestiegen?" (true: already riding). */
+    onEarlyBoarding:((boarded:Boolean)->Unit)?=null) {
     // Build 137: the card stays on top while the overview scrolls beneath it (and floats in the bubble): milky glass.
     dev.ambivalenton.openv.ui.theme.FrostedLayer {
-        PinnedJourneyCardContent(state,onOpen,onRemove,onBubble,onCorrectAlighting,modifier,testTag,headerActions,focusTransform,showSource,expanded)
+        PinnedJourneyCardContent(state,onOpen,onRemove,onBubble,onCorrectAlighting,modifier,testTag,headerActions,focusTransform,showSource,expanded,onEarlyBoarding)
     }
 }
 
 @Composable private fun PinnedJourneyCardContent(state:PinnedJourneyState,onOpen:()->Unit,onRemove:()->Unit,onBubble:(()->Unit)?,
     onCorrectAlighting:((alighted:Boolean)->Unit)?,cardModifier:Modifier,testTag:String,headerActions:(@Composable RowScope.()->Unit)?,
-    focusTransform:((JourneyFocus,Long)->JourneyFocus)?,showSource:Boolean,expanded:Boolean) {
+    focusTransform:((JourneyFocus,Long)->JourneyFocus)?,showSource:Boolean,expanded:Boolean,onEarlyBoarding:((Boolean)->Unit)?) {
     val modifier=cardModifier
     val session=state.session?:return
     val now=rememberJourneyNow();val t=MaterialTheme.typography;val scheme=MaterialTheme.colorScheme
@@ -103,6 +105,9 @@ import dev.ambivalenton.openv.localization.tr
             }
             // Build 117: at a station (start, change or on the way to it) up to three other connections.
             if(choicePoint(brief)) JourneyChoicesRow(state,visibleJourneyChoices(state,now),expanded)
+            // Build 138: moving like a vehicle while the pinned ride is still ahead – asked, never assumed.
+            val early=state.earlyBoarding?.takeIf {onEarlyBoarding!=null && it.rideIndex in session.trip.segments.indices}
+            if(early!=null && onEarlyBoarding!=null) EarlyBoardingQuestion(session.trip.segments[early.rideIndex],onEarlyBoarding)
             // Sparse manual correction: only for a fresh alighting hypothesis or a clearly overdue ride.
             val correction=alightingCorrection(session,now)
             if(onCorrectAlighting!=null && (correction.offerStillAboard || correction.offerAlighted))
@@ -123,3 +128,22 @@ import dev.ambivalenton.openv.localization.tr
     }
 }
 
+/**
+ * Build 138 · "Schon früher eingestiegen?" – the passenger moves like a vehicle away from the boarding stop while the
+ * pinned ride is still ahead. Asked in the card's own words, answered with one tap; nothing changes without an answer.
+ */
+@Composable internal fun EarlyBoardingQuestion(ride:TripSegment,onAnswer:(Boolean)->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().testTag("early-boarding-question"),shape=dev.ambivalenton.openv.ui.theme.appCorner(18.dp),
+        color=scheme.secondaryContainer,contentColor=scheme.onSecondaryContainer) {
+        Column(Modifier.padding(start=14.dp,end=6.dp,top=10.dp,bottom=4.dp)) {
+            Text(tr("Schon früher eingestiegen?"),style=MaterialTheme.typography.titleSmall)
+            Text(tr("Du scheinst schon unterwegs zu sein, bevor %1\$s um %2\$s abfährt.",ride.lineName,clockTime(ride.effectiveDeparture())),
+                style=MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                TextButton({onAnswer(false)},Modifier.testTag("early-boarding-no")) {Text(tr("Nein, ich warte noch"))}
+                TextButton({onAnswer(true)},Modifier.testTag("early-boarding-yes")) {Text(tr("Ja, ich fahre schon"))}
+            }
+        }
+    }
+}

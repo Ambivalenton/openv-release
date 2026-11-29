@@ -45,6 +45,8 @@ data class PinnedJourneySession(
     val rideDeviation:RideDeviationObservation? = null,
     /** Build 125: the steady decision between the own arrival estimate and the provider's (see [LocalArrivalHold]). */
     val localArrival:LocalArrivalHold? = null,
+    /** Build 138: "Schon früher eingestiegen? – Nein" for one ride until a given time (see EarlyBoarding.kt). */
+    val earlyBoardingDeclined:EarlyBoardingDecline? = null,
 )
 
 enum class PinnedTrackingStatus { STARTING, RUNNING, PAUSED }
@@ -68,6 +70,8 @@ data class PinnedJourneyState(
     val displayRouteRevision:Int=0,
     /** Build 117: other connections from the current station, from the controller's own alternative search (not persisted). */
     val choices:JourneyChoices?=null,
+    /** Build 138: the passenger seems to ride already before the pinned ride leaves; the card asks (not persisted). */
+    val earlyBoarding:EarlyBoardingSuspect?=null,
 )
 
 /** Build 117: up to three reachable connections from [query]'s origin, found for session [sessionId]. */

@@ -46,6 +46,11 @@ import kotlin.math.abs
     val accuracyMeters: Float,
     /** Observation time minus the time the pinned vehicle is expected at that position. */
     val offsetMillis: Long,
+    /**
+     * Build 138: confirmed by the passenger ("Schon früher eingestiegen? – Ja"), maybe off the pinned ride's corridor.
+     * [firstObservedAt] then holds the estimated boarding time, and the matching service may be another line.
+     */
+    val manual: Boolean = false,
 )
 
 object RideDeviationPolicy {
@@ -197,8 +202,10 @@ fun confirmedRideDeviation(session: PinnedJourneySession, now: Long): RideDeviat
 fun observedRideQuery(session: PinnedJourneySession, observation: RideDeviationObservation): JourneyQuery? {
     val index = session.trip.segments.indexOfFirst { !it.isWalk && stationRideKey(it) == observation.rideKey }.takeIf { it >= 0 } ?: return null
     val leg = session.trip.segments[index]
-    val plannedAt = plannedTimeAlong(leg, rideStops(session.trip, index), observation.alongMeters) ?: return null
-    val departure = observation.lastObservedAt - (plannedAt - leg.plannedStartTime).coerceAtLeast(0)
+    val departure = if (observation.manual) observation.firstObservedAt else {
+        val plannedAt = plannedTimeAlong(leg, rideStops(session.trip, index), observation.alongMeters) ?: return null
+        observation.lastObservedAt - (plannedAt - leg.plannedStartTime).coerceAtLeast(0)
+    }
     val pending = session.query.waypoints.filterNot { waypointIdentity(it) in session.visitedWaypoints || sameLocation(it, leg.origin) }
     val keys = pending.map(::waypointIdentity).toSet()
     return session.query.copy(origin = leg.origin, time = departure - 8 * 60_000L, timeMode = TimeMode.DEPARTURE,
@@ -216,7 +223,8 @@ fun matchObservedRide(session: PinnedJourneySession, observation: RideDeviationO
     val fits = candidates.mapNotNull { trip ->
         val index = trip.segments.indexOfFirst { !it.isWalk }.takeIf { it >= 0 } ?: return@mapNotNull null
         val ride = trip.segments[index]
-        if (trip.cancelled || ride.delay.cancelled || ride.lineType != pinned.lineType) return@mapNotNull null
+        // The passenger's own "already on board" may concern another kind of vehicle from the same stop.
+        if (trip.cancelled || ride.delay.cancelled || (!observation.manual && ride.lineType != pinned.lineType)) return@mapNotNull null
         if (stationRideKey(ride) == observation.rideKey || sameVehicleService(ride, pinned)) return@mapNotNull null
         if (!sameLocation(ride.origin, pinned.origin) && (distanceMeters(ride.origin, pinned.origin) ?: Double.MAX_VALUE) > 300.0) return@mapNotNull null
         if (ride.effectiveDeparture() > observation.lastObservedAt) return@mapNotNull null

@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.6] (138) · 2026-11-29
+
+- Reisebegleiter: „Schon früher eingestiegen?“ Fährst du offenbar schon, bevor die angepinnte Fahrt abfährt – mit Fahrzeuggeschwindigkeit weg vom Einstiegshalt, auf deren Strecke oder deutlich näher am Ziel –, fragt die Karte (und der geöffnete Reisebegleiter) nach, statt weiter zum Einsteigen aufzufordern. Genutzt werden auch die ungenaueren Standorte im Zug (bis 250 m), aber nur mit klar größerem Weg als ihre Ungenauigkeit; zwei Meldungen im Abstand von mindestens 15 Sekunden.
+- „Ja, ich fahre schon“: Die Fahrt gilt sofort als begonnen, und die App sucht die tatsächlich genommene Verbindung ab deinem Einstiegshalt – auch eine andere Linie –, die jetzt an deiner Position vorbeikommt, und übernimmt sie mit ihren Zeiten. „Nein, ich warte noch“: Der Plan bleibt, für diese Fahrt wird zehn Minuten nicht mehr gefragt.
+- Behoben: Bei einer Signallücke konnte eine zu ungenaue letzte Position die Fortschrittsberechnung in eine Endlosschleife schicken.
+
 ## [1.2.1.5] (137) · 2026-11-29
 
 - Ortssuche: Die Tastatur verdeckt die Vorschläge nicht mehr. Feld und die ersten drei Vorschläge rücken über die Tastatur – auch wenn sie erst nach den Vorschlägen fertig eingefahren ist oder der Hinweis „Wähle einen Ort …“ dazukommt. Gilt überall (Suchen, Planer, Favoriten, Abfahrten, Anzeigetafel, Ersteinrichtung). Die Vorschlagsliste zeigt immer mindestens drei ganze Einträge und lässt den vierten hervorschauen.

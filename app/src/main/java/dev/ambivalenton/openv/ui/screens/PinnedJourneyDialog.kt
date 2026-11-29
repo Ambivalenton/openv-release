@@ -27,6 +27,8 @@ import dev.ambivalenton.openv.ui.components.*
     pinTransition:PinTransitionController?=null,
     onAlternativeSelected:((String,String)->Unit)?=null,
     autoAlternativePrompt:Boolean=true,
+    /** Build 138: the answer to "Schon früher eingestiegen?". */
+    onEarlyBoarding:((Boolean)->Unit)?=null,
 ) {
     val session=state.session ?: return
     val now=rememberJourneyNow()
@@ -76,6 +78,9 @@ import dev.ambivalenton.openv.ui.components.*
                     StablePinnedJourneyHeader(header,onLocationPermission,onResume,::compare,nextColor=targetColor,
                         arrivalColor=session.favorite.accentSeed?.let {androidx.compose.ui.graphics.Color(it)}?:MaterialTheme.colorScheme.primary)
                     TransitSourceAttribution()
+                    // Build 138: already under way before the pinned ride leaves? Asked here as on the card.
+                    state.earlyBoarding?.takeIf {onEarlyBoarding!=null}?.let {early->session.trip.segments.getOrNull(early.rideIndex)?.let {ride->
+                        dev.ambivalenton.openv.ui.components.EarlyBoardingQuestion(ride) {onEarlyBoarding?.invoke(it)}}}
                     PinnedAlternativesSection(alternative,onCompare=::compare,onRefresh=onResume)
                     if(session.trip.waypoints.isNotEmpty()) Text(tr("Zwischenstopps: %1\$s",session.trip.waypoints.joinToString(" → ") {it.name}),
                         style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)

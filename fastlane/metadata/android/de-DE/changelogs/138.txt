@@ -1,0 +1,1 @@
+Reisebegleiter: Bist du offenbar schon früher eingestiegen, fragt die App nach, statt weiter zum Einsteigen aufzufordern. „Ja“ übernimmt die tatsächlich genommene Verbindung (auch eine andere Linie) mit ihren Zeiten; „Nein“ behält den Plan. Nutzt auch ungenauere Standorte im Zug, aber vorsichtig.

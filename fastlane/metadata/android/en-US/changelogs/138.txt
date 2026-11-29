@@ -1,0 +1,1 @@
+Journey companion: if you seem to have boarded an earlier service, the app asks instead of telling you to board. "Yes" takes over the connection you actually caught (also another line) with its times; "No" keeps the plan. Also uses coarser in-train locations, carefully.
