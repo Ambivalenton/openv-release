@@ -48,11 +48,13 @@ class AppLogoTest {
             monochrome.setBounds(0, 0, 48, 48)
             monochrome.draw(Canvas(image))
             image.getPixels(pixels, 0, 48, 0, 0, 48, 48)
-            assertTrue(logo.name, pixels.count { Color.alpha(it) > 128 } in 25..750)
+            val inkArea = pixels.sumOf { Color.alpha(it) } / 255
+            assertTrue("${logo.name}: ${inkArea}px of monochrome ink", inkArea in 25..750)
             image.recycle()
         }
     }
 
+    @Suppress("DEPRECATION") // Robolectric 4.16 implements only the integer flag overload.
     @Test fun legacyAliasesAndSavedNamesResolveToSelectableArtwork() {
         val context = RuntimeEnvironment.getApplication()
         val retired = AppLogo.entries - availableAppLogos.toSet()
@@ -60,7 +62,7 @@ class AppLogoTest {
         for (logo in AppLogo.entries) {
             val info = context.packageManager.getActivityInfo(
                 ComponentName(context.packageName, logo.alias),
-                PackageManager.ComponentInfoFlags.of(PackageManager.MATCH_DISABLED_COMPONENTS.toLong()),
+                PackageManager.MATCH_DISABLED_COMPONENTS,
             )
             assertEquals(logo.name, LauncherEntryActivity::class.java.name, info.targetActivity)
             assertEquals(logo.name, logo.launcher, info.icon)
