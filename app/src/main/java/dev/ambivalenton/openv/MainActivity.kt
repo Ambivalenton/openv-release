@@ -966,6 +966,8 @@ private fun OpenVNavigation(
     val pillShown=navVisible && !pillAside
     // Planermodus: the pinned journey floats where the pill would be.
     val hoverCard=singlePage && !needsIntroduction && !WindowInsets.isImeVisible && hasPinnedSession && !isPinned
+    // Build 137: the overview hidden in the "App-Baukasten" – the pinned journey has no page; it rests on the pill.
+    val dockedCard=!singlePage && HomeTab.OVERVIEW !in homeTabs && !needsIntroduction && hasPinnedSession && !isPinned
     // Build 107: while the plan is edited its page keeps the pill's room, so the plan does not move.
     val bottomClear=pillShown || hoverCard || (navVisible && planEditingHere)
     val navDensity=LocalDensity.current
@@ -1248,6 +1250,20 @@ private fun OpenVNavigation(
         val searchPage=pageOf(HomeTab.SEARCH)
         // Build 137: the bar floats above the pages – milky glass in translucent designs, so no text shows through.
         dev.ambivalenton.openv.ui.theme.FrostedLayer {
+        Column {
+        // Build 137: with the overview hidden, the pinned journey rests on the pill, as high as the pill, and floats
+        // with it (same spring in and out, same jelly); the measured height includes it, so pages keep clear of both.
+        androidx.compose.animation.AnimatedVisibility(dockedCard,
+            enter=if(quiet) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(
+                androidx.compose.animation.core.spring(dampingRatio=.7f,stiffness=420f),expandFrom=Alignment.Bottom)+
+                androidx.compose.animation.fadeIn()+androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio=.55f,stiffness=420f),
+                    initialScale=.9f,transformOrigin=androidx.compose.ui.graphics.TransformOrigin(.5f,1f)),
+            exit=if(quiet) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(
+                androidx.compose.animation.core.spring(stiffness=520f),shrinkTowards=Alignment.Bottom)+androidx.compose.animation.fadeOut()) {
+            dev.ambivalenton.openv.ui.components.PinnedHoverCard(pinned,
+                onOpen={navigationHiddenPin=null;scope.launch {tracker.setMinimized(false);startTracking();tracker.requestRefresh()}},
+                onRemove={removingPinnedId=pinned.session?.id},docked=true,modifier=Modifier.testTag("pinned-docked-card"))
+        }
         ExpressivePillNavigationTo(homePager,homeTabs.map {tab->when(tab) {
             HomeTab.OVERVIEW->if(underWay) PillDestination(tr("Unterwegs"),R.drawable.ic_navigation) else PillDestination(tr("Übersicht"),R.drawable.ic_overview)
             HomeTab.SEARCH->PillDestination(tr("Suchen"),if(route=="results" && !ui.trips.value.isNullOrEmpty() && !ui.isListViewVisible && ui.selectedTripId==null) R.drawable.ic_dashboard else R.drawable.ic_search)
@@ -1256,6 +1272,7 @@ private fun OpenVNavigation(
                 tab.copy(timeline=(isPinned || overviewPreview!=null || ui.selectedTripId!=null) &&
                     index==(if(route=="results") searchPage ?: -1 else homePager.currentPage))
             },if(route=="results") searchPage else null,tabTarget,::selectHomeTab)
+        }
         }
     }
     androidx.compose.animation.AnimatedVisibility(hoverCard,Modifier.align(Alignment.BottomCenter),

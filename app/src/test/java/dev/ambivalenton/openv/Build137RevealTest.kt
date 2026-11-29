@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
@@ -118,5 +119,42 @@ class Build137RevealTest {
         val window = compose.activity.window.decorView.height.toFloat()
         assertTrue("the page shrank above the keyboard: $host of $window", host.bottom < window * .6f)
         assertTrue("third suggestion above the keyboard", thirdIsVisible())
+    }
+}
+
+/**
+ * Build 137 · with the overview hidden in the "App-Baukasten", the pinned journey rests on the navigation pill: as high
+ * as the pill's box, above it and not over it, with its step, stop and time on one line each.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = OpenVApp::class, qualifiers = "de-rDE-w411dp-h891dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class Build137DockedCardTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val west = Location("Recklinghausen Hbf", "h", 51.61, 7.20, "VRR")
+    private val east = Location("Dortmund Hbf", "d", 51.52, 7.46, "VRR")
+    private val home = Favorite("z", "BFW", east, icon = FavoriteIcon.HOME, accentSeed = 0xFF245EA8)
+
+    @Test fun theDockedCardIsAsHighAsThePillAndSitsOnTopOfIt() {
+        val start = System.currentTimeMillis() + 600_000
+        val trip = Trip("trip", listOf(TripSegment("ride", west, east, start, start + 1_800_000, LineType.SUBURBAN, "S2", departurePlatform = "4")), "TEST", start)
+        val session = PinnedJourneySession(favorite = home, query = JourneyQuery(west, east, start), initialTrip = trip, routing = AppSettings())
+        val state = stabilizedAssistantState(PinnedJourneyState(), PinnedJourneyState(session, PinnedTrackingStatus.RUNNING), System.currentTimeMillis())
+        compose.setContent { OpenVTheme(AppSettings(quietMode = true)) { Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
+                    PinnedHoverCard(state, {}, {}, docked = true)
+                    Box(Modifier.fillMaxWidth().height(PillNavigationBox).testTag("pill"))
+                }
+            }
+        } } }
+        compose.waitForIdle()
+        val card = compose.onNodeWithTag("pinned-hover-card").fetchSemanticsNode().boundsInRoot
+        val pill = compose.onNodeWithTag("pill").fetchSemanticsNode().boundsInRoot
+        val box = with(compose.density) { PillNavigationBox.toPx() }
+        assertEquals("as high as the pill", box, card.height, 1.5f)
+        assertTrue("above the pill, not over it: $card / $pill", card.bottom <= pill.top + .5f)
+        compose.onNodeWithTag("hover-time", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("hover-next-place", useUnmergedTree = true).assertExists()
     }
 }
