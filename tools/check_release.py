@@ -73,7 +73,8 @@ for path in ['PRIVACY.md', 'PRIVACY_EN.md', 'docs/legal/publisher.de.md', 'docs/
     check(not re.search(r'\{\{[A-Z_]+\}\}', text), f'Placeholder left in {path}')
 
 for tool in ['generate_translations', 'generate_glossary', 'generate_notices', 'sync_publication',
-             'generate_journey_content', 'generate_icon_content', 'generate_fonts', 'generate_settings_search']:
+             'generate_journey_content', 'generate_icon_content', 'generate_fonts', 'generate_settings_search',
+             'generate_launcher_logos']:
     result = subprocess.run([sys.executable, str(ROOT / f'tools/{tool}.py'), '--check'], capture_output=True, text=True)
     check(result.returncode == 0, f'{tool}.py --check failed; run it without --check and commit the result:\n'
           + (result.stdout + result.stderr).strip()[-600:])

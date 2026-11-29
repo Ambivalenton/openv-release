@@ -14,6 +14,7 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 - Glas-Designs: Was über Inhalt schwebt – angepinnte Karte (auch in der Bubble), Navigationsleiste, schwebende Reisekarte –, ist jetzt geschlossenes Milchglas mit Glanzkante; darunterliegender Text scheint nicht mehr durch.
 - App-Baukasten öffnet mit der Seite, die links steht.
 - App-Baukasten: Ist die Übersicht ausgeblendet, ruht eine angepinnte Fahrt als flache Karte – so hoch wie die Navigationsleiste – direkt auf der Leiste und schwebt mit ihr als Einheit ein und aus; der Seiteninhalt hält Abstand zu beiden.
+- App-Logo: Die vorhandenen ÖV-Varianten sind aufgefrischt, zehn neue Stile kommen hinzu. Beim Update ersetzen passende ÖV-Logos die früheren Zug- und Symbolmotive.
 
 ## [1.2.1.4] (136) · 2026-11-29
 
