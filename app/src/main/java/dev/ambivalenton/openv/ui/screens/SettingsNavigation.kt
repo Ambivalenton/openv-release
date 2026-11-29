@@ -23,6 +23,8 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     MODES("Modi & Verhalten","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß und Datensicherung"),
     /** Build 135: the quieter switches of "Modi & Verhalten" in a page of their own. */
     MODES_MORE("Weitere Einstellungen","Bedienhinweise, schwebende Reisekarte und Balken gedrückt halten"),
+    /** Build 136: pages and their blocks, shown or hidden, in the person's order. */
+    BUILDER("App-Baukasten","Seiten, Reihenfolge und Bausteine"),
     DESIGN("Design & Darstellung","App-Design, Anzeigetafel, Tag & Nacht und Schrift"),
     APP_THEME("App-Design","Designs und eigene Farben"),
     BOARD("Anzeigetafel-Design","Design, Farben und Anzeigeoptionen"),

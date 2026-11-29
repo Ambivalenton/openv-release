@@ -91,6 +91,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             }
                         }
                         SettingsPage.MODES_MORE -> AppModesMoreSettings(settings,vm::settings)
+                        SettingsPage.BUILDER -> AppBuilderSettings(settings,vm::settings)
                         SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
                             when(child) {
                                 SettingsPage.WALKING_TIMELINE->TimelineWalkingSettings(settings,vm::settings)

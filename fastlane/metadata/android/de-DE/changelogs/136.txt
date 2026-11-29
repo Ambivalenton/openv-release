@@ -1,0 +1,4 @@
+• Neu: der App-Baukasten in den Einstellungen.
+• Seiten ein- und ausblenden und per Ziehen umsortieren, auch in der Navigationsleiste.
+• Jede Seite aus Bausteinen: Start & Ziel, Datum & Uhrzeit, Favoriten, Verlauf, Infotext, Anzeigetafel und mehr – ein- und ausblenden und verschieben.
+• Live-Vorschau mit federnden Mini-Bildschirmen.

@@ -37,7 +37,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
     Surface(Modifier.fillMaxWidth().testTag("overview-design-preview"),shape=appCorner(24.dp),
         color=MaterialTheme.colorScheme.background,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
         Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                if(settings.showQuotes && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button){picker=true}){ink->
+                if(app.layout.shows(PageBlock.OVERVIEW_HEADER) && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button){picker=true}){ink->
                     Box(Modifier.fillMaxWidth().heightIn(min=76.dp),contentAlignment=Alignment.Center){
                         FittedText(tr("Rahmen ändern"),Modifier.fillMaxWidth(),color=ink,
                             style=MaterialTheme.typography.headlineSmall.copy(textAlign=TextAlign.Center))
@@ -82,7 +82,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
             Surface(Modifier.fillMaxWidth().testTag("overview-design-selector-preview"),shape=appCorner(18.dp),
                 color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onSurface){
                 Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    if(settings.showQuotes && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth()){ink->
+                    if(app.layout.shows(PageBlock.OVERVIEW_HEADER) && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth()){ink->
                         Box(Modifier.fillMaxWidth().heightIn(min=40.dp),contentAlignment=Alignment.Center){
                             FittedText(tr("Sprüche & Fakten"),Modifier.fillMaxWidth(),color=ink,
                                 style=MaterialTheme.typography.titleSmall.copy(textAlign=TextAlign.Center))

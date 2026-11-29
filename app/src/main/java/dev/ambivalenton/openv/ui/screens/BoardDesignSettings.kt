@@ -107,9 +107,7 @@ internal fun BoardDesignSettingsContent(state: StoredState,
     BoardRotationIntervalSetting(options.rotationSeconds) {seconds->
         update {it.copy(board=it.board.copy(rotationIntervalSeconds=seconds,autoRotate=seconds>0))}
     }
-    ToggleRow(tr("Anzeigetafel ausblenden"), tr("Im Reiter Abfahrten"), options.hiddenInApp) { enabled ->
-        update { it.copy(board = it.board.copy(hiddenInApp = enabled)) }
-    }
+    // Build 136: whether the board shows in "Abfahrten" is set in the "App-Baukasten" (block "Anzeigetafel").
     if(!normalizedBoardDesign(options.design).followsAppTheme) ToggleRow(
         tr("Standard Material Design erzwingen"),
         tr("Gilt für die Anzeigetafel innerhalb der App"),

@@ -114,8 +114,13 @@ fun OverviewScreen(
     val overviewBodySize=OVERVIEW_BODY_SIZE*textScale
     val overviewLineHeight=OVERVIEW_LINE_HEIGHT*textScale
     val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.quietMode
-    val showHeader = !dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.minimalistMode && ((settings.showQuotes && !quiet) || announcement != null)
-    val canRecord=showHeader && !quiet && isActive && resumed && surfaceVisible && headerVisible && settings.showQuotes && pinnedState?.session==null && announcement==null && tutorial?.session==null
+    // Build 136: the info text and the connections are blocks of the "App-Baukasten" (formerly "Sprüche & Fakten").
+    val pageLayout=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.layout
+    val headerInLayout=pageLayout.shows(PageBlock.OVERVIEW_HEADER)
+    val showJourneys=pageLayout.shows(PageBlock.OVERVIEW_JOURNEYS)
+    val journeysFirst=pageLayout.visibleBlocks(HomeTab.OVERVIEW).firstOrNull()==PageBlock.OVERVIEW_JOURNEYS
+    val showHeader = !dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.minimalistMode && ((headerInLayout && !quiet) || announcement != null)
+    val canRecord=showHeader && !quiet && isActive && resumed && surfaceVisible && headerVisible && headerInLayout && pinnedState?.session==null && announcement==null && tutorial?.session==null
     LaunchedEffect(header,tipWeekEndsAt) {
         if(editorialContentForText(header)?.kind==JourneyContentKind.TIP) {
             val remaining=(tipWeekEndsAt ?: 0)-System.currentTimeMillis()
@@ -179,6 +184,7 @@ fun OverviewScreen(
         // M03: an empty overview starts with the question and the main action, above the info text.
         if (ui.ready && !ui.loading && ui.error == null && ui.entries.isEmpty())
             item(key = "overview-empty") { OverviewEmptyView(emptyState ?: OverviewEmptyState(OverviewEmptyKind.NO_FAVORITES), onSearch, onAddFavorite, onShowFavorites) }
+        fun headerBlock() {
         if (pinnedState?.session == null && (introVisible.currentState || introVisible.targetState))
             item(key = "transit-header") {
                 CalmVisibility(
@@ -217,17 +223,8 @@ fun OverviewScreen(
                     }
                 }
             }
-        ui.error?.let { error ->
-            item {
-                // Without a start the card offers the two ways to one, each over the full width;
-                // other problems keep the retry.
-                if (ui.missingStart) OverviewStartCard(error, onPermission, onChooseStart)
-                else ErrorPanel(error, onRefresh)
-            }
         }
-        if (pinnedState?.session != null && ui.loading) item(key="overview-loading") {
-            OverviewDottedDivider(Modifier.testTag("overview-loading"),isLoading=true)
-        }
+        fun journeysBlock() {
         itemsIndexed(ui.entries, key = { index, _ -> rowKeys[index] }) { index, entry ->
             val trip = remember(entry.trip,walkingSettings.ignoreWalking,walkingSettings.walkingSpeed) {entry.trip?.let {if(walkingSettings.ignoreWalking)assembleTimeline(it,walkingSettings).trip else it}}
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,6 +330,23 @@ fun OverviewScreen(
                 }
             }
         }
+        }
+        // Build 136: the overview's two blocks in the order of the "App-Baukasten".
+        if (!journeysFirst) headerBlock()
+        ui.error?.let { error ->
+            item {
+                // Without a start the card offers the two ways to one, each over the full width;
+                // other problems keep the retry.
+                if (ui.missingStart) OverviewStartCard(error, onPermission, onChooseStart)
+                else ErrorPanel(error, onRefresh)
+            }
+        }
+        if (pinnedState?.session != null && ui.loading) item(key="overview-loading") {
+            OverviewDottedDivider(Modifier.testTag("overview-loading"),isLoading=true)
+        }
+        if (showJourneys) journeysBlock()
+        if (journeysFirst) headerBlock()
+        if (!showJourneys && !headerInLayout && ui.entries.isNotEmpty()) item(key = "overview-empty-layout") { EmptyPageHint() }
     }
     }
     }

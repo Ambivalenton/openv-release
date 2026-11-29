@@ -33,7 +33,7 @@ import kotlinx.coroutines.isActive
 
 @Composable fun OverviewPresentationSettings(settings:OverviewSettings,onChange:((OverviewSettings)->OverviewSettings)->Unit){
     ToggleRow(tr("Kartenansicht"),tr("Zeigt Verbindungen als kompakte Infokarten statt als Fließtext."),settings.cards){v->onChange {it.copy(cards=v)}}
-    ToggleRow(tr("Sprüche & Fakten"),tr("Zeigt Infotexte über deinen Verbindungen. Im Ruhemodus ausgeblendet."),settings.showQuotes){v->onChange {it.copy(showQuotes=v)}}
+    // Build 136: whether the info text is shown is set in the "App-Baukasten" (block "Infotext, Fakten & Sprüche").
 }
 @Composable fun QuoteDesignPicker(selectedDesign:QuoteDecoration,onSelect:(QuoteDecoration)->Unit,onDismiss:()->Unit){
     var group by rememberSaveable{mutableStateOf<QuoteDesignGroup?>(null)}

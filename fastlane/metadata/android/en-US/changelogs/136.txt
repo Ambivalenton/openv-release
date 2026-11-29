@@ -1,0 +1,4 @@
+• New: the app builder in the settings.
+• Show, hide and reorder pages by dragging, also in the navigation bar.
+• Every page made of blocks: start & destination, date & time, favourites, history, info text, departure board and more – show, hide and move them.
+• Live preview with springy mini screens.

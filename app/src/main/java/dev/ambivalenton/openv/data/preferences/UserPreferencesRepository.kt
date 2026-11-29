@@ -82,7 +82,8 @@ fun mergeSearchHistory(rows: List<SearchHistory>): List<SearchHistory> =
 
 internal fun normalizePreferences(stored: AppSettings): AppSettings {
     // Build 109: designs taken out of the catalogue continue as their closest kept sibling.
-    val settings = stored.curatedThemes()
+    // Build 136: the old show/hide switches of info text and board move into the "App-Baukasten".
+    val settings = stored.curatedThemes().withLayoutMigrated()
     return TimetableProfile.normalize(settings.normalizedQuietAppearance().let {s->val t=normalizedTimelineTheme(s.timelineTheme);if(t==s.timelineTheme)s else s.selectTimelineTheme(t)}).copy(
         searchResultOrder=normalizedSearchOrder(settings.searchResultOrder),
         showTicketPurchase=false,
@@ -106,6 +107,7 @@ internal fun normalizePreferences(stored: AppSettings): AppSettings {
                     else 0f
             ),
         widget = settings.widget.fixedFavoritePresentation(),
+        layout = settings.layout.normalized(),
         board =
             settings.board.copy(
                 rotationIntervalSeconds=settings.board.rotationSeconds,

@@ -62,8 +62,10 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         if (fixedStopRequest != 0L) { fixedStopSheet = true; stopsSheet = true; vm.consumeFixedStopRequest() }
     }
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,settings.board.hiddenInApp,settings.board.selectedStop,stopsSheet,designSheet,lifecycle) {
-        if(active && ui.ready && !settings.board.hiddenInApp && settings.board.rotationSeconds>0 && !stopsSheet && !designSheet)
+    // Build 136: a board taken out in the "App-Baukasten" does not rotate its stops.
+    val boardHidden=!settings.layout.shows(PageBlock.DEPARTURES_BOARD)
+    LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,boardHidden,settings.board.selectedStop,stopsSheet,designSheet,lifecycle) {
+        if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !designSheet)
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while(kotlinx.coroutines.currentCoroutineContext().isActive) {
                     kotlinx.coroutines.delay(settings.board.rotationSeconds*1000L)
@@ -71,8 +73,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
                 }
             }
     }
-    DisposableEffect(active,settings.board.hiddenInApp,lifecycle) {
-        if(!active || settings.board.hiddenInApp)vm.resetBoardRotation()
+    DisposableEffect(active,boardHidden,lifecycle) {
+        if(!active || boardHidden)vm.resetBoardRotation()
         val observer=androidx.lifecycle.LifecycleEventObserver {_,event->
             if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)vm.resetBoardRotation()
         }
@@ -89,12 +91,16 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         settings.manualOrigin,
         settings.departureRadiusMeters,
         settings.minimalistMode,
+        settings.layout.shows(PageBlock.DEPARTURES_NEARBY),
         ui.position.value,
     ) {
-        if (ui.ready && !settings.minimalistMode && (ui.position.value != null || settings.originMode == OriginMode.MANUAL))
+        // Build 136: no request for a block that is not shown.
+        if (ui.ready && !settings.minimalistMode && settings.layout.shows(PageBlock.DEPARTURES_NEARBY) &&
+            (ui.position.value != null || settings.originMode == OriginMode.MANUAL))
             vm.nearby()
     }
-    if(settings.minimalistMode && !settings.board.hiddenInApp) {
+    val departureBlocks = settings.layout.visibleBlocks(HomeTab.DEPARTURES)
+    if(settings.minimalistMode && settings.layout.shows(PageBlock.DEPARTURES_BOARD)) {
         SharedDepartureBoard(ui.store,{stopsSheet=true},{designSheet=true},
             modifier=Modifier.fillMaxSize().padding(start=20.dp,end=20.dp,top=8.dp,bottom=8.dp+LocalNavigationClearance.current),fillHeight=true,onJourney=onJourney,onComparison=onComparison,onRowsRequired=vm::requireBoardRows)
     } else LazyColumn(
@@ -102,7 +108,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         contentPadding = PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+dev.ambivalenton.openv.ui.components.LocalNavigationClearance.current),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (!settings.board.hiddenInApp)
+        fun boardBlock() {
             item(key = "shared-board") {
                 FittedText(
                     tr("Anzeigetafel"),
@@ -125,15 +131,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
                             Text(tr("Feste Haltestelle wählen")) }
                     }
             }
-        if (settings.board.hiddenInApp)
-            item(key = "board-list-action") {
-                ThemedOutlinedButton({ stopsSheet = true }) {
-                    AppIcon(R.drawable.ic_list, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(tr("Haltestellen-Liste"))
-                }
-            }
-        if(!settings.minimalistMode) {
+        }
+        fun nearbyBlock() {
         item(key = "nearby-heading") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // M08: a search of its own around the location, independent of the board's list.
@@ -183,6 +182,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
             val key = "nearby:${stop.provider}:${stop.id}"
             DepartureStationCard(key, stop.name, stop, ui.boards[key], ui, vm)
         }
+        }
+        fun otherBlock() {
         item(key = "search-stop") {
             Section(tr("Andere Haltestelle suchen")) {
                 PlaceSearchField(
@@ -201,7 +202,15 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
                 DepartureStationCard(key, place.name, place, ui.boards[key], ui, vm)
             }
         }
-    }
+        }
+        // Build 136: the blocks of the "App-Baukasten" in the person's order; minimalism keeps the board only.
+        for (block in departureBlocks) when (block) {
+            PageBlock.DEPARTURES_BOARD -> boardBlock()
+            PageBlock.DEPARTURES_NEARBY -> if (!settings.minimalistMode) nearbyBlock()
+            PageBlock.DEPARTURES_OTHER -> if (!settings.minimalistMode) otherBlock()
+            else -> Unit
+        }
+        if (departureBlocks.isEmpty()) item(key = "departures-empty-layout") { EmptyPageHint() }
     }
     if (designSheet) BoardDesignSheet(ui.store, vm) { designSheet = false }
     if (stopsSheet) BoardStopsSheet(ui.store, vm, onPermission, { stopsSheet = false; fixedStopSheet = false }, chooseFixed = fixedStopSheet)

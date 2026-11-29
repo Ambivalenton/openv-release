@@ -139,6 +139,15 @@ fun SearchScreen(
     val destinationFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // The start is a field of its own above the destination.
     val planner = ui.store.settings.plannerMode
+    // Build 136: the search page's blocks ("App-Baukasten"); the planner always keeps its route.
+    val searchBlocks = remember(ui.store.settings.layout, planner) {
+        ui.store.settings.layout.visibleBlocks(HomeTab.SEARCH).let { b ->
+            if (planner && PageBlock.SEARCH_ROUTE !in b) listOf(PageBlock.SEARCH_ROUTE) + b else b }
+    }
+    val showTime = PageBlock.SEARCH_TIME in searchBlocks
+    val timeAttached = showTime && searchBlocks.getOrNull(searchBlocks.indexOf(PageBlock.SEARCH_ROUTE) + 1) == PageBlock.SEARCH_TIME
+    // Without the time block the search always means "from now": a time chosen before must not linger unseen.
+    LaunchedEffect(showTime) { if (!showTime) { selectedTime = null; mode = TimeMode.DEPARTURE } }
     // Build 133: the planner's route as one list – start, stops, destination. Its last place is also [destination].
     var plannerRoute by rememberSaveable(stateSaver = plannerRouteSaver) {
         mutableStateOf(listOf(PlannerPlace(1, ui.store.settings.manualOrigin?.takeIf { it.routable && !it.isDevicePosition }), PlannerPlace(2, destination)))
@@ -503,7 +512,7 @@ fun SearchScreen(
     // Pulled down at the top with resistance until it gives way: the start field opens for
     // a manual place, GPS is switched off and the keyboard comes up in the input.
     val pullStart = dev.ambivalenton.openv.ui.components.rememberPullToManualStart(
-        canPull = { !grid.canScrollBackward && !editing && !settings.plannerMode },
+        canPull = { !grid.canScrollBackward && !editing && !settings.plannerMode && PageBlock.SEARCH_ROUTE in searchBlocks },
         onRelease = {
             vm.settings { it.copy(originMode = OriginMode.MANUAL) }
             originOpen = true; startHint = null; startFocus++; startClear++
@@ -527,6 +536,7 @@ fun SearchScreen(
             bottom=8.dp+navigation+(if (planner) dev.ambivalenton.openv.ui.components.searchButtonHeight() + PlannerButtonAbovePill + 12.dp else 0.dp)),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        fun routeBlock() {
         item(key = "search-controls") {
             // Below the controls lies the search area (map and button). Its height grows and shrinks
             // with a spring and the favourites follow it directly; the map folds with them.
@@ -539,14 +549,14 @@ fun SearchScreen(
                 else mapAnchor?.takeIf { it.hasCoordinates }
             val showMap = showArea && anchor != null && !settings.powerSaving && placement.mapHeight > 0.dp
             val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff,
-                withRow = !planner) {
+                withRow = !planner && timeAttached) {
                 unfold.value == 1f && !unfold.isRunning && area.value == 1f && !area.isRunning
             }
             val creaseDepth = minOf(32.dp, placement.mapHeight * .13f)
             // Borrow just enough of the vacated mode row to clear the toolbar. The sheet keeps its
             // measured size, so editing never zooms the map or moves the network plan below.
             // Build 134: in the planner "Abfahrt/Ankunft" stands at the top and stays; nothing is borrowed.
-            val lift = if (planner) 0.dp else (placement.mapHeight + 8.dp + NetworkEditBarGeometry.INFO_HEIGHT - 16.dp - placement.height)
+            val lift = if (planner || !timeAttached) 0.dp else (placement.mapHeight + 8.dp + NetworkEditBarGeometry.INFO_HEIGHT - 16.dp - placement.height)
                 .coerceIn(0.dp, 48.dp)
             val intoModeRow = if (showMap) Modifier.offset {
                 IntOffset(0, -(lift.toPx() * editorMotion.paper.value * area.value.coerceIn(0f, 1f)).roundToInt())
@@ -567,7 +577,7 @@ fun SearchScreen(
                         modeAway = editing && !planner, modeSlide = editorMotion.row.takeIf { !planner })
                 }
                 // Build 134: in the planner the time comes first, then the route.
-                if (planner) schedule()
+                if (planner && timeAttached) schedule()
                 val destinationField: @Composable (Modifier) -> Unit = { fieldModifier ->
                 PlaceSearchField(
                     tr("Ziel, Adresse oder Haltestelle"),
@@ -674,7 +684,7 @@ fun SearchScreen(
                     else { destination = null; destinationText = "" }
                     sameHint = false; focusDestinationField()
                 })
-                if (!planner) schedule()
+                if (!planner && timeAttached) schedule()
                 if (!planner && settings.originMode == OriginMode.AUTOMATIC && (ui.position.error != null || !locationPermissionGranted(context)))
                     androidx.compose.foundation.layout.FlowRow(intoModeRow.fillMaxWidth(), verticalArrangement = Arrangement.Center) {
                         Text(
@@ -743,6 +753,8 @@ fun SearchScreen(
             }
             }
         }
+        }
+        fun favoritesBlock() {
         item(key = "favorites-heading") {
             // The open bar spans the whole width and covers the heading.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
@@ -841,10 +853,14 @@ fun SearchScreen(
                     else TextButton({ vm.useExactLocation(); exactTick++ }, Modifier.testTag("exact-location")) { Text(tr("Genauer Standort")) }
                 }
             }
+        }
+        fun savedBlock() {
         if(saved.isNotEmpty()) {
             item(key="saved-journeys-heading"){FittedText(tr("Vorgemerkt"),Modifier,style=MaterialTheme.typography.titleLarge)}
             items(saved,key={"saved-${it.id}"}) {entry->Box{SavedJourneyCard(entry,{onSavedPreview(entry)},{vm.removeSavedJourney(entry.id)},onPin={onSavedPin(entry)})}}
         }
+        }
+        fun recentBlock() {
         if(!settings.minimalistMode && cached.isNotEmpty()) {
             item(key="recent-searches-heading") {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -868,6 +884,8 @@ fun SearchScreen(
                     colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.background))
             }
         }
+        }
+        fun frequentBlock() {
         if (!settings.minimalistMode && (history.isNotEmpty() || recoveries.isNotEmpty())) {
             item(key = "frequent-heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -930,10 +948,29 @@ fun SearchScreen(
                 Box{RecoverablePinCard(candidate,pinTransition,{onRecoverPreview(candidate)},{onRecoverPin(candidate)})}
             }
         }
+        }
+        fun timeBlock() {
+            item(key = "search-time") {
+                ScheduleControls(selectedTime, { selectedTime = it }, mode, { mode = it },
+                    onNow = { selectedTime = null; mode = TimeMode.DEPARTURE }, modifier = Modifier.testTag("search-time"))
+            }
+        }
+        // Build 136: the blocks of the "App-Baukasten" in the person's order; time stays inside the route block
+        // while it directly follows it (as it always stood), otherwise it is a block of its own.
+        for (block in searchBlocks) when (block) {
+            PageBlock.SEARCH_ROUTE -> routeBlock()
+            PageBlock.SEARCH_TIME -> if (!timeAttached) timeBlock()
+            PageBlock.SEARCH_FAVORITES -> favoritesBlock()
+            PageBlock.SEARCH_SAVED -> savedBlock()
+            PageBlock.SEARCH_RECENT -> recentBlock()
+            PageBlock.SEARCH_FREQUENT -> frequentBlock()
+            else -> Unit
+        }
+        if (searchBlocks.isEmpty()) item(key = "search-empty-layout") { EmptyPageHint() }
     }
     // Build 134: the planner's search button floats over the whole page, fixed above the navigation pill; it can be
     // pressed whatever is in view. It makes room while the keyboard is open and while the network plan is edited.
-    if (planner) {
+    if (planner && PageBlock.SEARCH_ROUTE in searchBlocks) {
         val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         dev.ambivalenton.openv.ui.components.PlannerSearchButton(searchButtonLabel(selectedTime, mode, nowMillis),
             enabled = settings.products.isNotEmpty() && ui.ready, shown = !imeOpen && !editing, onClick = ::startSearch,

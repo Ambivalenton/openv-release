@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.4] (136) · 2026-11-29
+
+- Neu: der **App-Baukasten** als eigener Hauptpunkt der Einstellungen zwischen „Modi & Verhalten“ und „Design & Darstellung“. Oben stehen die drei Seiten als kleine Bildschirme: gedrückt halten und ziehen ändert ihre Reihenfolge – auch in der Navigationsleiste –, der Schalter darunter blendet eine Seite aus (eine bleibt immer). Ein Tipp auf eine Seite zeigt ihre Bausteine als Karten, die sich ebenso verschieben und ein- oder ausblenden lassen; die kleinen Bildschirme bauen sich dabei federnd neu auf.
+- Bausteine: Übersicht – „Infotext, Fakten & Sprüche“ und „Verbindungen“; Suchen – „Start & Ziel“ (beide Felder mit Karte und Suchknopf), „Datum & Uhrzeit“ (Walzen, Abfahrt/Ankunft, „Jetzt abfahren“), „Favoriten“, „Vorgemerkt“, „Zuletzt gesucht“, „Häufig gesucht“; Abfahrten – „Anzeigetafel“, „Haltestellen in deiner Nähe“, „Andere Haltestelle suchen“. Ausgeblendete Haltestellen in der Nähe werden gar nicht erst abgefragt; ohne „Datum & Uhrzeit“ sucht die App immer ab jetzt.
+- Mit nur einer sichtbaren Seite entfällt die Navigationsleiste. Im Planermodus gibt es weiterhin nur die Suche mit Start und Ziel.
+- Die Einzel-Schalter „Sprüche & Fakten“ (Übersicht-Design) und „Anzeigetafel ausblenden“ (Anzeigetafel-Design) sind im Baukasten aufgegangen; bisherige Einstellungen werden übernommen.
+
 ## [1.2.1.3] (135) · 2026-11-29
 
 - Design-Auswahl neu geordnet: Die Sammlungen stehen in sieben Bereichen mit eigener Überschrift, von schlicht bis prunkvoll – Schlicht & klar, Modern & Material, Kräftig & grafisch, Verspielt & fröhlich, Natur & Handwerk, Retro & Epochen, Prunk & Feste.

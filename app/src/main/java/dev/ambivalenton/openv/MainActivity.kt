@@ -87,8 +87,8 @@ internal val HOME_TAB_SPRING=androidx.compose.animation.core.spring(dampingRatio
 /** The tab a tap counts as already open. A running page change counts as its target, a
  * moving pager as none: [settledPage][PagerState.settledPage] only follows once the pages have come to
  * rest, so tapping back to the page being left was ignored until then. */
-internal fun activeHomeTab(route:String,settledPage:Int,scrolling:Boolean,target:Int?):Int=when(route) {
-    "results"->1
+internal fun activeHomeTab(route:String,settledPage:Int,scrolling:Boolean,target:Int?,searchPage:Int=1):Int=when(route) {
+    "results"->searchPage
     "search"->target ?: if(scrolling) -1 else settledPage
     else->-1
 }
@@ -296,7 +296,23 @@ private fun OpenVNavigation(
     val personalThemeUi=rememberPersonalThemeUiState()
     val entry by nav.currentBackStackEntryAsState()
     val destinationRoute = entry?.destination?.route ?: "search"
-    val homePager = rememberPagerState(pageCount = { 3 })
+    // Build 136: the pages in the person's order from the "App-Baukasten"; the planner has the search only.
+    val homeTabs = remember(ui.store.settings.layout, ui.store.settings.plannerMode) {
+        if (ui.store.settings.plannerMode) listOf(HomeTab.SEARCH) else ui.store.settings.layout.visibleTabs
+    }
+    val currentHomeTabs by rememberUpdatedState(homeTabs)
+    val homePager = rememberPagerState(pageCount = { currentHomeTabs.size })
+    fun pageOf(tab: HomeTab): Int? = currentHomeTabs.indexOf(tab).takeIf { it >= 0 }
+    fun tabAt(page: Int): HomeTab = currentHomeTabs.getOrElse(page) { currentHomeTabs.first() }
+    // A new order or a hidden page keeps the page in view where it is now (or the search, or the first page).
+    var shownTabs by remember { mutableStateOf(homeTabs) }
+    LaunchedEffect(homeTabs) {
+        if (shownTabs == homeTabs) return@LaunchedEffect
+        val tab = shownTabs.getOrNull(homePager.currentPage)
+        shownTabs = homeTabs
+        val page = tab?.let(::pageOf) ?: pageOf(HomeTab.SEARCH) ?: 0
+        if (page != homePager.currentPage) homePager.requestScrollToPage(page)
+    }
     val scope = rememberCoroutineScope()
     // 2.8: one draw per cold start (process), never on rotation, tab change or return from the background.
     LaunchedEffect(ui.ready) {
@@ -338,7 +354,7 @@ private fun OpenVNavigation(
     val planner=ui.store.settings.plannerMode
     val route =
         if (destinationRoute == "search")
-            if (planner) "search" else listOf("overview", "search", "departures")[homePager.currentPage]
+            tabAt(homePager.currentPage).route
         else destinationRoute
     // One owner for every page change. A tap names its page; the capsule heads there and the
     // pager reaches it even when another scroll (a layout change, a focus request) cuts the animation
@@ -378,9 +394,9 @@ private fun OpenVNavigation(
         tabJob[0] = change
     }
     LaunchedEffect(pagerDragged.value) { if (pagerDragged.value) { tabJob[0]?.cancel(); tabTarget = null } }
-    LaunchedEffect(planner) { if (planner && homePager.currentPage != 1) goToPage(1, animate = false) }
-    fun openHome(requested: Int) {
-        val page = if (planner) 1 else requested
+    /** Opens [tab]; a page the person hid is answered by the search (or the first page). */
+    fun openHome(tab: HomeTab) {
+        val page = pageOf(tab) ?: pageOf(HomeTab.SEARCH) ?: 0
         val returning = nav.currentDestination?.route != "search"
         goToPage(page, returning = returning)
         if (returning)
@@ -396,7 +412,7 @@ private fun OpenVNavigation(
         // M12: the active tab keeps the current task visible (details, results, settings page).
         val currentRoute = nav.currentDestination?.route ?: return
         val active=activeHomeTab(currentRoute,homePager.settledPage,homePager.isScrollInProgress,
-            tabTarget?.takeIf {tabJob[0]?.isActive==true})
+            tabTarget?.takeIf {tabJob[0]?.isActive==true},pageOf(HomeTab.SEARCH) ?: -1)
         // Build 118: on the pages a tab only counts as open when its page visibly rests there; a tap is
         // never swallowed by a change that is no longer running.
         val resting=currentRoute!="search" || (homePager.settledPage==page && homePager.currentPage==page &&
@@ -573,13 +589,13 @@ private fun OpenVNavigation(
     var arrivalShownId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(pinned.arrival?.sessionId) {
         val arrival=pinned.arrival ?: return@LaunchedEffect
-        if (route=="overview" && homePager.settledPage==0) return@LaunchedEffect
+        if (route=="overview" && tabAt(homePager.settledPage)==HomeTab.OVERVIEW) return@LaunchedEffect
         pendingPin=null;pinAnimation.cancel()
         snackbar.currentSnackbarData?.dismiss()
-        // Planermodus: there is no overview to show the arrival on; the message is all.
-        if(planner) {snackbar.showSnackbar(tr("Ziel erreicht"));tracker.dismissArrival(arrival.sessionId);return@LaunchedEffect}
+        // Planermodus (or a hidden overview): there is no overview to show the arrival on; the message is all.
+        if(planner || pageOf(HomeTab.OVERVIEW)==null) {snackbar.showSnackbar(tr("Ziel erreicht"));tracker.dismissArrival(arrival.sessionId);return@LaunchedEffect}
         if(snackbar.showSnackbar(tr("Ziel erreicht"),actionLabel=tr("Ansehen"),duration=SnackbarDuration.Long)==SnackbarResult.ActionPerformed) {
-            overviewPreview=null;vm.closeConnectionDetails();openHome(0)
+            overviewPreview=null;vm.closeConnectionDetails();openHome(HomeTab.OVERVIEW)
         }
     }
     LaunchedEffect(compactAlternative) {
@@ -615,7 +631,7 @@ private fun OpenVNavigation(
     }
     LaunchedEffect(route,homePager.settledPage,pinned.arrival?.sessionId) {
         pinned.arrival?.let { announcement ->
-            if (route=="overview" && homePager.settledPage==0) arrivalShownId=announcement.sessionId
+            if (route=="overview" && tabAt(homePager.settledPage)==HomeTab.OVERVIEW) arrivalShownId=announcement.sessionId
             else if (arrivalShownId==announcement.sessionId) tracker.dismissArrival(announcement.sessionId)
         }
     }
@@ -627,7 +643,7 @@ private fun OpenVNavigation(
     LaunchedEffect(destinationRoute,homePager.settledPage) { pinAnimation.cancel() }
     LaunchedEffect(destinationRoute) {
         if (destinationRoute == "results" && nav.currentDestination?.route == "results")
-            goToPage(1, returning = true)
+            goToPage(pageOf(HomeTab.SEARCH) ?: 0, returning = true)
     }
     LaunchedEffect(pinned.session?.id,isPinned) {if(isPinned) skipFocusEntry=false}
     LaunchedEffect(isPinned,hasPinnedSession) {
@@ -786,22 +802,22 @@ private fun OpenVNavigation(
                     else {tracker.restore();tracker.setMinimized(true);navigationHiddenPin=tracker.state.value.session?.id;overviewPreview=request}
                 } else if (it.pinnedId != null) {
                     tracker.restore()
-                    openHome(0)
+                    openHome(HomeTab.OVERVIEW)
                     if (tracker.state.value.session?.id != it.pinnedId)
                         snackbar.showSnackbar(tr("Diese angepinnte Verbindung wurde bereits geschlossen."))
                     // An earlier tab switch may have hidden the timeline for this pin; an explicit
                     // request from the bubble or the notification always shows it again.
                     else { navigationHiddenPin = null; tracker.setMinimized(false); startTracking(); tracker.requestRefresh() }
-                } else if (it.overview) openHome(0)
-                else if (it.departures) { openHome(2); if (it.chooseFixedStop) vm.requestFixedBoardStop() }
-                else if (it.search) openHome(1)
+                } else if (it.overview) openHome(HomeTab.OVERVIEW)
+                else if (it.departures) { openHome(HomeTab.DEPARTURES); if (it.chooseFixedStop) vm.requestFixedBoardStop() }
+                else if (it.search) openHome(HomeTab.SEARCH)
                 else if (it.settings) nav.navigate("settings") { launchSingleTop = true }
                 else
                     it.favoriteId?.let { id ->
                         // M10: a widget target that was removed in the meantime explains itself and
                         // leads to the search instead of an empty result.
                         if (!vm.routeTargetExists(id)) {
-                            openHome(1)
+                            openHome(HomeTab.SEARCH)
                             snackbar.showSnackbar(tr("Dieses Ziel gibt es nicht mehr. Wähle in der Suche ein neues Ziel oder richte das Widget neu ein."),
                                 withDismissAction = true)
                             return@let
@@ -845,7 +861,7 @@ private fun OpenVNavigation(
             scope.launch {
                 if (!needsFirstLaunchSetup(ui.store) || vm.finishOnboarding()) {
                     vm.completeTutorial(TutorialPaths.search.id)
-                    goToPage(1, animate = false)
+                    goToPage(pageOf(HomeTab.SEARCH) ?: 0, animate = false)
                     focusDestinationRequest++
                 }
             }
@@ -878,7 +894,7 @@ private fun OpenVNavigation(
     if (isPinned) PinnedJourneyDialog(
         state = pinned,
         onClose = { scope.launch {
-            openHome(0)
+            openHome(HomeTab.OVERVIEW)
             tracker.setMinimized(true)
         } },
         onResume = { startTracking(); tracker.requestRefresh() },
@@ -931,15 +947,17 @@ private fun OpenVNavigation(
     val tutorialPath=when {
         // The first-use hints are hints as well; the minimalist mode shows none.
         needsIntroduction || isPinned || overviewPreview!=null || ui.selectedTripId!=null || ui.store.settings.minimalistMode->null
-        destinationRoute=="search" && homePager.settledPage==0->TutorialPaths.overview
-        destinationRoute=="search" && homePager.settledPage==1->TutorialPaths.search
+        destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.OVERVIEW->TutorialPaths.overview
+        destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.SEARCH->TutorialPaths.search
         else->null
     }
-    val navVisible=!needsIntroduction && !WindowInsets.isImeVisible && !planner
+    // Build 136: with a single page (planner, or all others hidden) there is nothing to switch to: no pill.
+    val singlePage=homeTabs.size<=1
+    val navVisible=!needsIntroduction && !WindowInsets.isImeVisible && !singlePage
     // Build 106: the pill steps aside where a view needs the whole height and has its own way back –
     // an opened connection (results, overview, board) and the plan while it is edited. It stays on the
     // overview, the board, the results, a running journey and in the settings (a tab tap leaves them).
-    val planEditingHere=planEditing && destinationRoute=="search" && homePager.currentPage==1
+    val planEditingHere=planEditing && destinationRoute=="search" && tabAt(homePager.currentPage)==HomeTab.SEARCH
     val pillAside=navigationPillAside(route,ui.selectedTripId!=null,overviewPreview!=null,isPinned,planEditingHere,
         // "App-Design" is chosen on "Design & Darstellung" (and on its own page from the settings search).
         designPage=settingsNavigation.page in setOf(dev.ambivalenton.openv.ui.screens.SettingsPage.DESIGN,dev.ambivalenton.openv.ui.screens.SettingsPage.APP_THEME)) ||
@@ -947,7 +965,7 @@ private fun OpenVNavigation(
         dev.ambivalenton.openv.ui.components.PillAsideRequests.active
     val pillShown=navVisible && !pillAside
     // Planermodus: the pinned journey floats where the pill would be.
-    val hoverCard=planner && !needsIntroduction && !WindowInsets.isImeVisible && hasPinnedSession && !isPinned
+    val hoverCard=singlePage && !needsIntroduction && !WindowInsets.isImeVisible && hasPinnedSession && !isPinned
     // Build 107: while the plan is edited its page keeps the pill's room, so the plan does not move.
     val bottomClear=pillShown || hoverCard || (navVisible && planEditingHere)
     val navDensity=LocalDensity.current
@@ -1057,7 +1075,7 @@ private fun OpenVNavigation(
                             state = homePager,
                             userScrollEnabled = !planner,
                             modifier = Modifier.fillMaxSize().testTag("main-tabs-pager"),
-                            key = { it },
+                            key = { tabAt(it).name },
                         ) { page ->
                             Box(
                                 // Build 118: requests to bring something into view end at the page.
@@ -1070,14 +1088,15 @@ private fun OpenVNavigation(
                                     alpha = 1f - .12f * offset.coerceIn(0f, 1f)
                                 }
                             ) {
-                                if (page == 0) CompositionLocalProvider(dev.ambivalenton.openv.ui.components.LocalJourneyChoiceActions provides choiceActions) {
+                                val pageTab = tabAt(page)
+                                if (pageTab == HomeTab.OVERVIEW) CompositionLocalProvider(dev.ambivalenton.openv.ui.components.LocalJourneyChoiceActions provides choiceActions) {
                                     OverviewScreen(
                                         overview,
                                         ui.store.settings.overview,
                                         { overviewVm.refresh() },
                                         useMyLocation,
-                                        { openHome(1) },
-                                        isActive = homePager.settledPage == 0 && !isPinned && !needsIntroduction && destinationRoute=="search",
+                                        { openHome(HomeTab.SEARCH) },
+                                        isActive = tabAt(homePager.settledPage) == HomeTab.OVERVIEW && !isPinned && !needsIntroduction && destinationRoute=="search",
                                         textHistory=readTexts,
                                         nextHeader=vm::nextOverviewHeader,
                                         tipWeekEndsAt=ui.store.usageTips.startedAt?.plus(7*USAGE_TIP_DAY),
@@ -1109,12 +1128,12 @@ private fun OpenVNavigation(
                                             }
                                         },
                                         emptyState = remember(ui.store, planCountdown) { ui.store.overviewEmptyState(System.currentTimeMillis()) },
-                                        onAddFavorite = { openHome(1); addFavoriteRequest++ },
-                                        onShowFavorites = { openHome(1) },
+                                        onAddFavorite = { openHome(HomeTab.SEARCH); addFavoriteRequest++ },
+                                        onShowFavorites = { openHome(HomeTab.SEARCH) },
                                         onChooseStart = { startPicker = true },
                                     )
                                 }
-                                else if (page == 2) DeparturesScreen(ui, vm, requestPermission,active=route=="departures"&&!isPinned,onJourney={query,trip->
+                                else if (pageTab == HomeTab.DEPARTURES) DeparturesScreen(ui, vm, requestPermission,active=route=="departures"&&!isPinned,onJourney={query,trip->
                                     overviewPreview=JourneyPreviewRequest(query,trip,comparisons=boardJourneyGallery(ui.store.departureBoard.departures,query))
                                 },onComparison={query,trips->vm.openKnownJourneys(query,trips);nav.navigate("results"){launchSingleTop=true}})
                                 else
@@ -1177,7 +1196,7 @@ private fun OpenVNavigation(
                             requestPermission,
                             // H02: back to the form with the start field open and the hint.
                             {
-                                openHome(1)
+                                openHome(HomeTab.SEARCH)
                                 askForStartRequest++
                             },
                             { vm.favorite(Favorite(label = it.name.take(80), location = it)) },
@@ -1193,19 +1212,19 @@ private fun OpenVNavigation(
                             // H05: every cause leads to its own step.
                             onFailureStep={step->when(step) {
                                 FailureStep.RETRY,FailureStep.RELOAD->vm.retrySearch()
-                                FailureStep.CHOOSE_START->{openHome(1);askForStartRequest++}
-                                FailureStep.CHANGE_TIME->openHome(1)
+                                FailureStep.CHOOSE_START->{openHome(HomeTab.SEARCH);askForStartRequest++}
+                                FailureStep.CHANGE_TIME->openHome(HomeTab.SEARCH)
                                 FailureStep.CHECK_PRODUCTS->{settingsNavigation.open(SettingsPage.SEARCH);nav.navigate("settings") {launchSingleTop=true}}
                                 FailureStep.COVERAGE->coverageDocument=true
                                 FailureStep.SWITCH_PROVIDER->{settingsNavigation.open(SettingsPage.SERVICES);nav.navigate("settings") {launchSingleTop=true}}
                             }},
-                            onChangeDestination={openHome(1);focusDestinationRequest++},
+                            onChangeDestination={openHome(HomeTab.SEARCH);focusDestinationRequest++},
                             onRestore={r->vm.restoreResults(r.destination,r.origin,r.time,r.mode,r.current,r.cacheId,r.selectedTripId)},
                             onSearchOther={ui.query?.let {q->vm.search(q.destination,System.currentTimeMillis(),TimeMode.DEPARTURE,originOverride=q.origin.takeUnless {it.isDevicePosition})}},
                         )
                     }
                     // Preserve the old destination ID for restored Build-8/9 navigation state.
-                    composable("departures") { LaunchedEffect(Unit) { openHome(2) } }
+                    composable("departures") { LaunchedEffect(Unit) { openHome(HomeTab.DEPARTURES) } }
                     composable("settings") { SettingsScreen(ui, vm,settingsNavigation,renderHeader=false,overview=overview,onOverviewRefresh={overviewVm.refresh()},personalThemeUi=personalThemeUi) }
                 }
             if(destinationRoute=="search") PinMatrixOverlay(pinAnimation)
@@ -1225,13 +1244,16 @@ private fun OpenVNavigation(
             alpha=(1f-(out-.7f).coerceAtLeast(0f)/.3f).coerceIn(0f,1f)
         }
         .then(if(!pillShown) Modifier.clearAndSetSemantics {} else Modifier)) {
-        ExpressivePillNavigationTo(homePager,listOf(
-            if(underWay) PillDestination(tr("Unterwegs"),R.drawable.ic_navigation) else PillDestination(tr("Übersicht"),R.drawable.ic_overview),
-            PillDestination(tr("Suchen"),if(route=="results" && !ui.trips.value.isNullOrEmpty() && !ui.isListViewVisible && ui.selectedTripId==null) R.drawable.ic_dashboard else R.drawable.ic_search),
-            PillDestination(tr("Abfahrten"),R.drawable.ic_train)).mapIndexed {index,tab->
+        // Build 136: the destinations follow the pages of the "App-Baukasten".
+        val searchPage=pageOf(HomeTab.SEARCH)
+        ExpressivePillNavigationTo(homePager,homeTabs.map {tab->when(tab) {
+            HomeTab.OVERVIEW->if(underWay) PillDestination(tr("Unterwegs"),R.drawable.ic_navigation) else PillDestination(tr("Übersicht"),R.drawable.ic_overview)
+            HomeTab.SEARCH->PillDestination(tr("Suchen"),if(route=="results" && !ui.trips.value.isNullOrEmpty() && !ui.isListViewVisible && ui.selectedTripId==null) R.drawable.ic_dashboard else R.drawable.ic_search)
+            HomeTab.DEPARTURES->PillDestination(tr("Abfahrten"),R.drawable.ic_train)
+        }}.mapIndexed {index,tab->
                 tab.copy(timeline=(isPinned || overviewPreview!=null || ui.selectedTripId!=null) &&
-                    index==(if(route=="results") 1 else homePager.currentPage))
-            },if(route=="results") 1 else null,tabTarget,::selectHomeTab)
+                    index==(if(route=="results") searchPage ?: -1 else homePager.currentPage))
+            },if(route=="results") searchPage else null,tabTarget,::selectHomeTab)
     }
     androidx.compose.animation.AnimatedVisibility(hoverCard,Modifier.align(Alignment.BottomCenter),
         enter=if(quiet) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(

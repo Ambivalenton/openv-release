@@ -94,4 +94,6 @@ data class AppSettings(
      * the device (LearnedTimetable) and shown without a connection. Off deletes what was remembered.
      */
     val learnTimetable: Boolean = true,
+    /** Build 136 · "App-Baukasten": pages and their blocks, shown or hidden, in the person's order. */
+    val layout: AppLayout = AppLayout(),
 )

@@ -20,6 +20,7 @@ TARGET = SOURCE / 'ui/screens/SettingsSearchTexts.kt'
 PAGES = {
     'MODES': ['AppModesSettings', 'BackupSettings'],
     'MODES_MORE': ['AppModesMoreSettings'],
+    'BUILDER': ['AppBuilderSettings'],
     'DESIGN': ['DayNightFrame'],
     'WALKING': ['TimelineWalkingSettings'],
     'SEARCH_PRIORITY': ['SearchPrioritySettings'],
