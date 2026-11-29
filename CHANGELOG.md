@@ -13,6 +13,7 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 - Streckenkarte: Oben stehen nur noch die Uhrzeiten der nächsten Verbindung. Neue Symbole als Familie mit eigener Form je Rolle: Start ein Ring mit Kern, Zwischenstopp ein weiches Quadrat mit Nummer, Ziel eine auf der Spitze stehende Raute mit Kern; ebenso vor den Feldern.
 - Glas-Designs: Was über Inhalt schwebt – angepinnte Karte (auch in der Bubble), Navigationsleiste, schwebende Reisekarte –, ist jetzt geschlossenes Milchglas mit Glanzkante; darunterliegender Text scheint nicht mehr durch.
 - App-Baukasten öffnet mit der Seite, die links steht.
+- App-Baukasten: Ist die Übersicht ausgeblendet, ruht eine angepinnte Fahrt als flache Karte – so hoch wie die Navigationsleiste – direkt auf der Leiste und schwebt mit ihr als Einheit ein und aus; der Seiteninhalt hält Abstand zu beiden.
 
 ## [1.2.1.4] (136) · 2026-11-29
 

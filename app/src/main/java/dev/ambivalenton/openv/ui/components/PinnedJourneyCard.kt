@@ -40,8 +40,9 @@ import dev.ambivalenton.openv.localization.tr
 }
 
 @Composable private fun PinnedJourneyCardContent(state:PinnedJourneyState,onOpen:()->Unit,onRemove:()->Unit,onBubble:(()->Unit)?,
-    onCorrectAlighting:((alighted:Boolean)->Unit)?,modifier:Modifier,testTag:String,headerActions:(@Composable RowScope.()->Unit)?,
+    onCorrectAlighting:((alighted:Boolean)->Unit)?,cardModifier:Modifier,testTag:String,headerActions:(@Composable RowScope.()->Unit)?,
     focusTransform:((JourneyFocus,Long)->JourneyFocus)?,showSource:Boolean,expanded:Boolean) {
+    val modifier=cardModifier
     val session=state.session?:return
     val now=rememberJourneyNow();val t=MaterialTheme.typography;val scheme=MaterialTheme.colorScheme
     // [focusTransform]: the bubble's mini card names the next change or destination (build 81).
