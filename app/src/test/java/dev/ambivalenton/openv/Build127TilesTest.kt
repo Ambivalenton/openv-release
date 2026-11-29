@@ -36,7 +36,9 @@ class Build127TilesTest {
         }
         // Colourful: every design has its own accent.
         assertEquals(tiles.size, tiles.map { it.accent }.distinct().size)
-        assertNotNull(englishStrings["Kacheln & Farbe"])
-        assertTrue(groupedAppThemes().any { it.first == AppThemeGroup.TILES && it.second.size == tiles.size })
+        assertNotNull(englishStrings["Kacheln & große Schrift"])
+        // Build 135: three near copies (cobalt, crimson, citrus) left the picker; six remain.
+        assertTrue(groupedAppThemes().any { it.first == AppThemeGroup.TILES && it.second.size == tiles.count { t -> !t.retired } })
+        assertEquals(6, tiles.count { !it.retired })
     }
 }
