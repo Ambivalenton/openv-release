@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.3] (135) · 2026-11-29
+
+- Design-Auswahl neu geordnet: Die Sammlungen stehen in sieben Bereichen mit eigener Überschrift, von schlicht bis prunkvoll – Schlicht & klar, Modern & Material, Kräftig & grafisch, Verspielt & fröhlich, Natur & Handwerk, Retro & Epochen, Prunk & Feste.
+- Glas & Licht ist durchgehend Glas: Polarlicht, Prisma und Pfauenfeder waren deckende Flächen und sind jetzt echtes Milchglas, jedes vor einem eigenen Licht – wehende Polarlichtvorhänge, Spektralbänder, ein schimmerndes Pfauenauge. Alle Glas-Designs sind milchiger und durchscheinender, mit Glanzkante oben und Lichtbrechung unten.
+- Neue Sammlung „Prunk & Ornament“ mit eigener Bauweise: vergoldete Rahmen, eine feine innere Goldlinie mit verschnörkelten Ecken und eine Rosette im Hintergrund – Spiegelsaal, Marmorpalast, Zellige, Opernloge, Saphir & Silber und „Samt & Messing“.
+- Neu: „Himmelsglanz“ (Glas über Himmel, Hügeln und Wasserblasen der späten 2000er), „Alte Bibliothek“ (Eiche, Ochsenblut, Goldprägung) und „Bauhaus“ (Kreis, Quadrat, Dreieck in den Grundfarben).
+- Fast gleiche Designs entfernt: Bubblegum, Comic Pop, Wasserlauf, Pistazienpraline, Bambusnacht, Selvedge Denim und drei Kachel-Farben. Wer eines davon nutzte, bekommt automatisch das nächstverwandte. „Kante & Kontrast“ heißt jetzt „Raster & Grundform“, „Kacheln & Farbe“ „Kacheln & große Schrift“, „Bento & Kacheln“ „Bento-Raster“.
+- Modi & Verhalten neu sortiert: Planermodus, Minimalismus, Stromsparmodus, Ruhemodus, Schwarz/Weiß. Bedienhinweise, schwebende Reisekarte und „Einen Balken gedrückt halten“ liegen im Unterpunkt „Weitere Einstellungen“, darunter mit Abstand „Sichern & Übertragen“. „Tag & Nacht“ steht jetzt unter Design & Darstellung, zwischen Übersicht-Design und Schrift & Lesbarkeit.
+- Schriftauswahl: „Designstandard“ ist immer ein eigener, gerahmter Knopf mit dem „Aa“ der Designschrift und bleibt auch bei gewählter Schrift als Weg zurück erkennbar.
+
 ## [1.2.1.2] (134) · 2026-11-28
 
 - Planermodus aufgeräumt: Datum, Uhrzeit, Abfahrt/Ankunft und „Jetzt abfahren“ stehen ganz oben, darunter die Route. Start, Zwischenstopps und Ziel haben eigene Farben aus dem Design (Start grün, Ziel korallenrot, Stopps in der Zweitfarbe) und davor ihr Symbol: ein Punkt im Ring für den Start, nummerierte Punkte für Stopps, ein Tropfen mit Fähnchen für das Ziel. Über einem gewählten Ort steht nur noch „Start“, „Zwischenstopp“ oder „Ziel“. Pfeil und Plus sind schlanker, die Abstände großzügiger.

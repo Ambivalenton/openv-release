@@ -50,12 +50,15 @@ fun LanguageInk.fill(base:Color):Color=when(spec.fill) {
     LanguageFill.CONTAINER->base
     LanguageFill.BACKGROUND->background
     LanguageFill.SURFACE->if(dark) lerp(surface,onSurface,.04f) else lerp(surface,Color.White,.6f)
-    LanguageFill.GLASS->(if(dark) lerp(surface,onSurface,.05f) else lerp(surface,Color.White,.45f)).copy(alpha=if(dark).70f else .62f)
+    // Build 135: milkier and more translucent – the coloured light behind stays visible through every pane.
+    LanguageFill.GLASS->(if(dark) lerp(surface,onSurface,.06f) else lerp(surface,Color.White,.5f)).copy(alpha=if(dark).62f else .55f)
     LanguageFill.TINTED->lerp(base,primary,if(dark).12f else .09f)
 }.let {if(language==DesignLanguage.MATERIAL) base else it}
 
 /** Outline of a card-like surface, or null where the language draws none (or draws it itself). */
 fun LanguageInk.border():BorderStroke?=when(language) {
+    // Build 135: a gilded rim, light catching the metal top left.
+    DesignLanguage.ORNATE->BorderStroke(spec.border.dp,ornateGilt(ornateMetal(primary,secondary)))
     DesignLanguage.MATERIAL,DesignLanguage.FLAT,DesignLanguage.SOFT,DesignLanguage.CLAY,DesignLanguage.SWISS,
     DesignLanguage.PAPER,DesignLanguage.EDITORIAL,DesignLanguage.TERMINAL,DesignLanguage.STITCH->null
     DesignLanguage.GLASS->BorderStroke(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark).30f else .9f),
@@ -124,7 +127,14 @@ fun Modifier.languageInnerMaterial(shape:Shape,ink:LanguageInk):Modifier {
                 DesignLanguage.GLASS->if(!ink.quiet) clipPath(path) {
                     drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha=if(ink.dark).10f else .34f),Color.Transparent),
                         start=Offset.Zero,end=Offset(w*.55f,h*.9f)))
+                    // Build 135: a specular line along the top edge and a faint refraction at the bottom, as on real glass.
+                    val y=1.2.dp.toPx()
+                    drawLine(Brush.horizontalGradient(listOf(Color.Transparent,Color.White.copy(alpha=if(ink.dark).38f else .9f),Color.Transparent),w*.06f,w*.94f),
+                        Offset(w*.06f,y),Offset(w*.94f,y),1.2.dp.toPx(),StrokeCap.Round)
+                    drawLine(Brush.horizontalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=if(ink.dark).22f else .06f),Color.Transparent),w*.1f,w*.9f),
+                        Offset(w*.1f,h-y),Offset(w*.9f,h-y),1.dp.toPx(),StrokeCap.Round)
                 }
+                DesignLanguage.ORNATE->drawOrnateFrame(shape,ink,w,h)
                 DesignLanguage.CHROME->if(!ink.quiet) clipPath(path) {
                     drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha=.55f),.48f to Color.White.copy(alpha=.10f),
                         .5f to Color.Transparent,1f to Color.Black.copy(alpha=.06f)))
@@ -155,7 +165,7 @@ internal fun DrawScope.drawLanguageBackdrop(theme:AppTheme,bg:Color,primary:Colo
         LanguageBackdrop.TINT->drawRect(Brush.verticalGradient(listOf(bg,lerp(bg,secondary,if(dark).06f else .05f))))
         // Build 111: glass designs float over a field of coloured light – four large soft lights in the
         // design's own hues, kept near the ground's brightness so every text on it stays readable.
-        LanguageBackdrop.GLOW->if(theme.language==DesignLanguage.GLASS) drawGlassField(bg,primary,secondary,dark) else {
+        LanguageBackdrop.GLOW->if(theme.language==DesignLanguage.GLASS) drawGlassField(theme.glassField,bg,primary,secondary,dark) else {
             val r1=maxOf(w,h)*.62f;val c1=Offset(w*.08f,h*.12f)
             drawCircle(Brush.radialGradient(listOf(primary.copy(alpha=if(dark).20f else .16f),Color.Transparent),c1,r1),r1,c1)
             val r2=maxOf(w,h)*.7f;val c2=Offset(w*.98f,h*.78f)
@@ -179,6 +189,8 @@ internal fun DrawScope.drawLanguageBackdrop(theme:AppTheme,bg:Color,primary:Colo
             val bite=Path().apply {addOval(Rect(c+Offset(r*.42f,-r*.18f),r*.92f))}
             drawPath(Path.combine(PathOperation.Difference,moon,bite),primary.copy(alpha=if(dark).14f else .10f))
         }
+        LanguageBackdrop.MEDALLION->drawMedallion(ornateMetal(primary,secondary),dark)
+        LanguageBackdrop.SHAPES->drawBauhausShapes(bg,primary,secondary,dark)
         LanguageBackdrop.DOTS->{
             val step=28.dp.toPx();val ink=primary.copy(alpha=.10f);val r=.9.dp.toPx()
             val cols=(w/step).toInt().coerceAtMost(60);val rows=(h/step).toInt().coerceAtMost(120)
@@ -265,21 +277,204 @@ internal fun glassFieldColors(bg:Color,primary:Color,secondary:Color,dark:Boolea
     val a=dev.ambivalenton.openv.color.utilities.Hct.fromInt(primary.toArgb())
     val b=dev.ambivalenton.openv.color.utilities.Hct.fromInt(secondary.toArgb())
     // Lights a little brighter than a dark ground or a little deeper than a light one: colour, not contrast.
-    val tone=if(dark) (ground.tone+14).coerceIn(18.0,34.0) else (ground.tone-9).coerceIn(78.0,90.0)
-    fun light(hue:Double,chroma:Double)=Color(dev.ambivalenton.openv.color.utilities.Hct.from(hue,chroma.coerceIn(28.0,56.0),tone).toInt())
+    // Build 135: a little more colour, so the panes visibly lie in front of something.
+    val tone=if(dark) (ground.tone+16).coerceIn(20.0,36.0) else (ground.tone-12).coerceIn(74.0,88.0)
+    fun light(hue:Double,chroma:Double)=Color(dev.ambivalenton.openv.color.utilities.Hct.from(hue,chroma.coerceIn(34.0,60.0),tone).toInt())
     val mid=((a.hue+b.hue)/2+if(kotlin.math.abs(a.hue-b.hue)>180) 180 else 0)%360
     return listOf(light(a.hue,a.chroma),light(b.hue,b.chroma),light(mid,(a.chroma+b.chroma)/2),light((a.hue+150)%360,a.chroma*.8))
 }
-internal fun glassFieldStrength(dark:Boolean)=if(dark) .85f else .75f
+internal fun glassFieldStrength(dark:Boolean)=if(dark) .9f else .85f
 
 /** Light behind glass: four soft lights in the design's hues at the ground's own brightness (HCT tone). */
-internal fun DrawScope.drawGlassField(bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+internal fun DrawScope.drawGlassField(bg:Color,primary:Color,secondary:Color,dark:Boolean)=drawGlassField(GlassField.LIGHTS,bg,primary,secondary,dark)
+
+/** Build 135 · what lies behind a glass design: soft lights, or one motif of its own. */
+internal fun DrawScope.drawGlassField(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+    when(field) {
+        GlassField.LIGHTS->Unit
+        GlassField.AURORA->{drawLights(bg,primary,secondary,dark,.55f);drawAuroraCurtains(bg,primary,secondary,dark);return}
+        GlassField.PRISM->{drawLights(bg,primary,secondary,dark,.6f);drawPrismBeams(bg,dark);return}
+        GlassField.PLUMAGE->{drawLights(bg,primary,secondary,dark,.5f);drawPeacockEye(bg,primary,secondary,dark);return}
+        GlassField.SKY->{drawAeroSky(bg,primary,secondary);return}
+    }
+    drawLights(bg,primary,secondary,dark,1f)
+}
+
+private fun DrawScope.drawLights(bg:Color,primary:Color,secondary:Color,dark:Boolean,share:Float) {
     val w=size.width;val h=size.height;val m=maxOf(w,h)
     val colors=glassFieldColors(bg,primary,secondary,dark)
     val places=listOf(Offset(w*.05f,h*.1f) to m*.72f,Offset(w*1.02f,h*.42f) to m*.66f,Offset(w*.18f,h*.86f) to m*.7f,Offset(w*.88f,h*1.04f) to m*.5f)
-    val strength=glassFieldStrength(dark)
+    val strength=glassFieldStrength(dark)*share
     colors.zip(places).forEach {(color,place)->
         val (c,r)=place
         drawCircle(Brush.radialGradient(listOf(color.copy(alpha=strength),color.copy(alpha=strength*.45f),Color.Transparent),c,r),r,c)
     }
+}
+
+
+/** Build 135 · the light behind a glass design. */
+enum class GlassField { LIGHTS, AURORA, PRISM, PLUMAGE, SKY }
+
+/** Each member of "Glas & Licht" lies in front of a light of its own; other glass designs keep the soft lights. */
+val AppTheme.glassField:GlassField get()=when(this) {
+    AppTheme.AURORA_VEIL->GlassField.AURORA
+    AppTheme.PRISM_STUDIO->GlassField.PRISM
+    AppTheme.PEACOCK->GlassField.PLUMAGE
+    AppTheme.AERO_SKY->GlassField.SKY
+    else->GlassField.LIGHTS
+}
+
+private fun hct(c:Color)=dev.ambivalenton.openv.color.utilities.Hct.fromInt(c.toArgb())
+private fun hctColor(hue:Double,chroma:Double,tone:Double)=Color(dev.ambivalenton.openv.color.utilities.Hct.from(((hue%360)+360)%360,chroma,tone).toInt())
+
+/** Curtains of light hanging from the top, waving, fading downwards: green, teal and violet. */
+private fun DrawScope.drawAuroraCurtains(bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+    val w=size.width;val h=size.height
+    val ground=hct(bg).tone
+    val tone=if(dark) (ground+30).coerceIn(34.0,52.0) else (ground-18).coerceIn(66.0,82.0)
+    val hues=listOf(hct(primary).hue,(hct(primary).hue+hct(secondary).hue)/2,hct(secondary).hue)
+    hues.forEachIndexed {i,hue->
+        val c=hctColor(hue,52.0,tone)
+        val x0=w*(-.05f+.36f*i);val bw=w*(.26f+.04f*i);val drop=h*(.5f+.08f*i);val sway=w*(.12f-.07f*i)
+        val curtain=Path().apply {
+            moveTo(x0,-h*.02f)
+            cubicTo(x0+sway,drop*.35f,x0-sway,drop*.7f,x0+sway*.6f,drop)
+            lineTo(x0+bw+sway*.6f,drop*.92f)
+            cubicTo(x0+bw-sway,drop*.62f,x0+bw+sway,drop*.3f,x0+bw,-h*.02f)
+            close()
+        }
+        drawPath(curtain,Brush.verticalGradient(listOf(c.copy(alpha=0f),c.copy(alpha=if(dark).62f else .42f),c.copy(alpha=0f)),0f,drop))
+    }
+}
+
+/** Light split by a prism: three slanting bands, each running through the spectrum, fading out. */
+private fun DrawScope.drawPrismBeams(bg:Color,dark:Boolean) {
+    val w=size.width;val h=size.height
+    val tone=if(dark) 40.0 else (hct(bg).tone-14).coerceIn(70.0,84.0)
+    val spectrum=listOf(15.0,55.0,95.0,145.0,220.0,285.0).map {hctColor(it,46.0,tone)}
+    listOf(Triple(-.1f,.0f,.22f),Triple(.25f,.18f,.16f),Triple(.55f,.46f,.12f)).forEach {(start,top,width)->
+        val bw=w*width
+        val beam=Path().apply {
+            moveTo(w*start,h*top);lineTo(w*start+bw,h*top)
+            lineTo(w*start+bw+w*.9f,h*top+h*.9f);lineTo(w*start+w*.9f,h*top+h*.9f);close()
+        }
+        val a=Offset(w*start,h*top);val b=Offset(w*start+bw,h*top)
+        drawPath(beam,Brush.linearGradient(spectrum.map {it.copy(alpha=if(dark).34f else .30f)},a,b,TileMode.Clamp))
+        // The beam fades along its way.
+        drawPath(beam,Brush.linearGradient(listOf(Color.Transparent,bg.copy(alpha=.9f)),a,Offset(a.x+w*.9f,a.y+h*.9f)))
+    }
+}
+
+/** A peacock's eye low on the right: rings of teal, gold and sapphire around a dark core, with fine barbs. */
+private fun DrawScope.drawPeacockEye(bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+    val w=size.width;val h=size.height;val r=minOf(w,h)*.5f
+    val ground=hct(bg).tone
+    val teal=hctColor(hct(primary).hue,48.0,(ground+30).coerceIn(30.0,50.0))
+    val gold=hctColor(hct(secondary).hue,50.0,(ground+40).coerceIn(40.0,60.0))
+    val sapphire=hctColor(255.0,50.0,(ground+14).coerceIn(18.0,32.0))
+    val green=hctColor(150.0,40.0,(ground+22).coerceIn(24.0,40.0))
+    fun eye(c:Offset,s:Float,alpha:Float) {
+        // Barbs: fine lines fanning out from the eye.
+        val barb=teal.copy(alpha=.10f*alpha)
+        for(i in 0 until 48) {
+            val a=(i/48f)*2*Math.PI.toFloat()
+            drawLine(barb,c+Offset(kotlin.math.cos(a),kotlin.math.sin(a))*(r*s*.55f),c+Offset(kotlin.math.cos(a),kotlin.math.sin(a))*(r*s*1.7f),1.dp.toPx())
+        }
+        listOf(green to 1f,gold to .74f,teal to .58f,sapphire to .42f,Color.Black to .2f).forEach {(col,k)->
+            val rr=r*s*k
+            drawOval(Brush.radialGradient(listOf(col.copy(alpha=.75f*alpha),col.copy(alpha=.5f*alpha),col.copy(alpha=0f)),c,rr*1.1f),
+                Offset(c.x-rr,c.y-rr*1.25f),androidx.compose.ui.geometry.Size(rr*2,rr*2.5f))
+        }
+    }
+    eye(Offset(w*.82f,h*.74f),1f,1f)
+    eye(Offset(w*.06f,h*.1f),.55f,.7f)
+}
+
+/** A bright sky over a green hill, a sun glow and a few water bubbles: the optimism of the late 2000s. */
+private fun DrawScope.drawAeroSky(bg:Color,primary:Color,secondary:Color) {
+    val w=size.width;val h=size.height
+    val sky=hctColor(hct(primary).hue,40.0,72.0);val haze=hctColor(hct(primary).hue,18.0,93.0)
+    drawRect(Brush.verticalGradient(listOf(sky,haze,bg),0f,h*.8f))
+    // The sun, top right.
+    val sun=Offset(w*.86f,h*.08f)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha=.95f),Color.White.copy(alpha=.35f),Color.Transparent),sun,minOf(w,h)*.45f),minOf(w,h)*.45f,sun)
+    // A soft sweep of light.
+    val sweep=Path().apply {moveTo(0f,h*.42f);cubicTo(w*.35f,h*.3f,w*.65f,h*.5f,w,h*.36f);lineTo(w,h*.4f);cubicTo(w*.65f,h*.55f,w*.35f,h*.35f,0f,h*.47f);close()}
+    drawPath(sweep,Color.White.copy(alpha=.45f))
+    // Two green hills.
+    val grassLight=hctColor(hct(secondary).hue,52.0,74.0);val grassDeep=hctColor(hct(secondary).hue,56.0,62.0)
+    val back=Path().apply {moveTo(0f,h*.86f);cubicTo(w*.3f,h*.76f,w*.6f,h*.8f,w,h*.74f);lineTo(w,h);lineTo(0f,h);close()}
+    drawPath(back,Brush.verticalGradient(listOf(grassLight.copy(alpha=.7f),grassDeep.copy(alpha=.7f)),h*.74f,h))
+    val front=Path().apply {moveTo(0f,h*.93f);cubicTo(w*.4f,h*.84f,w*.75f,h*.9f,w,h*.86f);lineTo(w,h);lineTo(0f,h);close()}
+    drawPath(front,Brush.verticalGradient(listOf(grassLight,grassDeep),h*.84f,h))
+    // Bubbles: a clear rim and a small highlight.
+    listOf(Triple(.12f,.3f,.05f),Triple(.22f,.22f,.025f),Triple(.78f,.5f,.04f),Triple(.68f,.6f,.02f),Triple(.4f,.66f,.03f)).forEach {(x,y,s)->
+        val c=Offset(w*x,h*y);val r=minOf(w,h)*s*1.6f
+        drawCircle(Color.White.copy(alpha=.16f),r,c)
+        drawCircle(Color.White.copy(alpha=.75f),r,c,style=Stroke(1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha=.9f),r*.22f,c+Offset(-r*.38f,-r*.38f))
+    }
+}
+
+/** Build 135 · the frame metal of an ornate design: its gold (or silver), else the accent. */
+fun ornateMetal(primary:Color,secondary:Color):Color {
+    fun metal(c:Color):Boolean {val t=hct(c);return (t.hue in 55.0..105.0 && t.chroma>=14) || t.chroma<18}
+    return when {metal(primary)->primary;metal(secondary)->secondary;else->primary}
+}
+
+/** Gilding: the metal lit top left, darker in the folds and catching the light again. */
+fun ornateGilt(metal:Color):Brush=Brush.linearGradient(listOf(lerp(metal,Color.White,.55f),metal,lerp(metal,Color.Black,.32f),lerp(metal,Color.White,.35f),metal))
+
+/** An inner hairline frame in the metal, flourished corners and a small diamond at the top. */
+private fun DrawScope.drawOrnateFrame(shape:Shape,ink:LanguageInk,w:Float,h:Float) {
+    val metal=ornateMetal(ink.primary,ink.secondary)
+    val i=4.5.dp.toPx()
+    if(w<=i*6 || h<=i*5) return
+    val inner=shape.createOutline(Size(w-2*i,h-2*i),layoutDirection,this)
+    translate(i,i) {drawOutline(inner,metal.copy(alpha=if(ink.dark).55f else .6f),style=Stroke(.8.dp.toPx()))}
+    if(ink.quiet || w<72.dp.toPx() || h<44.dp.toPx()) return
+    val stroke=Stroke(1.dp.toPx(),cap=StrokeCap.Round)
+    val l=minOf(11.dp.toPx(),h*.22f);val a=metal.copy(alpha=.85f)
+    // A scroll in the top-left corner, mirrored into the other three.
+    fun scroll() {
+        val o=Offset(i+3.dp.toPx(),i+3.dp.toPx())
+        drawPath(Path().apply {
+            moveTo(o.x,o.y+l);quadraticTo(o.x,o.y,o.x+l,o.y)
+            moveTo(o.x+l*.5f,o.y+l*.5f);quadraticTo(o.x+l*.15f,o.y+l*.85f,o.x+l*.02f,o.y+l*1.25f)
+            moveTo(o.x+l*.5f,o.y+l*.5f);quadraticTo(o.x+l*.85f,o.y+l*.15f,o.x+l*1.25f,o.y+l*.02f)
+        },a,style=stroke)
+        drawCircle(a,1.4.dp.toPx(),Offset(o.x+l*.5f,o.y+l*.5f))
+    }
+    scroll()
+    scale(-1f,1f,Offset(w/2,h/2)) {scroll()}
+    scale(1f,-1f,Offset(w/2,h/2)) {scroll()}
+    scale(-1f,-1f,Offset(w/2,h/2)) {scroll()}
+    if(w>160.dp.toPx()) {
+        val d=2.6.dp.toPx();val c=Offset(w/2,i)
+        drawPath(Path().apply {moveTo(c.x,c.y-d);lineTo(c.x+d,c.y);lineTo(c.x,c.y+d);lineTo(c.x-d,c.y);close()},metal)
+    }
+}
+
+/** One faint rosette low on the right: petals, rings and a centre in the frame metal. */
+private fun DrawScope.drawMedallion(metal:Color,dark:Boolean) {
+    val w=size.width;val h=size.height;val r=minOf(w,h)*.4f;val c=Offset(w*.84f,h*.78f)
+    val ink=metal.copy(alpha=if(dark).10f else .09f);val line=Stroke(1.2.dp.toPx())
+    for(k in 0 until 16) rotate(k*22.5f,c) {
+        drawOval(ink,Offset(c.x-r*.09f,c.y-r*.92f),Size(r*.18f,r*.5f),style=line)
+    }
+    for(k in 0 until 8) rotate(k*45f+11.25f,c) {
+        drawOval(ink,Offset(c.x-r*.06f,c.y-r*.5f),Size(r*.12f,r*.3f),style=line)
+    }
+    listOf(1f,.62f,.36f).forEach {drawCircle(ink,r*it,c,style=line)}
+    drawCircle(ink,r*.08f,c)
+}
+
+/** Bauhaus: a red circle, a blue square and a yellow triangle, large and faint. */
+private fun DrawScope.drawBauhausShapes(bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+    val w=size.width;val h=size.height;val m=minOf(w,h)
+    val a=if(dark).16f else .12f
+    drawCircle(primary.copy(alpha=a),m*.3f,Offset(w*.86f,h*.16f))
+    drawRect(secondary.copy(alpha=a*.9f),Offset(-m*.08f,h*.62f),Size(m*.42f,m*.42f))
+    val yellow=hctColor(90.0,70.0,if(dark) 70.0 else 82.0).copy(alpha=a*1.5f)
+    drawPath(Path().apply {moveTo(w*.62f,h*.98f);lineTo(w*.92f,h*.98f);lineTo(w*.77f,h*.98f-m*.3f);close()},yellow)
 }

@@ -70,7 +70,7 @@ private enum class ActionStyle{FILLED,TONAL,OUTLINE}
     val languageEdge=when(lang.language) {
         DesignLanguage.BRUTAL,DesignLanguage.PIXEL,DesignLanguage.INK->BorderStroke(2.dp,scheme.onSurface.copy(alpha=if(enabled)1f else .38f))
         DesignLanguage.NEON,DesignLanguage.TERMINAL->BorderStroke(1.5.dp,scheme.primary.copy(alpha=if(enabled)1f else .38f))
-        DesignLanguage.AURORA,DesignLanguage.GLASS,DesignLanguage.CHROME->lang.border()
+        DesignLanguage.AURORA,DesignLanguage.GLASS,DesignLanguage.CHROME,DesignLanguage.ORNATE->lang.border()
         else->null
     }
     val edge=border?:if(os)BorderStroke(1.dp,if(theme==AppTheme.OS_WIN_XP)scheme.primary.copy(alpha=if(enabled).65f else .2f)else scheme.outlineVariant)

@@ -194,6 +194,11 @@ private fun DrawScope.drawLanguageChartBar(language:DesignLanguage,path:Path,ink
             DesignLanguage.PAPER->{drawRect(c)
                 if(!quiet){val fold=min(8.dp.toPx(),min(w,h)*.22f)
                     drawPath(Path().apply {moveTo(w-fold,h);lineTo(w-fold,h-fold);lineTo(w,h-fold);close()},lerp(c,Color.Black,.18f))}}
+            // Build 135: a gilded band along the top of the bar and a fine gold line at its foot.
+            DesignLanguage.ORNATE->{drawRect(c)
+                val metal=dev.ambivalenton.openv.ui.theme.ornateMetal(art.scheme.primary,art.scheme.secondary)
+                drawRect(dev.ambivalenton.openv.ui.theme.ornateGilt(metal),size=Size(w,min(2.5.dp.toPx(),h/4f)))
+                drawRect(metal.copy(alpha=.7f),Offset(0f,h-min(1.dp.toPx(),h/6f)),Size(w,min(1.dp.toPx(),h/6f)))}
         }
         when(language) {
             DesignLanguage.BRUTAL->stroke(onSurface,2.5.dp.toPx())
@@ -206,6 +211,7 @@ private fun DrawScope.drawLanguageChartBar(language:DesignLanguage,path:Path,ink
             DesignLanguage.TERMINAL->drawPath(path,line,style=Stroke(2.dp.toPx(),pathEffect=PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),3.dp.toPx()))))
             DesignLanguage.BENTO->stroke(lerp(c,Color.White,.35f).copy(alpha=.7f),1.dp.toPx())
             DesignLanguage.CHROME->stroke(Brush.verticalGradient(listOf(Color.White,lerp(onSurface,bg,.5f),Color.White)),1.dp.toPx())
+            DesignLanguage.ORNATE->stroke(dev.ambivalenton.openv.ui.theme.ornateGilt(dev.ambivalenton.openv.ui.theme.ornateMetal(art.scheme.primary,art.scheme.secondary)),1.2.dp.toPx())
             else->Unit
         }
     }

@@ -24,7 +24,8 @@ class Build81DesignTest {
     private val redesigned=AppTheme.entries.filter {appThemeGroup(it) !in catalog && it.themeLanguage==ThemeLanguage.STANDARD} - quietAppThemes.toSet()
 
     @Test fun everyOldDesignSpeaksALanguageWithoutWallpaperAndWithBundledTypefaces() {
-        assertEquals(120,redesigned.size)
+        // Build 135: eight more (five ornaments, Himmelsglanz, Alte Bibliothek, Bauhaus).
+        assertEquals(128,redesigned.size)
         val fontIds=appFonts.map {it.id}.toSet()
         redesigned.forEach {t->
             assertNotEquals(t.name,DesignLanguage.MATERIAL,t.language)
@@ -46,7 +47,8 @@ class Build81DesignTest {
     @Test fun theRedesignedGroupsAreVariedAndEveryLanguageIsUsed() {
         val groups=groupedAppThemes().filter {(g,_)->g !in catalog && g !in designLanguageThemeGroups}
         groups.forEach {(g,themes)->
-            assertTrue("${g.name} mixes languages",themes.map {it.language}.distinct().size>=2)
+            // Build 135: "Glas & Licht" is glass throughout and "Prunk & Ornament" ornate throughout, on purpose.
+            if(g !in setOf(AppThemeGroup.GLASS,AppThemeGroup.ORNATE)) assertTrue("${g.name} mixes languages",themes.map {it.language}.distinct().size>=2)
             assertTrue("${g.name} light and dark",themes.any {it.dark} && themes.any {!it.dark} || g in setOf(AppThemeGroup.BOLD,AppThemeGroup.SOFT))
         }
         // Every language is spoken; "Naht & Stoff" (build 110) by the textile collection.

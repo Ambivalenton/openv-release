@@ -46,7 +46,7 @@ val retiredAppThemes: Map<AppTheme, AppTheme> = mapOf(
     AppTheme.COSMOS_SELENE to AppTheme.COSMOS_NAVIGATOR,
     AppTheme.MINERAL_ROSEGOLD to AppTheme.MINERAL_AGATE, AppTheme.MINERAL_TERRAZZO to AppTheme.MINERAL_AGATE,
     AppTheme.MINERAL_BASALT to AppTheme.MINERAL_OBSIDIAN,
-    AppTheme.TEXTILE_TAILOR to AppTheme.TEXTILE_DENIM, AppTheme.TEXTILE_EMBROIDERY to AppTheme.TEXTILE_PICNIC,
+    AppTheme.TEXTILE_TAILOR to AppTheme.TEXTILE_SASHIKO, AppTheme.TEXTILE_EMBROIDERY to AppTheme.TEXTILE_PICNIC,
     AppTheme.TEXTILE_LOOM to AppTheme.TEXTILE_TWEED,
     AppTheme.ARCH_COLONNADE to AppTheme.ARCH_ARCADE, AppTheme.ARCH_STAIRS to AppTheme.ARCH_CUBES,
     AppTheme.ARCH_NIGHTWALK to AppTheme.ARCH_CLOISTER,
@@ -74,6 +74,12 @@ val retiredAppThemes: Map<AppTheme, AppTheme> = mapOf(
     AppTheme.PET_TURTLE to AppTheme.PET_GOLDFISH, AppTheme.PET_HORSE to AppTheme.PET_DOG_DACHSHUND,
     AppTheme.PET_GUINEA_PIG to AppTheme.PET_CAT_TABBY, AppTheme.PET_VET to AppTheme.PET_GOLDFISH,
     AppTheme.PET_CAT_MAINE_COON to AppTheme.PET_DOG_DACHSHUND, AppTheme.PET_DOG_PUG to AppTheme.PET_CAT_SIAMESE,
+    // Build 135: near copies across the catalogue (same construction, colours hard to tell apart).
+    AppTheme.BUBBLEGUM to AppTheme.KNETE_BUBBLEGUM, AppTheme.COMIC_POP to AppTheme.POP_PRINT,
+    AppTheme.AQUA_ATLAS to AppTheme.SEA_GLASS, AppTheme.CAFE_PISTACHIO to AppTheme.CAFE_MATCHA,
+    AppTheme.JAPANDI_BAMBOO to AppTheme.JAPANDI_SUMI, AppTheme.TEXTILE_DENIM to AppTheme.TEXTILE_SASHIKO,
+    AppTheme.TILE_COBALT to AppTheme.TILE_TEAL, AppTheme.TILE_CRIMSON to AppTheme.TILE_MAGENTA,
+    AppTheme.TILE_CITRUS to AppTheme.TILE_SIGNAL,
 )
 
 /** Taken out of the picker in build 109; see [retiredAppThemes]. */

@@ -96,9 +96,11 @@ class Build92UiTest {
     @Test fun everyModeHasItsOwnFrameAndTheBackupComesLast() {
         var settings by mutableStateOf(AppSettings(quietMode=true))
         compose.setContent {OpenVTheme(settings) {Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            AppModesSettings(settings,{settings=it(settings)}) {androidx.compose.material3.Text("Sichern",Modifier.testTag("mode-backup"))}
+            AppModesSettings(settings,{settings=it(settings)},more={androidx.compose.material3.Text("Weitere",Modifier.testTag("mode-more"))}) {
+                androidx.compose.material3.Text("Sichern",Modifier.testTag("mode-backup"))}
         }}}
-        val frames=listOf("mode-monochrome","mode-quiet","mode-power","mode-minimal","mode-bubble","mode-long-press","mode-backup")
+        // Build 135: planner mode first, black and white last, then "Weitere Einstellungen", then the backup.
+        val frames=listOf("mode-planner","mode-minimal","mode-power","mode-quiet","mode-monochrome","mode-more","mode-backup")
         val tops=frames.map {bounds(it).top}
         assertEquals(tops.sorted(),tops)
         // The whole frame switches; each mode stays independent of the others.

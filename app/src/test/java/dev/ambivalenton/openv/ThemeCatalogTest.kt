@@ -11,14 +11,15 @@ import org.junit.Test
 class ThemeCatalogTest {
     @Test fun sixCollectionsEachContainTenNewThemesAndAppearImmediatelyBeforeVivaldi() {
         val groups=groupedAppThemes()
-        val index=groups.indexOfFirst {it.first==AppThemeGroup.SEASONS}
-        assertEquals(catalogThemeGroups,groups.subList(index-catalogThemeGroups.size,index).map {it.first})
+        // Build 135: the collections stand in their areas (crafted, bold, playful), no longer as a block before Vivaldi.
+        assertTrue(groups.map {it.first}.containsAll(catalogThemeGroups))
         // Gaming and pets are larger collections (at least 20 each).
         val large=setOf(AppThemeGroup.GAMING,AppThemeGroup.PETS)
         for(group in catalogThemeGroups){
             val themes=groups.single {it.first==group}.second
             // Build 109: curated to ten (gaming, pets) and seven (the others).
-            assertEquals(group.name,if(group in large) 10 else 7,themes.size)
+            // Build 135: café and textiles lost a near copy each.
+            assertEquals(group.name,if(group in large) 10 else if(group in setOf(AppThemeGroup.CAFE,AppThemeGroup.TEXTILES)) 6 else 7,themes.size)
             assertTrue(themes.all {it.texture.name.startsWith("CATALOG_")})
             assertTrue(group.name,themes.map {it.texture}.distinct().size>=4)
             assertTrue(themes.any {it.dark});assertTrue(themes.any {!it.dark})

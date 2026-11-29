@@ -19,6 +19,8 @@ TARGET = SOURCE / 'ui/screens/SettingsSearchTexts.kt'
 # The composables that draw each page (SettingsScreen.kt); extra literals of a page drawn inline there.
 PAGES = {
     'MODES': ['AppModesSettings', 'BackupSettings'],
+    'MODES_MORE': ['AppModesMoreSettings'],
+    'DESIGN': ['DayNightFrame'],
     'WALKING': ['TimelineWalkingSettings'],
     'SEARCH_PRIORITY': ['SearchPrioritySettings'],
     'APP_LOGO': ['AppLogoSettings'],

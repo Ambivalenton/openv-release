@@ -46,9 +46,13 @@ import kotlinx.coroutines.isActive
         .filter {it.second.isNotEmpty()}}
     var group by rememberSaveable{mutableStateOf<AppThemeGroup?>(null)}
     DesignPickerWindow(tr("App-Design wählen"),"app-theme-picker",onDismiss,palette!=null,if(update==null)null else({palette=selected?:fallback}),paletteOrigin) {
-        groups.forEach {(category,themes)->
-            item(key="group-${category.name}"){
-                ThemeGroupHeader(category,themes,if(group!=null)settings.copy(powerSaving=true)else settings,false,selected){group=category}
+        // Build 135: the collections in seven areas, from quiet to sumptuous; each area opens with its own heading.
+        groups.groupBy {it.first.section}.forEach {(section,members)->
+            item(key="section-${section.name}"){DesignSectionHeader(section,members.sumOf {it.second.size},section==groups.first().first.section)}
+            members.forEach {(category,themes)->
+                item(key="group-${category.name}"){
+                    ThemeGroupHeader(category,themes,if(group!=null)settings.copy(powerSaving=true)else settings,false,selected){group=category}
+                }
             }
         }
     }
@@ -113,6 +117,20 @@ import kotlinx.coroutines.isActive
         }
     }
 }
+/** Build 135 · the heading of one area of the picker: its name, what unites it and how many designs it holds. */
+@Composable internal fun DesignSectionHeader(section:DesignSection,count:Int,first:Boolean) {
+    val scheme=MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().padding(top=if(first)0.dp else 18.dp,start=4.dp,end=4.dp).testTag("design-section-${section.name}")
+        .semantics(mergeDescendants=true) {heading()},verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(width=18.dp,height=3.dp).background(scheme.primary,CircleShape))
+            FittedText(section.title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1)
+            Text(tr("%1\$s Designs",count),style=MaterialTheme.typography.labelMedium,color=scheme.onSurfaceVariant)
+        }
+        Text(section.description,style=MaterialTheme.typography.bodySmall,color=scheme.onSurfaceVariant)
+    }
+}
+
 /** Room around a fading design sample for its outer effects (largest: clay shadow 18 dp + 8 dp offset). */
 internal val SAMPLE_SHADOW_ROOM=28.dp
 @Composable private fun AppThemeChoice(theme:AppTheme,selected:AppTheme?,settings:AppSettings,onSelect:()->Unit){

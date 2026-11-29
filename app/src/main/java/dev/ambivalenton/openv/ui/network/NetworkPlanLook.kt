@@ -302,6 +302,8 @@ internal fun appThemeNetworkLook(theme: dev.ambivalenton.openv.data.model.AppThe
         DesignLanguage.STITCH -> NetworkPlanLook(null, palette, 1.35f, corner, line = LineStyle.STITCH, station = StationMark.FAVORITE)
         DesignLanguage.BENTO, DesignLanguage.FLAT -> NetworkPlanLook(null, palette, 1.2f, corner, station = StationMark.FAVORITE)
         DesignLanguage.MATERIAL -> NetworkPlanLook(null, palette, 1.05f, corner, casing = LineCasing.PAPER, station = StationMark.ACCENT_RING)
+        // Build 135: double lines like inlaid gold, ringed stations.
+        DesignLanguage.ORNATE -> NetworkPlanLook(null, palette, 1.15f, corner, line = LineStyle.DOUBLE, station = StationMark.ACCENT_RING)
     }
 }
 

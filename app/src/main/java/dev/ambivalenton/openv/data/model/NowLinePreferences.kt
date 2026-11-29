@@ -57,6 +57,7 @@ fun nowLineFor(style: TimelineBarStyle, language: DesignLanguage?): ResolvedNowL
         DesignLanguage.PIXEL -> ResolvedNowLine(digital, NowStroke.PIXEL)
         DesignLanguage.PAPER -> ResolvedNowLine(analog, NowStroke.DASH_DOT)
         DesignLanguage.STITCH -> ResolvedNowLine(analog, NowStroke.STITCH)
+        DesignLanguage.ORNATE -> ResolvedNowLine(analog, NowStroke.DOUBLE)
     }
     return when (style) {
         TimelineBarStyle.CLASSIC, TimelineBarStyle.DASHED, TimelineBarStyle.SEQUENCE, TimelineBarStyle.TERMINAL -> ResolvedNowLine(digital, NowStroke.DASHED)

@@ -75,9 +75,9 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             SettingsSearch {entry->navigation.openAt(entry.page,entry.anchor)}
                             SettingsMenu(destination,navigation::open,onSecretHold={secretDesign=true})
                         }
+                        // Build 135: the modes, then "Weitere Einstellungen" as a page of its own, then the backup.
                         SettingsPage.MODES -> AppModesSettings(settings,vm::settings,
-                            place=ui.store.presence?.location?.takeIf {it.hasCoordinates} ?: settings.manualOrigin?.takeIf {it.hasCoordinates},
-                            dayNightAnchor=navigation.anchor,onAnchorShown={navigation.anchor=null}) {
+                            more={SettingsMenu(destination,navigation::open)}) {
                             // Export and import moved here from "Dienste & Daten", as the last frame.
                             val backupFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
                             LaunchedEffect(navigation.anchor) {
@@ -90,6 +90,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             }
                             }
                         }
+                        SettingsPage.MODES_MORE -> AppModesMoreSettings(settings,vm::settings)
                         SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
                             when(child) {
                                 SettingsPage.WALKING_TIMELINE->TimelineWalkingSettings(settings,vm::settings)
@@ -110,6 +111,15 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,vm::settings)
                             // The overview design gets its framed preview like the others.
                             OverviewDesignSelector(ui.store,overview) {navigation.open(SettingsPage.SENTENCES)}
+                            // Build 135: when the day and the night design change, between the overview and the type.
+                            val dayNightFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
+                            LaunchedEffect(navigation.anchor) {
+                                if(navigation.anchor=="day-night") {kotlinx.coroutines.delay(260);runCatching {dayNightFrame.bringIntoView()};navigation.anchor=null}
+                            }
+                            Box(Modifier.bringIntoViewRequester(dayNightFrame)) {
+                                DayNightFrame(settings,vm::settings,
+                                    ui.store.presence?.location?.takeIf {it.hasCoordinates} ?: settings.manualOrigin?.takeIf {it.hasCoordinates})
+                            }
                             SettingsMenu(destination,navigation::open,setOf(SettingsPage.APP_THEME,SettingsPage.BOARD,SettingsPage.TIMELINE,SettingsPage.NETWORK_PLAN,SettingsPage.SENTENCES))
                         }
                         SettingsPage.APP_LOGO -> AppLogoSettings(onChange=vm::changeAppLogo)

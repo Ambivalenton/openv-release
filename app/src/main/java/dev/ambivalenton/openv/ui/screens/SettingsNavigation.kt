@@ -20,8 +20,10 @@ import dev.ambivalenton.openv.ui.components.secretHold
 enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     ROOT("Einstellungen"),
     // Formerly the fold-out "Modi & Extras" on the root page.
-    MODES("Modi & Verhalten","Schwarz/Weiß, Ruhe-, Strom- und Planermodus, Minimalismus, Gesten und Datensicherung"),
-    DESIGN("Design & Darstellung","App-Design, Anzeigetafel und Schrift"),
+    MODES("Modi & Verhalten","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß und Datensicherung"),
+    /** Build 135: the quieter switches of "Modi & Verhalten" in a page of their own. */
+    MODES_MORE("Weitere Einstellungen","Bedienhinweise, schwebende Reisekarte und Balken gedrückt halten"),
+    DESIGN("Design & Darstellung","App-Design, Anzeigetafel, Tag & Nacht und Schrift"),
     APP_THEME("App-Design","Designs und eigene Farben"),
     BOARD("Anzeigetafel-Design","Design, Farben und Anzeigeoptionen"),
     SENTENCES("Übersicht-Design","Wähle, welche Angaben die Übersicht zeigt."),
@@ -44,6 +46,7 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     val parent: SettingsPage? get()=when(this) {
         ROOT -> null
         APP_THEME,BOARD,SENTENCES,TYPOGRAPHY,TIMELINE,NETWORK_PLAN,APP_LOGO -> DESIGN
+        MODES_MORE -> MODES
         WIDGET -> null
         // "Startpunkt" is gone: the start field in Suchen offers the manual start and the GPS switch.
         SEARCH,SEARCH_PRIORITY,WALKING_TIMELINE,WALKING -> TRAVEL

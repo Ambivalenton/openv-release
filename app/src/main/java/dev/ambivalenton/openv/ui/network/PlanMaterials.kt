@@ -36,6 +36,7 @@ internal fun planFinishFor(theme: AppTheme?): PlanFinish {
         DesignLanguage.SOFT -> PlanFinish.SOFT
         DesignLanguage.PAPER -> PlanFinish.PAPER
         DesignLanguage.STITCH -> PlanFinish.STITCH
+        DesignLanguage.ORNATE -> PlanFinish.CHROME
         DesignLanguage.OUTLINE -> PlanFinish.OUTLINE
         DesignLanguage.EDITORIAL, DesignLanguage.INK -> PlanFinish.PRINT
         DesignLanguage.TERMINAL -> PlanFinish.TERMINAL

@@ -64,15 +64,30 @@ import dev.ambivalenton.openv.ui.theme.appCorner
             val designFamily=dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current.fontFamily
             LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false).imePadding().testTag("font-picker-list"),contentPadding=PaddingValues(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 item(key="font-default") {
+                    // Build 135: always a framed button of its own – tinted, with the design's "Aa" – so it is found as the
+                    // way back to the design's type even while another font is chosen.
                     val chosen=current==null
-                    Surface(shape=appCorner(20.dp),color=if(chosen)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    val scheme=MaterialTheme.colorScheme
+                    val fill=if(chosen)scheme.primaryContainer else scheme.secondaryContainer
+                    val ink=if(chosen)scheme.onPrimaryContainer else scheme.onSecondaryContainer
+                    Surface(shape=appCorner(20.dp),color=fill,contentColor=ink,
+                        border=androidx.compose.foundation.BorderStroke(if(chosen)2.dp else 1.5.dp,if(chosen)scheme.primary else scheme.primary.copy(alpha=.6f)),
                         modifier=Modifier.fillMaxWidth().testTag("font-default").semantics {selected=chosen}.clickable(role=Role.RadioButton){onSelect(null)}) {
-                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            Surface(Modifier.size(48.dp),shape=androidx.compose.foundation.shape.CircleShape,
+                                color=if(chosen)scheme.primary else scheme.surface,contentColor=if(chosen)scheme.onPrimary else scheme.primary,
+                                border=androidx.compose.foundation.BorderStroke(1.dp,scheme.primary.copy(alpha=.5f))) {
+                                Box(contentAlignment=Alignment.Center) {
+                                    Text("Aa",style=MaterialTheme.typography.titleLarge.copy(fontFamily=designFamily))
+                                }
+                            }
                             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 FittedText(tr("Designstandard"),style=MaterialTheme.typography.headlineSmall.copy(fontFamily=designFamily),modifier=Modifier.fillMaxWidth())
-                                Text(tr("Die Schrift, die zum gewählten Design gehört."),style=MaterialTheme.typography.bodySmall)
+                                Text(if(chosen)tr("Die Schrift, die zum gewählten Design gehört.") else tr("Zurück zur Schrift, die zum gewählten Design gehört."),
+                                    style=MaterialTheme.typography.bodySmall)
                             }
                             if(chosen) AppIcon(R.drawable.ic_check,null,Modifier.size(22.dp))
+                            else AppIcon(R.drawable.ic_refresh,null,Modifier.size(22.dp))
                         }
                     }
                 }

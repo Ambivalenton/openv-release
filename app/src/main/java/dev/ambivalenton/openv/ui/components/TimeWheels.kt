@@ -122,7 +122,8 @@ fun wheelLook(theme: AppTheme?): WheelLook = when {
     // Glowing digits for command line and neon designs (synthwave included). Build 130: 8-bit has its own skin.
     theme.language == DesignLanguage.TERMINAL || theme.language == DesignLanguage.NEON ||
         theme == AppTheme.SYNTHWAVE -> WheelLook.DIGITAL
-    theme == AppTheme.VINTAGE_TRANSIT || appThemeGroup(theme) == AppThemeGroup.RETRO -> WheelLook.MECHANICAL
+    // Build 135: glass stays glass, also among the decades (Himmelsglanz).
+    theme == AppTheme.VINTAGE_TRANSIT || appThemeGroup(theme) == AppThemeGroup.RETRO && theme.language != DesignLanguage.GLASS -> WheelLook.MECHANICAL
     else -> WheelLook.MODERN
 }
 
@@ -179,6 +180,8 @@ fun rollerSkin(theme: AppTheme?): RollerSkin {
         DesignLanguage.CHROME -> RollerSkin.CHROME
         DesignLanguage.PAPER -> RollerSkin.PAPER
         DesignLanguage.STITCH -> RollerSkin.STITCH
+        // Build 135: gilded wheels for the ornaments.
+        DesignLanguage.ORNATE -> RollerSkin.CHROME
         DesignLanguage.PIXEL -> RollerSkin.PIXEL
         else -> RollerSkin.MATERIAL
     }

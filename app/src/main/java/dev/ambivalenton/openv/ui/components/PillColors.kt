@@ -176,7 +176,8 @@ internal fun destinationTones(count: Int, base: Color, language: DesignLanguage,
         val fill = when (language) {
             DesignLanguage.BRUTAL, DesignLanguage.PIXEL, DesignLanguage.SWISS -> hue
             DesignLanguage.NEON, DesignLanguage.OUTLINE, DesignLanguage.TERMINAL, DesignLanguage.EDITORIAL -> lerp(base, hue, .16f)
-            DesignLanguage.SOFT, DesignLanguage.GLASS, DesignLanguage.INK -> lerp(base, hue, if (dark) .26f else .18f)
+            // Build 135: the ornaments keep their capsules muted, as gilded frames want calm colour.
+            DesignLanguage.SOFT, DesignLanguage.GLASS, DesignLanguage.INK, DesignLanguage.ORNATE -> lerp(base, hue, if (dark) .26f else .18f)
             // The theme's own hue at a fixed, clearly visible step from the bar (containers often
             // had nearly the bar's brightness); the three capsules differ by hue and a small tone step.
             else -> tonalCapsule(base, hue, dark, i)

@@ -29,27 +29,33 @@ import dev.ambivalenton.openv.ui.theme.appCorner
 import kotlin.math.*
 
 /**
- * The page "Modi & Verhalten" (formerly the fold-out "Modi & Extras"). Every switch and
- * setting has a frame of its own with a small picture of what it does; [footer] (backup) comes last.
- * Changing one mode never overwrites another choice.
+ * The page "Modi & Verhalten" (formerly the fold-out "Modi & Extras"). Every mode has a frame of its own with a
+ * small picture of what it does. Build 135: the modes in the order of their reach – the planner mode changes the
+ * whole app, black and white only its colours –, then [more] ("Weitere Einstellungen"), and after a gap [footer]
+ * (backup). "Tag & Nacht" moved to "Design & Darstellung". Changing one mode never overwrites another choice.
  */
-@Composable fun AppModesSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit,place:Location?=null,
-    dayNightAnchor:String?=null,onAnchorShown:()->Unit={},footer:@Composable ColumnScope.()->Unit={}) {
+@Composable fun AppModesSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit,
+    more:@Composable ColumnScope.()->Unit={},footer:@Composable ColumnScope.()->Unit={}) {
     Column(Modifier.fillMaxWidth().testTag("app-modes"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        MonochromeCard(settings.monochrome) {v->update {it.copy(monochrome=v)}}
-        ModeSwitchCard(tr("Ruhemodus"),tr("Weniger Bewegung, keine verspielten Effekte und ein eigenes ruhiges Design."),
-            settings.quietMode,{v->update {it.withQuietMode(v)}},"mode-quiet") {on,m->QuietPicture(on,m)}
-        ModeSwitchCard(tr("Stromsparmodus"),tr("Schont den Akku: Standort nur etwa alle fünf Minuten, Fahrplanzeiten der Anbieter, keine Animationen und Wetterabfragen."),
-            settings.powerSaving,{v->update {it.copy(powerSaving=v)}},"mode-power") {on,m->BatteryPicture(on,m)}
-        ModeSwitchCard(tr("Minimalismus"),tr("Nur das Wesentliche: blendet Hinweise, Infotexte, Suchchroniken und den Kopftext über dem Balkendiagramm aus. Unter Abfahrten füllt die Anzeigetafel den Bildschirm."),
-            settings.minimalistMode,{v->update {it.copy(minimalistMode=v)}},"mode-minimal") {on,m->MinimalPicture(on,m)}
         // Search and plan only, without the pill, the other pages and any position request.
         ModeSwitchCard(tr("Planermodus"),tr("Nur Suchen, Favoriten und Verlauf auf einer Seite, ohne Navigationsleiste, Übersicht und Abfahrten. Die App fragt nie nach deinem Standort: Den Start gibst du selbst ein, die Reisebegleitung folgt allein den Fahrplandaten."),
             settings.plannerMode,{v->update {it.copy(plannerMode=v)}},"mode-planner") {on,m->PlannerPicture(on,m)}
-        // 2.10: when the day and the night design change, below "Minimalismus".
-        val dayNightFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
-        LaunchedEffect(dayNightAnchor) {if(dayNightAnchor=="day-night") {kotlinx.coroutines.delay(260);runCatching {dayNightFrame.bringIntoView()};onAnchorShown()}}
-        Box(Modifier.bringIntoViewRequester(dayNightFrame)) {DayNightFrame(settings,update,place)}
+        ModeSwitchCard(tr("Minimalismus"),tr("Nur das Wesentliche: blendet Hinweise, Infotexte, Suchchroniken und den Kopftext über dem Balkendiagramm aus. Unter Abfahrten füllt die Anzeigetafel den Bildschirm."),
+            settings.minimalistMode,{v->update {it.copy(minimalistMode=v)}},"mode-minimal") {on,m->MinimalPicture(on,m)}
+        ModeSwitchCard(tr("Stromsparmodus"),tr("Schont den Akku: Standort nur etwa alle fünf Minuten, Fahrplanzeiten der Anbieter, keine Animationen und Wetterabfragen."),
+            settings.powerSaving,{v->update {it.copy(powerSaving=v)}},"mode-power") {on,m->BatteryPicture(on,m)}
+        ModeSwitchCard(tr("Ruhemodus"),tr("Weniger Bewegung, keine verspielten Effekte und ein eigenes ruhiges Design."),
+            settings.quietMode,{v->update {it.withQuietMode(v)}},"mode-quiet") {on,m->QuietPicture(on,m)}
+        MonochromeCard(settings.monochrome) {v->update {it.copy(monochrome=v)}}
+        more()
+        Spacer(Modifier.height(16.dp))
+        footer()
+    }
+}
+
+/** Build 135 · "Weitere Einstellungen": gesture hints, the floating journey card and holding a bar in the chart. */
+@Composable fun AppModesMoreSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit) {
+    Column(Modifier.fillMaxWidth().testTag("app-modes-more"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         // Build 115: wordless hints in the first hours of use (pulses, hold rings, small gesture films).
         ModeSwitchCard(tr("Bedienhinweise"),tr("In den ersten Stunden zeigen kleine Animationen, was sich antippen, halten oder wischen lässt. Jeder Hinweis endet, sobald du die Geste einmal genutzt hast."),
             settings.gestureHintsEnabled,{v->update {it.copy(gestureHintsEnabled=v)}},"mode-hints") {on,m->HintPicture(on,m)}
@@ -57,7 +63,6 @@ import kotlin.math.*
         ModeFrame("mode-long-press",{m->LongPressPicture(m)}) {
             ChartLongPressSetting(settings.chartLongPress) {action->update {it.copy(chartLongPress=action)}}
         }
-        footer()
     }
 }
 

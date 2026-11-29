@@ -45,11 +45,10 @@ class Build81DesignLanguageTest {
     private fun ratio(a:androidx.compose.ui.graphics.Color,b:androidx.compose.ui.graphics.Color)=contrastRatio(a,b)
 
     @Test fun tenCollectionsOfTenSitBetweenCleanAndGlassAndOldThemesKeepTheirLanguage() {
+        // Build 135: the collections stand in the picker's areas (DesignSection), each in exactly one.
         val order=groupedAppThemes().map {it.first}
-        val clean=order.indexOf(AppThemeGroup.CLEAN)
-        assertEquals(designLanguageThemeGroups,order.subList(clean+1,clean+11))
-        // The redesigned "Weich & taktil" group of the parallel line also sits before "Glas & Licht".
-        assertTrue(order.indexOf(AppThemeGroup.GLASS)>clean+10)
+        assertTrue(order.containsAll(designLanguageThemeGroups))
+        designLanguageThemeGroups.forEach {assertEquals(it.name,1,DesignSection.entries.count {s->it in s.groups})}
         for(group in designLanguageThemeGroups) {
             val themes=groupedAppThemes().single {it.first==group}.second
             // Build 109: six to eight of each ten remain in the picker; the rest moved to a sibling.

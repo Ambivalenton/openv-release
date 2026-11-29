@@ -78,6 +78,11 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     AppTheme.CLAY_MOSAIC->DesignColorFamily.EARTH
     AppTheme.BLUE_HOUR->DesignColorFamily.STATION
     AppTheme.ORIGAMI->DesignColorFamily.PRIMARY
+    // Build 135: gold for the ornaments, glass and sky for Aero, leather for the library, primaries for Bauhaus.
+    AppTheme.ORNATE_MIRROR,AppTheme.ORNATE_MARBLE,AppTheme.ORNATE_OPERA,AppTheme.ORNATE_SAPPHIRE->DesignColorFamily.AMBER
+    AppTheme.ORNATE_ZELLIGE,AppTheme.AERO_SKY->DesignColorFamily.ICE
+    AppTheme.PAPER_LIBRARY->DesignColorFamily.COPPER
+    AppTheme.BAUHAUS->DesignColorFamily.PRIMARY
     AppTheme.VELVET->DesignColorFamily.COPPER
     AppTheme.LIME_PUNCH->DesignColorFamily.CITRUS
     AppTheme.SYNTHWAVE,AppTheme.CYBERPUNK_NEON->DesignColorFamily.NEON

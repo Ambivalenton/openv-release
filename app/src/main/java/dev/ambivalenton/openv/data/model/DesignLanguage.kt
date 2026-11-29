@@ -44,10 +44,16 @@ enum class DesignLanguage(val titleKey:String) {
     PAPER("Papierschichten"),
     /** Build 110 · cloth: woven surfaces, a stitched seam just inside every edge, soft fabric shadow. */
     STITCH("Naht & Stoff"),
+    /** Build 135 · ornament: a gilded rim, an inner hairline frame with flourished corners, a faint rosette behind. */
+    ORNATE("Ornament & Gold"),
 }
 
 enum class LanguageShadow { NONE, SOFT, NEUMORPHIC, CLAY, HARD, STEPPED, GLOW, LAYERED }
-enum class LanguageBackdrop { PLAIN, TINT, GLOW, AURORA, HORIZON, CRESCENT, DOTS }
+enum class LanguageBackdrop { PLAIN, TINT, GLOW, AURORA, HORIZON, CRESCENT, DOTS,
+    /** Build 135: one large faint rosette (ornament). */
+    MEDALLION,
+    /** Build 135: circle, square and triangle in the design's colours (Bauhaus). */
+    SHAPES }
 enum class LanguageHeader { NONE, HAIRLINE, RULE, DOUBLE, BLOCK, GRADIENT, DASHED, GLASS }
 enum class LanguageFill { CONTAINER, BACKGROUND, GLASS, TINTED, SURFACE }
 
@@ -89,6 +95,7 @@ val DesignLanguage.spec:LanguageSpec get()=when(this) {
     DesignLanguage.CHROME->LanguageSpec(LanguageShadow.SOFT,1f,false,LanguageFill.CONTAINER,LanguageBackdrop.TINT,LanguageHeader.GLASS,700,0f,.02f)
     DesignLanguage.PAPER->LanguageSpec(LanguageShadow.LAYERED,0f,false,LanguageFill.CONTAINER,LanguageBackdrop.PLAIN,LanguageHeader.HAIRLINE,650,-.005f,.03f)
     DesignLanguage.STITCH->LanguageSpec(LanguageShadow.SOFT,0f,false,LanguageFill.TINTED,LanguageBackdrop.PLAIN,LanguageHeader.DASHED,650,0f,.03f,dashed=true)
+    DesignLanguage.ORNATE->LanguageSpec(LanguageShadow.SOFT,1.5f,false,LanguageFill.CONTAINER,LanguageBackdrop.MEDALLION,LanguageHeader.DOUBLE,600,.03f,.08f)
 }
 
 /** Languages whose ride bars and time chips carry a solid ink contour (build 74 "graphic" borders). */
@@ -114,4 +121,5 @@ fun DesignLanguage.defaultDisplay(dark:Boolean):BoardDisplayTechnology?=when(thi
     DesignLanguage.CHROME->BoardDisplayTechnology.TFT_LCD
     DesignLanguage.PAPER->BoardDisplayTechnology.SEGMENT_LED
     DesignLanguage.STITCH->if(dark)BoardDisplayTechnology.E_INK else BoardDisplayTechnology.VFD
+    DesignLanguage.ORNATE->if(dark)BoardDisplayTechnology.E_INK else BoardDisplayTechnology.NIXIE
 }

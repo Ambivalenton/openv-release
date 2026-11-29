@@ -28,11 +28,9 @@ class Build84MergeTest {
         for (theme in AppTheme.entries)
             assertFalse(theme.name, theme.themeLanguage != ThemeLanguage.STANDARD && theme.language != DesignLanguage.MATERIAL)
         assertEquals(100, AppTheme.entries.count { it.themeLanguage != ThemeLanguage.STANDARD })
-        // Picker order: the ten collections directly after "Klar & reduziert", "Glas & Licht" after them.
-        val order = groupedAppThemes().map { it.first }
-        val clean = order.indexOf(AppThemeGroup.CLEAN)
-        assertEquals(designLanguageThemeGroups, order.subList(clean + 1, clean + 11))
-        assertTrue(order.indexOf(AppThemeGroup.GLASS) > clean + 10)
+        // Build 135: picker order follows the areas, from quiet to sumptuous.
+        val order = groupedAppThemes().map { it.first.section.ordinal }
+        assertEquals(order.sorted(), order)
         // Faces: one face for the ten collections, head and body face for the redesigned groups.
         assertEquals(AppTheme.BRUTAL_POSTER.typefaceId, AppTheme.BRUTAL_POSTER.headFace)
         assertEquals(AppTheme.BRUTAL_POSTER.typefaceId, AppTheme.BRUTAL_POSTER.bodyFace)
