@@ -153,7 +153,8 @@ class Build136BuilderUiTest {
 
     @Test fun aTappedPageShowsItsBlocksAndATapHidesABlock() {
         builder()
-        compose.onNodeWithTag("builder-blocks-SEARCH").assertExists()
+        // Build 137: it opens on the page on the left.
+        compose.onNodeWithTag("builder-blocks-OVERVIEW").assertExists()
         compose.onNodeWithTag("builder-page-DEPARTURES").performClick(); settle()
         compose.onNodeWithTag("builder-blocks-DEPARTURES").assertExists()
         compose.onNodeWithTag("builder-block-DEPARTURES_BOARD").performScrollTo().performClick(); settle()
@@ -164,6 +165,7 @@ class Build136BuilderUiTest {
 
     @Test fun heldAndDraggedABlockChangesPlacesWithItsNeighbour() {
         builder()
+        compose.onNodeWithTag("builder-page-SEARCH").performClick(); settle()
         val step = top("builder-block-SEARCH_TIME") - top("builder-block-SEARCH_ROUTE")
         compose.onNodeWithTag("builder-block-SEARCH_ROUTE").performTouchInput {
             down(center); advanceEventTime(800)

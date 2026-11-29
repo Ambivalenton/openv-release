@@ -117,7 +117,7 @@ class Build103LoadingPlanTest {
         // Both directions failed: one shared line whose retry loads both.
         val both = dev.ambivalenton.openv.ui.screens.pagingStatusLines(false, offline, offline, true, false, true, false, true)
         assertEquals(1, both.size); assertTrue(both.single().past && both.single().future)
-        assertEquals("Weitere Verbindungen konnten nicht geladen werden.", both.single().text)
+        assertEquals("Weitere Verbindungen nicht geladen", both.single().text)
         // One direction failed: that one only, without end notes beside it.
         val one = dev.ambivalenton.openv.ui.screens.pagingStatusLines(false, null, offline, false, false, true, false, true)
         assertEquals(1, one.size); assertTrue(one.single().future && !one.single().past)

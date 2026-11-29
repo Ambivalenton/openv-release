@@ -33,6 +33,15 @@ import dev.ambivalenton.openv.localization.tr
     showSource:Boolean=true,
     /** Build 116: the running journey fills the overview – larger type and room. */
     expanded:Boolean=false) {
+    // Build 137: the card stays on top while the overview scrolls beneath it (and floats in the bubble): milky glass.
+    dev.ambivalenton.openv.ui.theme.FrostedLayer {
+        PinnedJourneyCardContent(state,onOpen,onRemove,onBubble,onCorrectAlighting,modifier,testTag,headerActions,focusTransform,showSource,expanded)
+    }
+}
+
+@Composable private fun PinnedJourneyCardContent(state:PinnedJourneyState,onOpen:()->Unit,onRemove:()->Unit,onBubble:(()->Unit)?,
+    onCorrectAlighting:((alighted:Boolean)->Unit)?,modifier:Modifier,testTag:String,headerActions:(@Composable RowScope.()->Unit)?,
+    focusTransform:((JourneyFocus,Long)->JourneyFocus)?,showSource:Boolean,expanded:Boolean) {
     val session=state.session?:return
     val now=rememberJourneyNow();val t=MaterialTheme.typography;val scheme=MaterialTheme.colorScheme
     // [focusTransform]: the bubble's mini card names the next change or destination (build 81).

@@ -30,7 +30,9 @@ import kotlin.math.min
 /** Colours a language needs, resolved once from the active scheme. */
 @Immutable data class LanguageInk(val language:DesignLanguage,val dark:Boolean,val background:Color,val surface:Color,
     val primary:Color,val secondary:Color,val tertiary:Color,val onSurface:Color,val outline:Color,val outlineVariant:Color,
-    val quiet:Boolean) {
+    val quiet:Boolean,
+    /** Build 137: the surface floats above content (see [FrostedLayer]); its fill becomes milky and opaque. */
+    val floating:Boolean=false) {
     val spec get()=language.spec
     val active get()=language!=DesignLanguage.MATERIAL
     /** Hard offset shadows: black ink on light designs, the accent on dark ones (expressionist colour shadow). */
@@ -40,10 +42,42 @@ import kotlin.math.min
 @Composable fun languageInk():LanguageInk {
     val visuals=LocalAppVisuals.current;val scheme=MaterialTheme.colorScheme
     val quiet=LocalAppSettings.current.reduceMotion || visuals.readability.contrast==AppContrast.HIGH
-    return scheme.languageInk(visuals.language,quiet)
+    return scheme.languageInk(visuals.language,quiet,LocalFloatingSurface.current)
 }
-fun ColorScheme.languageInk(language:DesignLanguage,quiet:Boolean=false)=LanguageInk(language,background.luminance()<.3f,
-    background,surface,primary,secondary,tertiary,onSurface,outline,outlineVariant,quiet)
+fun ColorScheme.languageInk(language:DesignLanguage,quiet:Boolean=false,floating:Boolean=false)=LanguageInk(language,background.luminance()<.3f,
+    background,surface,primary,secondary,tertiary,onSurface,outline,outlineVariant,quiet,floating)
+
+/**
+ * Build 137 · true inside a surface that floats above other content: the pinned journey card (it stays on top while
+ * the overview scrolls beneath), the navigation bar and the hover card. Translucent designs show content through
+ * their panes; above content that made both texts unreadable. Such surfaces are closed milky glass instead.
+ */
+val LocalFloatingSurface=androidx.compose.runtime.staticCompositionLocalOf {false}
+
+/**
+ * A translucent fill made milky and opaque: half its own colour, half as it looks over the page. Without a real blur of
+ * what lies behind, any transparency left lets text show through sharply (checked at 95 %), so the pane is closed;
+ * the glass keeps its rim and sheen.
+ */
+fun Color.frosted(under:Color):Color = if(alpha>=1f) this else lerp(compositeOver(under),copy(alpha=1f),.5f)
+
+/**
+ * Build 137 · content that floats above other content: card fills of the design language become milky (see
+ * [LanguageInk.floating]) and the translucent containers of the colour scheme are frosted the same way.
+ */
+@Composable fun FrostedLayer(content:@Composable ()->Unit) {
+    val scheme=MaterialTheme.colorScheme
+    val frosted=androidx.compose.runtime.remember(scheme) {
+        val under=scheme.background
+        scheme.copy(surfaceContainerLowest=scheme.surfaceContainerLowest.frosted(under),surfaceContainerLow=scheme.surfaceContainerLow.frosted(under),
+            surfaceContainer=scheme.surfaceContainer.frosted(under),surfaceContainerHigh=scheme.surfaceContainerHigh.frosted(under),
+            surfaceContainerHighest=scheme.surfaceContainerHighest.frosted(under),surfaceVariant=scheme.surfaceVariant.frosted(under),
+            surface=scheme.surface.frosted(under))
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFloatingSurface provides true) {
+        MaterialTheme(colorScheme=frosted,typography=MaterialTheme.typography,shapes=MaterialTheme.shapes,content=content)
+    }
+}
 
 /** Fill of a card-like surface: [base] is the colour the call site asked for. */
 fun LanguageInk.fill(base:Color):Color=when(spec.fill) {
@@ -53,7 +87,7 @@ fun LanguageInk.fill(base:Color):Color=when(spec.fill) {
     // Build 135: milkier and more translucent – the coloured light behind stays visible through every pane.
     LanguageFill.GLASS->(if(dark) lerp(surface,onSurface,.06f) else lerp(surface,Color.White,.5f)).copy(alpha=if(dark).62f else .55f)
     LanguageFill.TINTED->lerp(base,primary,if(dark).12f else .09f)
-}.let {if(language==DesignLanguage.MATERIAL) base else it}
+}.let {if(language==DesignLanguage.MATERIAL) base else it}.let {if(floating) it.frosted(background) else it}
 
 /** Outline of a card-like surface, or null where the language draws none (or draws it itself). */
 fun LanguageInk.border():BorderStroke?=when(language) {

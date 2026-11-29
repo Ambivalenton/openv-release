@@ -1246,6 +1246,8 @@ private fun OpenVNavigation(
         .then(if(!pillShown) Modifier.clearAndSetSemantics {} else Modifier)) {
         // Build 136: the destinations follow the pages of the "App-Baukasten".
         val searchPage=pageOf(HomeTab.SEARCH)
+        // Build 137: the bar floats above the pages – milky glass in translucent designs, so no text shows through.
+        dev.ambivalenton.openv.ui.theme.FrostedLayer {
         ExpressivePillNavigationTo(homePager,homeTabs.map {tab->when(tab) {
             HomeTab.OVERVIEW->if(underWay) PillDestination(tr("Unterwegs"),R.drawable.ic_navigation) else PillDestination(tr("Übersicht"),R.drawable.ic_overview)
             HomeTab.SEARCH->PillDestination(tr("Suchen"),if(route=="results" && !ui.trips.value.isNullOrEmpty() && !ui.isListViewVisible && ui.selectedTripId==null) R.drawable.ic_dashboard else R.drawable.ic_search)
@@ -1254,15 +1256,18 @@ private fun OpenVNavigation(
                 tab.copy(timeline=(isPinned || overviewPreview!=null || ui.selectedTripId!=null) &&
                     index==(if(route=="results") searchPage ?: -1 else homePager.currentPage))
             },if(route=="results") searchPage else null,tabTarget,::selectHomeTab)
+        }
     }
     androidx.compose.animation.AnimatedVisibility(hoverCard,Modifier.align(Alignment.BottomCenter),
         enter=if(quiet) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(
             androidx.compose.animation.core.spring(dampingRatio=.72f,stiffness=420f)) {it}+androidx.compose.animation.fadeIn(),
         exit=if(quiet) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutVertically {it}+androidx.compose.animation.fadeOut()) {
         Box(Modifier.onSizeChanged {navHeight=with(navDensity) {it.height.toDp()}}) {
+            dev.ambivalenton.openv.ui.theme.FrostedLayer {
             dev.ambivalenton.openv.ui.components.PinnedHoverCard(pinned,
                 onOpen={navigationHiddenPin=null;scope.launch {tracker.setMinimized(false);startTracking();tracker.requestRefresh()}},
                 onRemove={removingPinnedId=pinned.session?.id})
+            }
         }
     }
     dev.ambivalenton.openv.ui.components.LiquidStageLayer(liquidStage)

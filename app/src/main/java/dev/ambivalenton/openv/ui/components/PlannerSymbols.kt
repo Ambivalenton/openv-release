@@ -62,28 +62,43 @@ private const val DESTINATION_SEED = 0xFFE4573D.toInt()
     }
 }
 
-/**
- * The start: a filled dot in a light ring with a soft halo. [scale] grows it in (with overshoot), [halo] is the
- * strength of the outer glow. Centred on [at].
+/*
+ * Build 137 · one family of map symbols, each role with its own shape (so they are told apart without colour too):
+ * the start a ring around a core, a stop a soft square with its number, the destination a soft diamond standing on
+ * its point with a diamond core (the start's ring, turned). All sit in a light rim with a soft shadow below.
  */
+
+/** How far above its point the destination's diamond is centred (dp at scale 1). */
+internal const val DESTINATION_HEAD_LIFT = 11f
+
+/** The start: a ring in the role's colour around a core, with a soft halo. [halo] is the strength of the glow. */
 internal fun DrawScope.drawPlannerStart(at: Offset, tone: PlannerRoleTone, ring: Color, scale: Float = 1f, halo: Float = 1f) {
     if (scale <= .01f) return
-    val d = density
-    drawCircle(tone.mark.copy(alpha = .22f * halo), 15f * d * scale, at)
-    drawCircle(Color.Black.copy(alpha = .18f), 9.6f * d * scale, at + Offset(0f, 1.2f * d))
-    drawCircle(ring, 9.6f * d * scale, at)
-    drawCircle(tone.mark, 7f * d * scale, at)
-    drawCircle(tone.onMark, 2.6f * d * scale, at)
+    val d = density * scale
+    drawCircle(tone.mark.copy(alpha = .2f * halo), 15.5f * d, at)
+    drawCircle(Color.Black.copy(alpha = .16f), 9.8f * d, at + Offset(0f, 1.3f * density))
+    drawCircle(ring, 9.8f * d, at)
+    drawCircle(tone.mark, 7.6f * d, at)
+    drawCircle(ring, 4.4f * d, at)
+    drawCircle(tone.mark, 2.5f * d, at)
 }
 
-/** A stop: a smaller numbered dot in a light ring. */
+/** A soft square, [side] wide with corners of [corner], centred on [at] and turned by [turn] degrees. */
+private fun softSquare(at: Offset, side: Float, corner: Float, turn: Float = 0f) = Path().apply {
+    addRoundRect(androidx.compose.ui.geometry.RoundRect(at.x - side / 2f, at.y - side / 2f, at.x + side / 2f, at.y + side / 2f,
+        androidx.compose.ui.geometry.CornerRadius(corner, corner)))
+    if (turn != 0f) transform(androidx.compose.ui.graphics.Matrix().apply {
+        translate(at.x, at.y); rotateZ(turn); translate(-at.x, -at.y) })
+}
+
+/** A stop: a soft square in the role's colour with its number. */
 internal fun DrawScope.drawPlannerStop(at: Offset, tone: PlannerRoleTone, ring: Color, number: Int, measurer: TextMeasurer,
     scale: Float = 1f) {
     if (scale <= .01f) return
-    val d = density
-    drawCircle(Color.Black.copy(alpha = .16f), 10.2f * d * scale, at + Offset(0f, 1.2f * d))
-    drawCircle(ring, 10.2f * d * scale, at)
-    drawCircle(tone.mark, 8.2f * d * scale, at)
+    val d = density * scale
+    drawPath(softSquare(at + Offset(0f, 1.3f * density), 19.6f * d, 6.6f * d), Color.Black.copy(alpha = .15f))
+    drawPath(softSquare(at, 19.6f * d, 6.6f * d), ring)
+    drawPath(softSquare(at, 15.6f * d, 4.8f * d), tone.mark)
     if (number > 0 && scale > .4f) {
         val text = measurer.measure(number.toString(), TextStyle(color = tone.onMark, fontSize = (10.5f * scale).sp, fontWeight = FontWeight.Bold))
         drawText(text, topLeft = at - Offset(text.size.width / 2f, text.size.height / 2f))
@@ -91,36 +106,18 @@ internal fun DrawScope.drawPlannerStop(at: Offset, tone: PlannerRoleTone, ring: 
 }
 
 /**
- * The destination: a drop standing on its point at [at], with a small flag in its head and a shadow on the ground.
- * It grows from its point.
+ * The destination: a soft diamond standing on its point at [at] – the start's ring and core, turned into a diamond –
+ * with a small shadow on the ground. It grows from its point.
  */
 internal fun DrawScope.drawPlannerDestination(at: Offset, tone: PlannerRoleTone, ring: Color, scale: Float = 1f) {
     if (scale <= .01f) return
     val d = density * scale
-    val r = 10.5f * d
-    val head = at - Offset(0f, 18f * d)
-    fun drop(radius: Float) = Path().apply {
-        // From the point up to the head's sides, round over the top, back down.
-        moveTo(at.x, at.y)
-        cubicTo(at.x - radius * .35f, at.y - radius * .9f, head.x - radius, head.y + radius * .75f, head.x - radius, head.y)
-        cubicTo(head.x - radius, head.y - radius * 1.33f, head.x + radius, head.y - radius * 1.33f, head.x + radius, head.y)
-        cubicTo(head.x + radius, head.y + radius * .75f, at.x + radius * .35f, at.y - radius * .9f, at.x, at.y)
-        close()
-    }
-    drawOval(Color.Black.copy(alpha = .22f), Offset(at.x - 6f * d, at.y - 2f * d), androidx.compose.ui.geometry.Size(12f * d, 4f * d))
-    drawPath(drop(r + 2f * d), ring)
-    drawPath(drop(r), tone.mark)
-    // The flag: a pole and a small waving cloth.
-    val pole = head + Offset(-3.4f * d, 5.2f * d)
-    val top = head + Offset(-3.4f * d, -5.6f * d)
-    drawLine(tone.onMark, pole, top, 1.6f * d, StrokeCap.Round)
-    drawPath(Path().apply {
-        moveTo(top.x, top.y)
-        quadraticTo(top.x + 4f * d, top.y - 1.4f * d, top.x + 7.6f * d, top.y + .6f * d)
-        lineTo(top.x + 6.6f * d, top.y + 3.4f * d)
-        quadraticTo(top.x + 3.6f * d, top.y + 2.2f * d, top.x, top.y + 4.6f * d)
-        close()
-    }, tone.onMark)
+    val head = at - Offset(0f, DESTINATION_HEAD_LIFT * d)
+    drawOval(Color.Black.copy(alpha = .2f), Offset(at.x - 5.5f * d, at.y - 1.6f * d), androidx.compose.ui.geometry.Size(11f * d, 3.4f * d))
+    drawPath(softSquare(head, 19.4f * d, 5.6f * d, 45f), ring)
+    drawPath(softSquare(head, 15.4f * d, 4f * d, 45f), tone.mark)
+    drawPath(softSquare(head, 8.2f * d, 2.2f * d, 45f), ring)
+    drawPath(softSquare(head, 4.4f * d, 1.2f * d, 45f), tone.mark)
 }
 
 /** The role's symbol in front of a planner field, the same as on the map (smaller). */
@@ -132,14 +129,15 @@ internal fun DrawScope.drawPlannerDestination(at: Offset, tone: PlannerRoleTone,
         when (role) {
             PlannerRole.START -> drawPlannerStart(c, colors.start, ring, scale = .92f, halo = .7f)
             PlannerRole.STOP -> drawPlannerStop(c, colors.stop, ring, number, measurer, scale = 1f)
-            PlannerRole.DESTINATION -> drawPlannerDestination(c + Offset(0f, 12f * density), colors.destination, ring, scale = .86f)
+            PlannerRole.DESTINATION -> drawPlannerDestination(c + Offset(0f, DESTINATION_HEAD_LIFT * density * .9f), colors.destination, ring, scale = .9f)
         }
     }
 }
 
 /** The swap glyph of the turn-around knob: two arrows, up and down. */
 internal fun DrawScope.drawSwapGlyph(at: Offset, size: Float, ink: Color) {
-    val h = size * .5f; val tip = h * .55f; val gap = size * .26f; val w = 2f * density
+    // Build 137: slimmer strokes and shorter heads – plain and calm.
+    val h = size * .46f; val tip = h * .48f; val gap = size * .24f; val w = 1.6f * density
     for ((x, up) in listOf(at.x - gap to true, at.x + gap to false)) {
         val from = if (up) at.y + h else at.y - h; val to = if (up) at.y - h else at.y + h
         val back = if (up) tip else -tip

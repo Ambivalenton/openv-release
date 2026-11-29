@@ -233,6 +233,9 @@ class Build133PlannerEditorTest {
         compose.onNodeWithTag("planner-stay-1-15").performClick(); settle()
         assertEquals(15f, route[1].stayMinutes)
         compose.onNodeWithText("15 Min Aufenthalt").assertExists()
+        // Build 137: after a quick choice the tray folds back; the tab opens it again for another stay.
+        compose.onAllNodesWithTag("planner-stay-minutes-1").assertCountEquals(0)
+        compose.onNodeWithTag("planner-stay-1").performClick(); settle()
         compose.onNodeWithTag("planner-stay-minutes-1").performTextInput("25"); settle()
         assertEquals(25f, route[1].stayMinutes)
         compose.onNodeWithTag("remove-3").performClick(); settle()

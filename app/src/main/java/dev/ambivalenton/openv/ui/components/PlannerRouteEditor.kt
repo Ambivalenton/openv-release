@@ -11,7 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -386,7 +388,7 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
             top = slotsForArrow[order.first()]?.let { it + (heights[order.first()] ?: 0) * .62f } ?: 0f,
             bottom = slotsForArrow[order.last()]?.let { it + (heights[order.last()] ?: 0) * .62f } ?: 0f,
             turn = { turn.value }, enabled = route.any { it.place != null } && dragging == null,
-            colors = colors, onClick = ::reverse)
+            onClick = ::reverse)
     }
     // Build 133: with two or more stops, a shorter order of travel is offered (start and destination stay).
     androidx.compose.animation.AnimatedVisibility(better != null && dragging == null,
@@ -421,122 +423,217 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
 }
 
 /**
- * The arrow on the right edge, from the start field down to the destination field: a slim bow in the start's colour
- * running into the destination's, small filled heads pointing at both fields and a round knob in the middle. While
- * the route turns around, the bow swells, the knob turns half around and a light runs along.
+ * The arrow on the right edge, from the start field down to the destination field. Build 137: neutral and plain – one
+ * hairline bow with rounded ends, open chevrons pointing into both fields and a quiet round knob in the middle (no
+ * colour run any more; the role colours stay with the fields). While the route turns around, the bow swells softly,
+ * the knob turns half around with a spring and a small light runs along.
  */
-@Composable private fun PlannerTurnArrow(top: Float, bottom: Float, turn: () -> Float, enabled: Boolean, colors: PlannerRoleColors,
-    onClick: () -> Unit) {
+@Composable private fun PlannerTurnArrow(top: Float, bottom: Float, turn: () -> Float, enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val label = tr("Start und Ziel tauschen")
     val faint = scheme.onSurfaceVariant.copy(alpha = .38f)
-    val startInk = if (enabled) colors.start.mark else faint
-    val endInk = if (enabled) colors.destination.mark else faint
-    val knobFill = scheme.surfaceContainerHighest
+    val ink = if (enabled) scheme.onSurfaceVariant else faint
+    val line = ink.copy(alpha = ink.alpha * .7f)
+    val knobFill = scheme.surfaceContainerHigh
+    val rim = scheme.outlineVariant
     val glyph = if (enabled) scheme.onSurface else faint
     val halo = scheme.background
     Box(Modifier.width(PlannerArrowWidth).fillMaxHeight()) {
         val density = LocalDensity.current
         val hit = with(density) { Modifier.offset(y = top.toDp()).height(((bottom - top).coerceAtLeast(0f)).toDp()) }
-        Surface(onClick, hit.fillMaxWidth().semantics { contentDescription = label }.testTag("planner-swap"), enabled = enabled,
-            color = Color.Transparent, shape = dev.ambivalenton.openv.ui.theme.appCorner(14.dp)) {
-            Canvas(Modifier.fillMaxSize()) {
+        // The drawing is not clipped by the tap area's rounded corners (the arrow ends sit right in them).
+        Box(hit.fillMaxWidth()) {
+            Canvas(Modifier.matchParentSize()) {
                 val t = turn(); val arc = sin(PI * t.coerceIn(0f, 1f)).toFloat()
-                val stroke = 2.dp.toPx(); val head = 5.5.dp.toPx()
-                val left = 5.dp.toPx(); val bow = size.width * (.5f + .16f * arc)
-                val r = minOf(10.dp.toPx(), size.height / 4f)
-                val brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(startInk, endInk), 0f, size.height)
+                val stroke = 1.6.dp.toPx(); val head = 5.dp.toPx()
+                val tip = 3.dp.toPx(); val bow = size.width * (.6f + .1f * arc)
+                val r = minOf(8.dp.toPx(), size.height / 4f)
                 val path = Path().apply {
-                    moveTo(left + head * .6f, 0f)
+                    moveTo(tip, 0f)
                     lineTo(bow - r, 0f)
                     quadraticTo(bow, 0f, bow, r)
                     lineTo(bow, size.height - r)
                     quadraticTo(bow, size.height, bow - r, size.height)
-                    lineTo(left + head * .6f, size.height)
+                    lineTo(tip, size.height)
                 }
-                drawPath(path, brush, style = Stroke(stroke, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                // Small filled heads pointing into the fields.
-                for ((y, ink) in listOf(0f to startInk, size.height to endInk)) {
-                    drawPath(Path().apply {
-                        moveTo(left - head * .4f, y)
-                        lineTo(left + head, y - head * .7f)
-                        quadraticTo(left + head * .7f, y, left + head, y + head * .7f)
-                        close()
-                    }, ink)
-                }
-                // The knob: a round button on the bow with the swap glyph, turning half around with the route.
-                val knob = 13.dp.toPx() * (1f + .1f * arc)
+                val round = Stroke(stroke, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                drawPath(path, line, style = round)
+                // Open chevrons pointing into the fields.
+                for (y in listOf(0f, size.height)) drawPath(Path().apply {
+                    moveTo(tip + head, y - head); lineTo(tip, y); lineTo(tip + head, y + head)
+                }, ink, style = round)
+                // The knob: quiet, round, with the swap glyph; it turns half around with the route.
+                val knob = 12.dp.toPx() * (1f + .08f * arc)
                 val c = Offset(bow, size.height / 2f)
-                drawCircle(halo, knob + 2.5.dp.toPx(), c)
+                drawCircle(halo, knob + 3.dp.toPx(), c)
                 drawCircle(knobFill, knob, c)
-                drawCircle(brush, knob, c, style = Stroke(1.6.dp.toPx()))
-                rotate(180f * t, c) { drawSwapGlyph(c, knob, glyph) }
-                // The light travelling along the bow while the places change sides.
-                if (t > .01f) {
-                    val along = 1f - t
-                    drawCircle(startInk.copy(alpha = .9f * arc), stroke * 1.8f, Offset(bow, size.height * along))
-                    drawCircle(endInk.copy(alpha = .9f * arc), stroke * 1.8f, Offset(bow, size.height * (1f - along)))
-                }
+                drawCircle(rim, knob, c, style = Stroke(1.dp.toPx()))
+                rotate(180f * t, c) { drawSwapGlyph(c, knob * .92f, glyph) }
+                // A small light running along the bow while the places change sides.
+                if (t > .01f) drawCircle(glyph.copy(alpha = .7f * arc), stroke * 1.6f, Offset(bow, size.height * (1f - t)))
             }
+            Surface(onClick, Modifier.matchParentSize().semantics { contentDescription = label }.testTag("planner-swap"), enabled = enabled,
+                color = Color.Transparent, shape = dev.ambivalenton.openv.ui.theme.appCorner(14.dp)) {}
         }
     }
 }
 
-/** Below a stop: its stay as a small clock chip; it opens quick choices and a minute field. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Build 137: how long a quick choice stays visible before the tray folds back by itself. */
+private const val STAY_TRAY_CLOSE_MILLIS = 650L
+
+/**
+ * A stop's stay. Build 137: a small tab sits on the lower edge of the stop's field, in the stop's colour once a stay is
+ * set ("15 Min Aufenthalt"). A tap pulls a tray out from under it: a track of quick choices whose bright thumb springs
+ * from one to the next – tapped or swept along with the finger – and a minute field for any other stay up to two
+ * hours. After a quick choice the tray folds back by itself. Half of the tab rests on the field, so the stop row grows
+ * only a little.
+ */
 @Composable private fun PlannerStayRow(entry: PlannerPlace, open: Boolean, index: Int, tone: PlannerRoleTone, onToggle: () -> Unit,
     onStay: (Float) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val stay = normalizedWaypointStay(entry.stayMinutes)
     val quiet = plannerMotionCalm()
-    Column(Modifier.fillMaxWidth().padding(start = 14.dp, top = 4.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Quiet while there is no stay; in the stop's own tone once one is set.
-            val tint by animateColorAsStateCompat(if (stay > 0f) tone.tint else scheme.surfaceContainerHigh)
-            Surface(onToggle, Modifier.heightIn(min = 32.dp).testTag("planner-stay-$index").semantics {
-                stateDescription = if (stay > 0f) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt") },
-                shape = CircleShape, color = tint,
-                contentColor = if (stay > 0f) scheme.onSurface else scheme.onSurfaceVariant) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val tick by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 300f), label = "stay-clock")
-                    AppIcon(R.drawable.ic_clock, null, Modifier.size(14.dp).graphicsLayer { rotationZ = 360f * tick })
-                    Text(if (stay > 0f) tr("%1\$s Aufenthalt", waypointMinutesLabel(stay)) else tr("Aufenthalt"),
-                        style = MaterialTheme.typography.labelMedium)
+    val set = stay > 0f
+    val latestOpen by rememberUpdatedState(open)
+    val latestToggle by rememberUpdatedState(onToggle)
+    var picked by remember { mutableIntStateOf(0) }
+    LaunchedEffect(picked) { if (picked > 0) { kotlinx.coroutines.delay(STAY_TRAY_CLOSE_MILLIS); if (latestOpen) latestToggle() } }
+    Layout(content = {
+        // The tab on the field's lower edge.
+        val tint by animateColorAsStateCompat(if (set) tone.mark else scheme.surfaceContainerHighest)
+        val ink by animateColorAsStateCompat(if (set) tone.onMark else scheme.onSurfaceVariant)
+        val tick by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 300f), label = "stay-clock")
+        Surface(onToggle, Modifier.padding(start = 16.dp).testTag("planner-stay-$index").semantics {
+            stateDescription = if (set) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt") },
+            shape = CircleShape, color = tint, contentColor = ink, border = BorderStroke(2.5.dp, scheme.background)) {
+            Row(Modifier.heightIn(min = 28.dp).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                AppIcon(R.drawable.ic_clock, null, Modifier.size(14.dp).graphicsLayer { rotationZ = 360f * tick })
+                Text(if (set) tr("%1\$s Aufenthalt", waypointMinutesLabel(stay)) else tr("Aufenthalt"), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        // Opposite the tab, on the same edge: any other stay, typed in minutes.
+        AnimatedVisibility(open, Modifier.layoutId("minutes"),
+            enter = fadeIn() + androidx.compose.animation.scaleIn(if (quiet) snap() else spring(dampingRatio = .5f, stiffness = 420f), initialScale = .6f),
+            exit = fadeOut() + androidx.compose.animation.scaleOut(if (quiet) snap() else spring(stiffness = 600f), targetScale = .8f)) {
+            var typed by remember(stay) { mutableStateOf(if (stay.roundToInt() in plannerStayChoices) "" else stay.roundToInt().toString()) }
+            Surface(Modifier.padding(end = 16.dp), shape = CircleShape, color = scheme.surfaceContainerHighest,
+                border = BorderStroke(2.5.dp, scheme.background)) {
+                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(typed, { text ->
+                        typed = text.filter(Char::isDigit).take(3)
+                        typed.toIntOrNull()?.let { onStay(normalizedWaypointStay(it.toFloat())) }
+                    }, Modifier.width(30.dp).testTag("planner-stay-minutes-$index").semantics { contentDescription = tr("Aufenthalt in Minuten") },
+                        singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = scheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End),
+                        cursorBrush = SolidColor(scheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) {
+                            if (typed.isEmpty()) Text("…", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant); inner() } })
+                    Spacer(Modifier.width(4.dp))
+                    Text(tr("Min"), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
                 }
             }
         }
-        AnimatedVisibility(open, enter = expandVertically(if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 380f)) + fadeIn(),
-            exit = shrinkVertically(if (quiet) snap() else spring(dampingRatio = 1f, stiffness = 520f)) + fadeOut()) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).horizontalScroll(rememberScrollState())
-                .testTag("planner-stay-choices-$index"), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                plannerStayChoices.forEach { minutes ->
-                    val chosen = stay.roundToInt() == minutes
-                    val grow by animateFloatAsState(if (chosen) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .42f, stiffness = 420f), label = "stay-$minutes")
-                    Surface({ onStay(minutes.toFloat()) }, Modifier.heightIn(min = 40.dp).graphicsLayer { scaleX = 1f + .1f * grow; scaleY = scaleX }
-                        .testTag("planner-stay-$index-$minutes").semantics { selected = chosen },
-                        shape = CircleShape, color = if (chosen) scheme.primary else scheme.surfaceContainerHigh,
-                        contentColor = if (chosen) scheme.onPrimary else scheme.onSurface) {
-                        Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(if (minutes == 0) tr("Kein") else waypointMinutesLabel(minutes.toFloat()), style = MaterialTheme.typography.labelLarge)
+        // The tray pulled out from under the tab: the quick choices.
+        AnimatedVisibility(open, Modifier.layoutId("tray"),
+            enter = expandVertically(if (quiet) snap() else spring(dampingRatio = .66f, stiffness = 380f), expandFrom = Alignment.Top) +
+                fadeIn() + androidx.compose.animation.scaleIn(if (quiet) snap() else spring(dampingRatio = .6f, stiffness = 420f), initialScale = .94f,
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.12f, 0f)),
+            exit = shrinkVertically(if (quiet) snap() else spring(dampingRatio = 1f, stiffness = 560f)) + fadeOut()) {
+            Surface(Modifier.fillMaxWidth().testTag("planner-stay-choices-$index"),
+                shape = dev.ambivalenton.openv.ui.theme.appCorner(22.dp),
+                color = androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, tone.tint, .22f)) {
+                Box(Modifier.padding(6.dp)) {
+                    PlannerStayTrack(stay, index, tone, quiet) { minutes -> onStay(minutes.toFloat()); picked++ }
+                }
+            }
+        }
+    }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val tab = measurables.first { it.layoutId == null }.measure(loose.copy(minWidth = 0))
+        // The minute field and the tray are only there while open (or folding).
+        val minutes = measurables.firstOrNull { it.layoutId == "minutes" }?.measure(loose.copy(minWidth = 0))
+        val tray = measurables.firstOrNull { it.layoutId == "tray" }?.measure(loose)
+        // Both chips rest with their middle on the field's lower edge; the tray starts right below the tab's face.
+        val lift = tab.height / 2
+        val face = 14.dp.roundToPx()
+        val trayTop = face + 6.dp.roundToPx()
+        val height = maxOf(tab.height - lift, if (tray != null) trayTop + tray.height else 0, (minutes?.height ?: 0) / 2)
+        layout(constraints.maxWidth, height.coerceAtLeast(0)) {
+            tray?.placeRelative(0, trayTop)
+            minutes?.placeRelative(constraints.maxWidth - minutes.width, -minutes.height / 2, zIndex = 1f)
+            tab.placeRelative(0, -lift, zIndex = 2f)
+        }
+    }
+}
+
+/**
+ * The quick stays side by side on one track; a bright thumb in the stop's colour springs to the chosen one. Tap a
+ * value or sweep along the track – every value passed ticks. A stay typed by hand that is none of them leaves the
+ * thumb away.
+ */
+@Composable private fun PlannerStayTrack(stay: Float, index: Int, tone: PlannerRoleTone, quiet: Boolean, onPick: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val chosenIndex = plannerStayChoices.indexOf(stay.roundToInt()).takeIf { stay % 1f == 0f }
+    val thumb = remember { Animatable((chosenIndex ?: 0).toFloat()) }
+    val shown by animateFloatAsState(if (chosenIndex != null) 1f else 0f, if (quiet) snap() else spring(stiffness = 500f), label = "stay-thumb")
+    LaunchedEffect(chosenIndex) {
+        chosenIndex?.let { if (quiet) thumb.snapTo(it.toFloat()) else thumb.animateTo(it.toFloat(), spring(dampingRatio = .52f, stiffness = 480f)) }
+    }
+    var sweeping by remember { mutableStateOf<Int?>(null) }
+    val latestPick by rememberUpdatedState(onPick)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
+        val count = plannerStayChoices.size
+        val cell = maxWidth / count
+        val cellPx = with(LocalDensity.current) { cell.toPx() }
+        // The track and the thumb.
+        Canvas(Modifier.matchParentSize()) {
+            val r = size.height / 2f
+            drawRoundRect(scheme.surfaceContainerHighest, cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+            val at = (sweeping?.toFloat() ?: thumb.value) * cellPx
+            val inset = 2.dp.toPx()
+            drawRoundRect(tone.mark.copy(alpha = shown), Offset(at + inset, inset),
+                androidx.compose.ui.geometry.Size(cellPx - 2 * inset, size.height - 2 * inset),
+                androidx.compose.ui.geometry.CornerRadius(r - inset, r - inset))
+        }
+        Row(Modifier.matchParentSize().selectableGroup()
+            .pointerInput(count) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun cellAt(x: Float) = (x / cellPx).toInt().coerceIn(0, count - 1)
+                    var last = cellAt(down.position.x)
+                    var moved = false
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (!moved && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) moved = true
+                        if (moved) {
+                            change.consume()
+                            val now = cellAt(change.position.x)
+                            if (now != last || sweeping == null) {
+                                if (now != last) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                last = now; sweeping = now
+                            }
                         }
                     }
+                    if (moved) { sweeping = null; latestPick(plannerStayChoices[last]) }
                 }
-                // Any other stay, typed in minutes.
-                var typed by remember(stay) { mutableStateOf(if (stay.roundToInt() in plannerStayChoices) "" else stay.roundToInt().toString()) }
-                Surface(Modifier.heightIn(min = 40.dp), shape = CircleShape, color = scheme.surfaceContainerHigh) {
-                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicTextField(typed, { text ->
-                            typed = text.filter(Char::isDigit).take(3)
-                            typed.toIntOrNull()?.let { onStay(normalizedWaypointStay(it.toFloat())) }
-                        }, Modifier.width(36.dp).testTag("planner-stay-minutes-$index").semantics { contentDescription = tr("Aufenthalt in Minuten") },
-                            singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = scheme.onSurface),
-                            cursorBrush = SolidColor(scheme.primary),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                            decorationBox = { inner -> Box { if (typed.isEmpty()) Text("…", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant); inner() } })
-                        Text(tr("Min"), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                    }
+            }) {
+            plannerStayChoices.forEachIndexed { i, minutes ->
+                val chosen = chosenIndex == i
+                val near = 1f - abs((sweeping?.toFloat() ?: thumb.value) - i).coerceAtMost(1f)
+                val label = if (minutes == 0) tr("Kein Aufenthalt") else waypointMinutesLabel(minutes.toFloat())
+                Box(Modifier.weight(1f).fillMaxHeight()
+                    .selectable(chosen, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); latestPick(minutes) }
+                    .semantics { contentDescription = label }
+                    .testTag("planner-stay-$index-$minutes"), contentAlignment = Alignment.Center) {
+                    Text(if (minutes == 0) "0" else minutes.toString(),
+                        Modifier.graphicsLayer { val s = 1f + .12f * near * shown; scaleX = s; scaleY = s },
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                        color = androidx.compose.ui.graphics.lerp(scheme.onSurface, tone.onMark, (near * shown).coerceIn(0f, 1f)))
                 }
             }
         }

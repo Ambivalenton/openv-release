@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.5] (137) · 2026-11-29
+
+- Ortssuche: Die Tastatur verdeckt die Vorschläge nicht mehr. Feld und die ersten drei Vorschläge rücken über die Tastatur – auch wenn sie erst nach den Vorschlägen fertig eingefahren ist oder der Hinweis „Wähle einen Ort …“ dazukommt. Gilt überall (Suchen, Planer, Favoriten, Abfahrten, Anzeigetafel, Ersteinrichtung). Die Vorschlagsliste zeigt immer mindestens drei ganze Einträge und lässt den vierten hervorschauen.
+- Verbindungen: Fehlen frühere oder spätere Verbindungen, steht darüber nur noch eine schmale Kapsel („Frühere Verbindungen nicht geladen“) statt eines doppelten, mehrzeiligen Satzes; die ganze Kapsel lädt erneut. Beim erneuten Laden bleibt sie stehen und zeigt das, statt zu verschwinden und wiederzukommen; scheitert es noch einmal, klappt sie nach kurzer Zeit weg (am Rand des Diagramms lässt sich weiter nachladen).
+- Planer: Der Aufenthalt hängt als Lasche an der Unterkante der Zwischenstopp-Karte, in deren Farbe sobald gesetzt. Ein Tipp zieht eine Leiste heraus, deren Schieber federnd zur gewählten Dauer springt – antippen oder mit dem Finger darüberstreichen; gegenüber der Lasche lässt sich jede andere Dauer eintippen. Nach einer Schnellwahl klappt die Leiste von selbst zu.
+- Planer: Der Umkehrpfeil ist neutral und schlicht – eine feine Linie mit offenen Pfeilspitzen, die sauber in Start- und Zielfeld zeigen (vorher abgeschnitten).
+- Streckenkarte: Oben stehen nur noch die Uhrzeiten der nächsten Verbindung. Neue Symbole als Familie mit eigener Form je Rolle: Start ein Ring mit Kern, Zwischenstopp ein weiches Quadrat mit Nummer, Ziel eine auf der Spitze stehende Raute mit Kern; ebenso vor den Feldern.
+- Glas-Designs: Was über Inhalt schwebt – angepinnte Karte (auch in der Bubble), Navigationsleiste, schwebende Reisekarte –, ist jetzt geschlossenes Milchglas mit Glanzkante; darunterliegender Text scheint nicht mehr durch.
+- App-Baukasten öffnet mit der Seite, die links steht.
+
 ## [1.2.1.4] (136) · 2026-11-29
 
 - Neu: der **App-Baukasten** als eigener Hauptpunkt der Einstellungen zwischen „Modi & Verhalten“ und „Design & Darstellung“. Oben stehen die drei Seiten als kleine Bildschirme: gedrückt halten und ziehen ändert ihre Reihenfolge – auch in der Navigationsleiste –, der Schalter darunter blendet eine Seite aus (eine bleibt immer). Ein Tipp auf eine Seite zeigt ihre Bausteine als Karten, die sich ebenso verschieben und ein- oder ausblenden lassen; die kleinen Bildschirme bauen sich dabei federnd neu auf.

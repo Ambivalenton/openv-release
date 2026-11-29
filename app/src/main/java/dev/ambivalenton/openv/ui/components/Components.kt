@@ -8,8 +8,7 @@ import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -252,7 +251,8 @@ fun PlaceSearchField(
     onRemove: (() -> Unit)? = null,
     removeLabel: String = "",
 ) {
-    val firstResult=remember {BringIntoViewRequester()}
+    // Build 137: field and first suggestions stay above the keyboard (checked again whenever it or the list settles).
+    val reveal=remember {PlaceSuggestionReveal()}
     val suggestionsScroll=rememberScrollState()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -285,7 +285,6 @@ fun PlaceSearchField(
     }
     var previousProvider by remember {mutableStateOf(providerKey)}
     var suggestionsHeight by remember {mutableIntStateOf(0)}
-    var revealed by remember {mutableStateOf(false)}
     var showBusy by remember {mutableStateOf(false)}
     val latestProvider by rememberUpdatedState(providerKey)
     LaunchedEffect(loading,text) {showBusy=false;if(loading){delay(300);showBusy=true}}
@@ -320,15 +319,16 @@ fun PlaceSearchField(
                 val copy=failureCopy(dev.ambivalenton.openv.data.repository.transitFailure(e),FailureContext.PLACE_SEARCH,System.currentTimeMillis())
                 error=listOfNotNull(copy.title,copy.body).joinToString(". ");failed=true}}
             finally {if(text.trim()==requested&&latestProvider==providerKey)loading=false}
-        }else {loading=false;suggestions=emptyList();suggestionsHeight=0;if(!focusedQuery)revealed=false}
+        }else {loading=false;suggestions=emptyList();suggestionsHeight=0}
     }
-    LaunchedEffect(suggestions.isNotEmpty(),focusedQuery) {
-        if(focusedQuery&&suggestions.isNotEmpty()&&!revealed){revealed=true;withFrameNanos {};firstResult.bringIntoView()}
-    }
+    val revealEnabled by rememberUpdatedState(enabled)
+    PlaceSuggestionRevealEffect(reveal,
+        active={revealEnabled&&fieldFocused&&(suggestions.isNotEmpty()||loading||error!=null)},
+        count={suggestions.size})
     LaunchedEffect(text){if(focusedQuery&&suggestionsScroll.value>0)suggestionsScroll.scrollTo(0)}
     val latestText by rememberUpdatedState(onTextChange)
     LaunchedEffect(text) { latestText(text) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.placeSuggestionReveal(reveal), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if(externalLabel) Text(label,Modifier.fillMaxWidth().testTag("place-search-heading"),style=MaterialTheme.typography.bodyMedium)
         OutlinedTextField(
             text,
@@ -423,10 +423,15 @@ fun PlaceSearchField(
         )
         Box(Modifier.fillMaxWidth().height(3.dp)) {if(showBusy&&loading&&suggestions.isEmpty())CalmLoadingRail(Modifier.fillMaxWidth())}
         if (enabled && (suggestions.isNotEmpty() || (loading&&suggestionsHeight>0)))
-            Surface(Modifier.then(if(bare) Modifier.padding(horizontal=8.dp) else Modifier),shape = dev.ambivalenton.openv.ui.theme.appCorner(16.dp),
+            Surface(Modifier.then(if(bare) Modifier.padding(horizontal=8.dp) else Modifier)
+                .onGloballyPositioned(reveal::box),shape = dev.ambivalenton.openv.ui.theme.appCorner(16.dp),
                 color=if(bare) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,tonalElevation=0.dp) {
-                val minimum=if(loading)with(LocalDensity.current){suggestionsHeight.toDp()}.coerceAtMost(240.dp)else 0.dp
-                Column(Modifier.heightIn(min=minimum,max=240.dp).onSizeChanged {if(it.height>0&&suggestions.isNotEmpty())suggestionsHeight=it.height}.verticalScroll(suggestionsScroll).testTag("place-suggestions")) {
+                // Build 137: never shorter than three whole suggestions, with a glimpse of the fourth when there are more.
+                val density=LocalDensity.current
+                val threeRows=with(density) {reveal.rowsHeight(suggestions.size).toDp()}
+                val tallest=maxOf(240.dp,threeRows+(if(suggestions.size>VISIBLE_SUGGESTIONS) 28.dp else 0.dp))
+                val minimum=if(loading)with(density){suggestionsHeight.toDp()}.coerceAtMost(tallest)else 0.dp
+                Column(Modifier.heightIn(min=minimum,max=tallest).onSizeChanged {if(it.height>0&&suggestions.isNotEmpty())suggestionsHeight=it.height}.verticalScroll(suggestionsScroll).testTag("place-suggestions")) {
                     if(suggestions.isEmpty())Text(tr("Orte werden gesucht …"),Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall)
                     suggestions.forEachIndexed { index,location ->
                         key(placeIdentity(location)) {
@@ -435,7 +440,7 @@ fun PlaceSearchField(
                         // Build 132: a place of an earlier search wears a small clock.
                         val earlier=remember(location,fastSearch) {fastSearch?.searched?.invoke(location)==true}
                         Row(
-                            Modifier.fillMaxWidth().then(if(index==0)Modifier.bringIntoViewRequester(firstResult) else Modifier)
+                            Modifier.fillMaxWidth().then(if(index<VISIBLE_SUGGESTIONS)Modifier.onGloballyPositioned {reveal.row(index,it)} else Modifier)
                                 .combinedClickable(
                                     onLongClickLabel=if(onSuggestionLongClick!=null)tr("Als Favorit hinzufügen") else null,
                                     onLongClick=onSuggestionLongClick?.let { callback -> {

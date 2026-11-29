@@ -98,6 +98,8 @@ private class PlannerFadingArc(val from: MapPoint, val to: MapPoint, val alpha: 
     visibleHeight: () -> Float,
     closing: Boolean,
     modifier: Modifier = Modifier,
+    /** Build 137: what TalkBack reads for the caption (the map itself shows only the times). */
+    spokenCaption: String? = caption,
     /** Room kept free at the bottom of the map (for a button lying on it). */
     bottomInset: Dp = 0.dp,
     editorCreasePx: () -> Float = { 0f },
@@ -255,7 +257,7 @@ private class PlannerFadingArc(val from: MapPoint, val to: MapPoint, val alpha: 
         PlannerRole.STOP -> tr("Zwischenstopp %1\$s", p.place.name)
         PlannerRole.DESTINATION -> tr("Ziel %1\$s", p.place.name)
     } }
-    val description = tr("Karte der Route: %1\$s", described) + (caption?.let { ". $it" }.orEmpty())
+    val description = tr("Karte der Route: %1\$s", described) + (spokenCaption?.let { ". $it" }.orEmpty())
     val ink = scheme.onSurface
     val walkInk = scheme.onSurfaceVariant
     val casing = scheme.surface
@@ -348,7 +350,7 @@ private class PlannerFadingArc(val from: MapPoint, val to: MapPoint, val alpha: 
             fun symbol(place: PlannerMapPlace, at: Offset, scale: Float, ripple: Float) {
                 val tone = colors.of(place.role)
                 if (ripple < 1f) drawCircle(tone.mark.copy(alpha = .45f * (1 - ripple)), (8f + 22f * ripple) * d,
-                    if (place.role == PlannerRole.DESTINATION) at - Offset(0f, 2f * d) else at, style = Stroke((2.4f * (1 - ripple) + .6f) * d))
+                    if (place.role == PlannerRole.DESTINATION) at - Offset(0f, DESTINATION_HEAD_LIFT * d) else at, style = Stroke((2.4f * (1 - ripple) + .6f) * d))
                 when (place.role) {
                     PlannerRole.START -> drawPlannerStart(at, tone, ring, scale)
                     PlannerRole.STOP -> drawPlannerStop(at, tone, ring, place.number, measurer, scale)

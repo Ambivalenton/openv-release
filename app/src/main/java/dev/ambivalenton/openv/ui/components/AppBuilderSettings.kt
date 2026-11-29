@@ -39,7 +39,8 @@ import kotlin.math.min
  */
 @Composable fun AppBuilderSettings(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
     val layout = settings.layout.normalized()
-    var selectedName by rememberSaveable { mutableStateOf(HomeTab.SEARCH.name) }
+    // Build 137: the builder opens on the page that stands first (on the left), whichever it is.
+    var selectedName by rememberSaveable { mutableStateOf(layout.tabs.first().name) }
     val selected = HomeTab.valueOf(selectedName)
     var lastPageRefused by remember { mutableIntStateOf(0) }
     val scheme = MaterialTheme.colorScheme
