@@ -18,12 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.AppLogo
 import dev.ambivalenton.openv.data.model.availableAppLogos
+import dev.ambivalenton.openv.data.model.currentReplacement
 import dev.ambivalenton.openv.launcher.LauncherIconManager
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.ui.theme.appCorner
@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 @Composable internal fun AppLogoSettings(manager:LauncherIconManager?=null,onChange:(suspend (AppLogo)->Result<AppLogo>)?=null) {
     val context=LocalContext.current
     val icons=remember(manager,context){manager ?: LauncherIconManager(context)}
-    var selected by remember(icons){mutableStateOf(icons.current())}
+    var selected by remember(icons){mutableStateOf(icons.current().currentReplacement())}
     var busy by remember {mutableStateOf(false)}
     var pending by remember {mutableStateOf<AppLogo?>(null)}
     var error by remember {mutableStateOf<String?>(null)}

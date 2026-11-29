@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+- App-Logo: Die vorhandenen ÖV-Varianten sind aufgefrischt, zehn neue Stile kommen hinzu. Beim Update ersetzen passende ÖV-Logos die früheren Zug- und Symbolmotive.
+
 ## [1.2.1.4] (136) · 2026-11-29
 
 - Neu: der **App-Baukasten** als eigener Hauptpunkt der Einstellungen zwischen „Modi & Verhalten“ und „Design & Darstellung“. Oben stehen die drei Seiten als kleine Bildschirme: gedrückt halten und ziehen ändert ihre Reihenfolge – auch in der Navigationsleiste –, der Schalter darunter blendet eine Seite aus (eine bleibt immer). Ein Tipp auf eine Seite zeigt ihre Bausteine als Karten, die sich ebenso verschieben und ein- oder ausblenden lassen; die kleinen Bildschirme bauen sich dabei federnd neu auf.

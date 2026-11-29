@@ -1,79 +1,232 @@
-from pathlib import Path
-import xml.etree.ElementTree as E,json,re
-r=Path(__file__).resolve().parents[1];res=r/'app/src/main/res';base=r/'app/src/main/java/dev/ambivalenton/openv'
-# Native vector artwork: same brand contours for monograms, original transit symbols for other styles.
-ns={'a':'http://schemas.android.com/apk/res/android'}
-original=E.parse(res/'drawable/ic_launcher_foreground.xml').getroot()
-mark_paths=[p.get('{'+ns['a']+'}pathData')for p in original.findall('.//path')]
-def path(d,c,alpha=1,stroke=None,width=1):
- attrs=f'android:fillType="evenOdd" android:pathData="{d}" android:fillColor="{c}"'
- if alpha!=1:attrs+=f' android:fillAlpha="{alpha}"'
- if stroke:attrs+=f' android:strokeColor="{stroke}" android:strokeWidth="{width}" android:strokeLineCap="round" android:strokeLineJoin="round"'
- return '<path '+attrs+'/>'
-def rect(x,y,w,h,c):return path(f'M{x},{y}h{w}v{h}h-{w}Z',c)
-def circle(x,y,rad,c,alpha=1):return path(f'M{x-rad},{y}a{rad},{rad} 0,1 0,{rad*2},0 a{rad},{rad} 0,1 0,-{rad*2},0Z',c,alpha)
-def mark(a,b):return '<group android:scaleX="0.039" android:scaleY="0.039" android:translateX="22.5" android:translateY="23">'+path(mark_paths[0],a)+path(mark_paths[1],b)+'</group>'
-def tram(body,window,accent):
- return path('M40,30Q30,30 30,40V68Q30,76 38,76H70Q78,76 78,68V40Q78,30 68,30Z',body)+path('M37,39H71V56H37Z',window)+rect(51,39,3,17,body)+circle(40,65,3,accent)+circle(68,65,3,accent)+path('M40,76L35,82M68,76L73,82','#00000000',stroke=accent,width=3)+path('M45,24H63M54,24V30','#00000000',stroke=accent,width=3)
-items=[
-('MODERN','Metro modern','Klare ÖV-Konturen auf kräftigem Petrol','Modern metro','Clean ÖV contours on deep teal','#006F79',mark('#FFFFFF','#B9F1DF')),
-('MINIMAL','Minimal','Schwarzweiß und ein klares Zeichen','Minimal','Black and white with a clean mark','#F5F5F0',mark('#172327','#172327')),
-('PIXEL','Pixelbahn','Eine kleine Bahn aus klaren Pixeln','Pixel train','A small train made of crisp pixels','#192A40',rect(39,30,30,5,'#FFD96A')+rect(34,35,40,35,'#8CE5D8')+rect(39,70,30,5,'#8CE5D8')+rect(39,40,12,15,'#192A40')+rect(56,40,12,15,'#192A40')+rect(39,60,6,5,'#FFD96A')+rect(63,60,6,5,'#FFD96A')+rect(39,75,5,7,'#D8F7F1')+rect(64,75,5,7,'#D8F7F1')+rect(49,25,10,5,'#FFD96A')),
-('RETRO','Retro-Emaille','Warme Emaillefarben wie an alten Haltestellen','Retro enamel','Warm enamel colours from old transit signs','#EFE3C6',circle(54,54,32,'#315A51')+circle(54,54,28,'#F6EACB')+tram('#315A51','#F6EACB','#B44F3C')),
-('DECO','Art déco','Goldene Geometrie auf tiefem Nachtblau','Art deco','Golden geometry on deep midnight blue','#192C3C',path('M54,23L82,44V66L54,85L26,66V44Z','#DABC72')+path('M54,29L76,46V63L54,79L32,63V46Z','#192C3C')+path('M40,39H68V62H40Z','#DABC72')+rect(44,43,20,10,'#192C3C')+path('M45,64L39,73M63,64L69,73M54,24V34','#00000000',stroke='#DABC72',width=2)+circle(45,58,2,'#192C3C')+circle(63,58,2,'#192C3C')),
-('GLASS','Glaslicht','Lichtkanten und überlagerte Glasflächen','Glass light','Bright edges and layered glass surfaces','#C8E3F3',circle(42,40,26,'#EEF9FF',.8)+circle(73,74,26,'#90BCD9',.65)+path('M28,30Q28,24 35,24H75Q83,24 83,32V76Q83,83 76,83H34Q27,83 27,76Z','#FFFFFF',.35)+mark('#296D9B','#235277')),
-('MAP','Linienplan','Bunte Linien und Haltepunkte als offenes V','Route map','Colourful lines and stops forming an open V','#F4F0E5',path('M30,30L54,78L78,30M30,58H77','#00000000',stroke='#167A83',width=7)+circle(30,30,6,'#E89579')+circle(54,78,6,'#E89579')+circle(78,30,6,'#E89579')+circle(44,58,5,'#F4F0E5')+circle(64,58,5,'#F4F0E5')),
-('ORIGAMI','Origami','Gefaltetes Papier, das zu deinem Weg wird','Origami','Folded paper becoming your route','#D9F0E9',path('M25,32L49,43L56,77Z','#2D7780')+path('M25,32L56,77L48,52Z','#50A799')+path('M49,43L83,28L56,77Z','#153F5D')+path('M49,43L83,28L64,52Z','#78BFC0')),
-('SUNRISE','Morgenrot','Ein heller Aufbruch zwischen Sonne und Schienen','Sunrise','A fresh start between sunshine and rails','#D26557',circle(54,40,20,'#FFD998')+path('M25,53Q54,43 83,53V85H25Z','#B5504E')+tram('#FFF1D4','#A64B49','#FDD79E')),
-('ORBIT','Orbit','Eine kleine Bahn im großen Sternenraum','Orbit','A small train in a wide starry sky','#292843',path('M24,66C14,43 80,19 85,41C91,60 31,86 24,66Z','#00000000',stroke='#C6BCE7',width=2)+circle(54,54,22,'#7C7BA6')+path('M40,41L54,69L68,41','#00000000',stroke='#F6E7B5',width=6)+circle(78,27,3,'#F6E7B5')+circle(28,36,2,'#F6E7B5')),
-('PLAY','Spielwürfel','Fröhliche Formen und ein kleines Fahrziel','Play block','Cheerful shapes and a small destination','#F3DAD2',path('M54,24L81,39V70L54,85L27,70V39Z','#596DB0')+path('M54,24L81,39L54,55L27,39Z','#E6AA52')+path('M27,39L54,55V85L27,70Z','#D16D70')+circle(65,62,5,'#FCF0D8')+circle(40,53,4,'#FCF0D8')+circle(40,68,4,'#FCF0D8')+circle(54,39,4,'#FCF0D8')),
-('NIGHT','Nachtlinie','Leuchtende Bahn vor einem ruhigen Nachthimmel','Night line','A glowing train under a calm night sky','#102D39',circle(74,30,11,'#E8DCA1')+circle(79,26,10,'#102D39')+tram('#9FD5CF','#183C48','#F2DDA6')+circle(30,26,2,'#F2DDA6')),
-]
-# Colour backgrounds and monochrome masks are separate adaptive layers; previews use the same paths.
-for key,de,desc,en,edesc,bg,fg in items:
- slug=key.lower();header='<?xml version="1.0" encoding="utf-8"?>\n<!-- SPDX-License-Identifier: GPL-3.0-or-later; original Öpen-V artwork. -->\n'
- v='<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">'
- (res/f'drawable/logo_{slug}_foreground.xml').write_text(header+v+fg+'</vector>\n')
- (res/f'drawable/logo_{slug}_preview.xml').write_text(header+v+rect(0,0,108,108,bg)+fg+'</vector>\n')
- # The monochrome layer uses the same silhouette and preserves intentional cutouts in pixel/window shapes.
- mono=re.sub(r'android:fillColor="(?!#00000000)[^"]+"','android:fillColor="#FFFFFF"',fg)
- mono=re.sub(r'android:strokeColor="[^"]+"','android:strokeColor="#FFFFFF"',mono)
- if key in ('RETRO','SUNRISE','NIGHT'):
-  mono=path('M40,30Q30,30 30,40V68Q30,76 38,76H70Q78,76 78,68V40Q78,30 68,30Z M37,39H71V56H37Z M38,62H44V68H38Z M64,62H70V68H64Z','#FFFFFF')+path('M40,76L35,82M68,76L73,82M45,24H63M54,24V30','#00000000',stroke='#FFFFFF',width=3)
- if key=='PIXEL':mono=path('M39,30H69V35H74V70H69V75H39V70H34V35H39Z M39,40H51V55H39Z M56,40H68V55H56Z M39,60H45V65H39Z M63,60H69V65H63Z','#FFFFFF')+rect(39,75,5,7,'#FFFFFF')+rect(64,75,5,7,'#FFFFFF')+rect(49,25,10,5,'#FFFFFF')
- if key=='ORBIT':mono=path('M32,54a22,22 0,1 0,44,0 a22,22 0,1 0,-44,0Z M36,54a18,18 0,1 0,36,0 a18,18 0,1 0,-36,0Z','#FFFFFF')+path('M43,44L54,66L65,44','#00000000',stroke='#FFFFFF',width=4)+circle(79,28,3,'#FFFFFF')
- if key=='PLAY':mono=path('M54,24L81,39V70L54,85L27,70V39Z M54,30L33,42V67L54,79L75,67V42Z','#FFFFFF')+path('M31,41L54,55L78,41M54,55V81','#00000000',stroke='#FFFFFF',width=4)
- if key=='DECO':mono=path('M54,23L82,44V66L54,85L26,66V44Z M54,29L76,46V63L54,79L32,63V46Z M40,39H68V62H40Z M44,43H64V53H44Z','#FFFFFF')+path('M45,64L39,73M63,64L69,73M54,24V34','#00000000',stroke='#FFFFFF',width=2)
- (res/f'drawable/logo_{slug}_monochrome.xml').write_text(header+v+mono+'</vector>\n')
- (res/f'drawable/logo_{slug}_background.xml').write_text(header+v+rect(0,0,108,108,bg)+'</vector>\n')
- (res/f'mipmap-anydpi-v26/logo_{slug}.xml').write_text(header+f'<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/logo_{slug}_background"/><foreground android:drawable="@drawable/logo_{slug}_foreground"/><monochrome android:drawable="@drawable/logo_{slug}_monochrome"/></adaptive-icon>\n')
-# Default preview keeps the exact supplied identity.
-v='<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">'
-(res/'drawable/logo_original_preview.xml').write_text(v+rect(0,0,108,108,'#FFFFFF')+mark('#006A6A','#001C3B')+'</vector>\n')
-entries=[('ORIGINAL','Original','Das vertraute Öpen-V-Zeichen','Original','The familiar Öpen-V mark')]+[x[:5]for x in items]
-kt='''// SPDX-License-Identifier: GPL-3.0-or-later
-package dev.ambivalenton.openv.data.model
-import dev.ambivalenton.openv.R
-import dev.ambivalenton.openv.localization.tr
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build the new ÖV styles from the original Android vector contours."""
 
-/** Component names are persisted by Android. Never rename or remove an existing alias. */
-enum class AppLogo(val titleKey:String,val descriptionKey:String,val preview:Int,val launcher:Int) {
-'''+',\n'.join(f'    {key}({json.dumps(de,ensure_ascii=False)},{json.dumps(desc,ensure_ascii=False)},R.drawable.logo_{key.lower()}_preview,R.mipmap.{"ic_launcher" if key=="ORIGINAL" else "logo_"+key.lower()})'for key,de,desc,en,edesc in entries)+''';
-    val title get()=tr(titleKey)
-    val description get()=tr(descriptionKey)
-    val alias get()="dev.ambivalenton.openv.launcher.Logo"+name
+import argparse
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+RES = Path(__file__).resolve().parents[1] / "app/src/main/res"
+DRAWABLE = RES / "drawable"
+ANDROID = "http://schemas.android.com/apk/res/android"
+AAPT = "http://schemas.android.com/aapt"
+HEADER = '<?xml version="1.0" encoding="utf-8"?>\n<!-- SPDX-License-Identifier: GPL-3.0-or-later. Generated by tools/generate_launcher_logos.py. -->\n'
+ET.register_namespace("android", ANDROID)
+ET.register_namespace("aapt", AAPT)
+
+
+def android(tag, **attrs):
+    return ET.Element(tag, {f"{{{ANDROID}}}{key}": str(value) for key, value in attrs.items()})
+
+
+original = ET.parse(DRAWABLE / "ic_launcher_foreground.xml").find("group")
+mark_transform = {key.split("}")[1]: value for key, value in original.attrib.items()}
+# Each location pin is made of an outer contour followed by its cutout.
+parts = original[0].get(f"{{{ANDROID}}}pathData").split(" Z ")
+PIN_LEFT = " Z ".join(parts[:2]) + " Z"
+PIN_RIGHT = " Z ".join(parts[2:4]) + " Z"
+LETTER_O = parts[4]
+LETTER_V = original[1].get(f"{{{ANDROID}}}pathData")
+FULL = " ".join((PIN_LEFT, PIN_RIGHT, LETTER_O, LETTER_V))
+
+
+def path(data, fill="#00000000", *, stroke=None, width=None, alpha=None):
+    shape = android("path", pathData=data, fillColor=fill, fillType="evenOdd")
+    if stroke:
+        shape.attrib.update(android("path", strokeColor=stroke, strokeWidth=width,
+                                   strokeLineCap="round", strokeLineJoin="round").attrib)
+    if alpha is not None:
+        shape.set(f"{{{ANDROID}}}{'strokeAlpha' if stroke else 'fillAlpha'}", str(alpha))
+    return shape
+
+
+def gradient(data, start, end, stops):
+    shape = path(data)
+    del shape.attrib[f"{{{ANDROID}}}fillColor"]
+    color = ET.SubElement(shape, f"{{{AAPT}}}attr", {"name": "android:fillColor"})
+    ramp = android("gradient", startX=start[0], startY=start[1], endX=end[0], endY=end[1],
+                   type="linear")
+    ramp.extend(android("item", offset=offset, color=color) for offset, color in stops)
+    color.append(ramp)
+    return shape
+
+
+def group(*children, **attrs):
+    layer = android("group", **attrs)
+    layer.extend(children)
+    return layer
+
+
+def mark(*layers, dx=0, dy=0):
+    transform = dict(mark_transform)
+    transform["translateX"] = float(transform["translateX"]) + dx
+    transform["translateY"] = float(transform["translateY"]) + dy
+    return group(*layers, **transform)
+
+
+def solid(pins, o, v, *, dx=0, dy=0):
+    return mark(path(PIN_LEFT, pins[0]), path(PIN_RIGHT, pins[1]),
+                path(LETTER_O, o), path(LETTER_V, v), dx=dx, dy=dy)
+
+
+def clipped(area, *children, invert=False):
+    mask = android("clip-path", pathData=(MARK_BOUNDS + " " + area if invert else area),
+                   fillType="evenOdd")
+    return group(mask, *children)
+
+
+SQUARE = "M0,0H108V108H0Z"
+MARK_BOUNDS = "M0,0H1700V1600H0Z"
+
+# Colour and surface treatments use the same silhouette. Background details may extend to the mask.
+signal = [solid(("#FFDF83", "#FFE9A6"), "#FFCE54", "#FFDF83")]
+signal_background = [
+    path(SQUARE, "#26251E"),
+    path("M0,28H108V29.8H0Z M0,79H108V80.8H0Z", "#48402D"),
+]
+
+enamel = [
+    solid(("#942D27", "#942D27"), "#942D27", "#942D27", dy=1.55),
+    mark(
+        path(PIN_LEFT, "#C74435"),
+        path(PIN_RIGHT, "#C94E3D"),
+        gradient(LETTER_O, (360, 550), (780, 1310),
+                 ((0, "#DF5A45"), (0.53, "#C94335"), (1, "#B7332D"))),
+        gradient(LETTER_V, (1220, 590), (1100, 1290),
+                 ((0, "#F8755C"), (1, "#D34D3C"))),
+    ),
+]
+
+fold = [
+    mark(
+        path(PIN_LEFT, "#9ADBCD"),
+        path(PIN_RIGHT, "#B3E4DD"),
+        path(LETTER_O, "#89DACA"),
+        path(LETTER_V, "#CABCF8"),
+        clipped(LETTER_O,
+                path("M0,0H1700V430L420,1210L0,1020Z", "#C2F4E5"),
+                path("M420,1210L1700,430V1600H570Z", "#53BBAE")),
+        clipped(LETTER_V,
+                path("M1020,990L1700,510V1600H1280Z", "#9B84D9"),
+                path("M1020,990L1700,510L1280,890Z", "#E9DDFF")),
+    ),
+]
+
+neon = [
+    mark(path(FULL, stroke="#A44DAE", width=150, alpha=0.19),
+         path(FULL, "#602675"),
+         path(PIN_LEFT, stroke="#FFC5F8", width=43),
+         path(PIN_RIGHT, stroke="#FFD4FA", width=43),
+         path(LETTER_O, stroke="#F2A7FF", width=48),
+         path(LETTER_V, stroke="#FDBCEB", width=48)),
+]
+
+ink = [
+    solid(("#E9917E", "#E9917E"), "#E9917E", "#E9917E", dx=1.7, dy=1.9),
+    solid(("#9A3451", "#A03E59"), "#702342", "#99364E"),
+    mark(clipped(FULL, path("M-500,1060L1650,530M-500,1210L1650,680M-500,1360L1650,830"
+                            "M-500,1510L1650,980", stroke="#FFD3B5", width=18, alpha=0.48))),
+]
+
+mosaic = [
+    mark(path(PIN_LEFT, "#277C84"), path(PIN_RIGHT, "#338A91"),
+         path(LETTER_O, "#1A7475"), path(LETTER_V, "#434E88"),
+         clipped(LETTER_O,
+                 path("M0,650L520,520L686,874L0,1020Z", "#287A96"),
+                 path("M0,1038L686,892L565,1200L0,1318Z", "#BC602C"),
+                 path("M565,1200L1700,922V1600H0V1336Z", "#2A8A77"),
+                 path("M690,875L1700,640V955L566,1206Z", "#205C69")),
+         clipped(LETTER_V,
+                 path("M1070,1040L1700,741V463H1070Z", "#A04C66"),
+                 path("M1070,1060L1700,761V1600H990Z", "#466998"))),
+]
+
+chrome_stops = ((0, "#F0F6FC"), (0.28, "#9BB4CA"), (0.51, "#F3F7FD"), (0.54, "#829BB5"),
+                (0.79, "#DAE6F2"), (1, "#A5BAD0"))
+chrome = [
+    mark(path(FULL, "#121D2D"), dy=1.2),
+    mark(gradient(FULL, (0, 276), (0, 1312), chrome_stops)),
+]
+
+topo = [solid(("#DFEF9B", "#E4F0AA"), "#D3E978", "#E0EEA1")]
+topo_background = [
+    path(SQUARE, "#2D3926"),
+    path("M-8,61C18,39 24,84 48,86S91,58 116,65 M-8,54C18,32 24,77 48,79S91,51 116,58"
+         "M-8,47C18,25 24,70 48,72S91,44 116,51 M-8,40C18,18 24,63 48,65S91,37 116,44"
+         "M-8,33C18,11 24,56 48,58S91,30 116,37", stroke="#4C5A38", width=0.85),
+]
+
+aurora_background = [
+    gradient(SQUARE, (21, 97), (85, 13), ((0, "#171835"), (1, "#173839"))),
+]
+aurora = [
+    mark(path(PIN_LEFT, "#B7AEF9"), path(PIN_RIGHT, "#C0BAFE"),
+         gradient(LETTER_O, (230, 900), (1300, 650),
+                  ((0, "#B7A5FF"), (0.47, "#9DBDFE"), (1, "#61E5D2"))),
+         gradient(LETTER_V, (980, 1230), (1450, 620),
+                  ((0, "#77B2F4"), (1, "#90F3CD")))),
+]
+
+# Short breaks in the two letters make a stencil while keeping both pins intact.
+stencil_slots = "M80,916H340V958H80Z M490,1110H534V1360H490Z M1120,948L1330,1018L1317,1057L1107,987Z"
+stencil = [
+    mark(clipped(stencil_slots, path(PIN_LEFT, "#2E684F"), path(PIN_RIGHT, "#397259"),
+                 path(LETTER_O, "#183D3C"), path(LETTER_V, "#24564B"), invert=True)),
+]
+
+STYLES = {
+    "signal": (signal_background, signal),
+    "enamel": ([path(SQUARE, "#FAEDDB")], enamel),
+    "fold": ([path(SQUARE, "#28354E")], fold),
+    "neon": ([path(SQUARE, "#23132D")], neon),
+    "ink": ([path(SQUARE, "#F7E1DD")], ink),
+    "mosaic": ([path(SQUARE, "#F1ECE2")], mosaic),
+    "chrome": ([path(SQUARE, "#2B3C51")], chrome),
+    "topo": (topo_background, topo),
+    "aurora": (aurora_background, aurora),
+    "stencil": ([path(SQUARE, "#DFE6C6")], stencil),
 }
-'''
-(base/'data/model/AppLogo.kt').write_text(kt)
-p=r/'localization/en.json';catalog=json.loads(p.read_text())
-for key,de,desc,en,edesc in entries:catalog[de]=en;catalog[desc]=edesc
-p.write_text(json.dumps(catalog,indent=2,ensure_ascii=False,sort_keys=True)+'\n')
-p=r/'app/src/main/AndroidManifest.xml';s=p.read_text();s=s.replace('   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>\n','',1)
-s=re.sub(r'  <activity-alias android:name=".launcher.Logo.*?</activity-alias>\n','',s,flags=re.S)
-aliases=''
-for key,*_ in entries:
- icon='ic_launcher'if key=='ORIGINAL'else'logo_'+key.lower()
- aliases+=f'  <activity-alias android:name=".launcher.Logo{key}" android:targetActivity=".MainActivity" android:enabled="{str(key=="ORIGINAL").lower()}" android:exported="true" android:icon="@mipmap/{icon}" android:label="@string/app_name">\n   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>\n  </activity-alias>\n'
-s=s.replace('  <service android:name=".tracking.PinnedJourneyService"',aliases+'  <service android:name=".tracking.PinnedJourneyService"');p.write_text(s)
-(r/'docs/app-logos.json').write_text(json.dumps({'artwork':'Original Android vectors; no external image or proprietary font assets','logos':[{'id':key,'name':de,'description':desc}for key,de,desc,en,edesc in entries],'sources':['https://developer.android.com/guide/topics/manifest/activity-alias-element','https://developer.android.com/reference/android/content/pm/PackageManager','https://developer.android.com/develop/ui/compose/system/icon_design_adaptive']},ensure_ascii=False,indent=2)+'\n')
-print('13 launcher identities, 12 new vector logos generated')
+
+
+def vector(*layers):
+    root = android("vector", width="108dp", height="108dp", viewportWidth=108, viewportHeight=108)
+    root.extend(layers)
+    return root
+
+
+def adaptive_icon(stem):
+    root = ET.Element("adaptive-icon")
+    root.extend(android(layer, drawable=f"@drawable/{stem}_{layer}")
+                for layer in ("background", "foreground", "monochrome"))
+    return root
+
+
+def generated_resources():
+    for name, (background, foreground) in STYLES.items():
+        stem = f"logo_ov_{name}"
+        silhouette = path(FULL, "#FFFFFF")
+        if name == "stencil":
+            silhouette = clipped(stencil_slots, silhouette, invert=True)
+        layers = {
+            "background": vector(*background),
+            "foreground": vector(*foreground),
+            "monochrome": vector(mark(silhouette)),
+            "preview": vector(*background, *foreground),
+        }
+        for layer, drawable in layers.items():
+            yield DRAWABLE / f"{stem}_{layer}.xml", drawable
+        yield RES / "mipmap-anydpi-v26" / f"{stem}.xml", adaptive_icon(stem)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Verify the checked-in resources.")
+    args = parser.parse_args()
+    for target, resource in generated_resources():
+        ET.indent(resource, space="    ")
+        content = HEADER + ET.tostring(resource, encoding="unicode") + "\n"
+        if args.check:
+            if not target.is_file() or target.read_text(encoding="utf-8") != content:
+                parser.exit(1, f"Regenerate {target.name} with tools/generate_launcher_logos.py\n")
+        else:
+            target.write_text(content, encoding="utf-8")
