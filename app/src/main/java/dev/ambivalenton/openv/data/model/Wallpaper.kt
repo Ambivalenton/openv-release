@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  */
 
 /** Build 142: COLOR is the person's own colour field (spots on a grid, spread and blurred); GRADIENT stays readable for
- * settings saved by 1.2.1.9 and is shown as such a field; MOTIF is one of the designs' former motifs. */
+ * settings saved by 1.2.1.9 and is shown as such a field; MOTIF uses an illustration from the motif gallery. */
 @Serializable enum class WallpaperKind { DESIGN, PLAIN, COLOR, GRADIENT, PICTURE, MOTIF }
 
 /** Build 142 · one spot of colour on the grid of the colour field ([WALLPAPER_GRID_COLUMNS] × [WALLPAPER_GRID_ROWS]). */

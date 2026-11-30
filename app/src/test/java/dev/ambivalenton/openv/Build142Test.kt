@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.*
@@ -63,20 +64,65 @@ class Build142LogicTest {
         }
     }
 
-    /** The motifs are not lost: every one has a family, a name and draws (in any design's colours). */
-    @Test fun theFormerMotifsAreChoicesUnderBackground() {
+    @Test fun motifGalleryCoversTheDesignGroupsAndRestoresOldChoices() {
         val motifs = wallpaperMotifs
+        assertTrue("${motifs.size} motifs", motifs.size >= 49)
         assertEquals(motifs.size, motifs.map { it.id }.distinct().size)
-        assertEquals(MotifFamily.entries.toSet(), motifs.map { it.family }.toSet())
-        assertTrue("${motifs.size} motifs", motifs.size >= 60)
-        listOf("glass:AURORA", "glass:ORBS", "glass:TRAILS", "backdrop:SHAPES", "texture:CATALOG_STARCHART").forEach { assertNotNull(it, wallpaperMotif(it)) }
-        motifs.forEach { assertNotNull(it.id, dev.ambivalenton.openv.localization.englishStrings[it.titleKey]) }
-        for (motif in motifs) {
-            val picture = draw(360, 720) { drawRect(Color(0xFF15161B)); drawWallpaperMotif(motif.id, Color(0xFF15161B), Color(0xFFFF7AC6), Color(0xFF6FD8FF)) }
-            val corner = picture.getPixel(0, 0)
-            val varied = (0 until 720 step 3).any { y -> (0 until 360 step 3).any { x -> picture.getPixel(x, y) != corner } }
-            assertTrue("${motif.id} draws nothing", varied)
+        assertEquals(AppThemeGroup.entries.toSet(), motifs.map { it.group }.toSet())
+        AppThemeGroup.entries.forEach { group ->
+            assertEquals(group, featuredWallpaperMotifs(group).first().group)
         }
+        motifs.forEach { assertNotNull(it.id, dev.ambivalenton.openv.localization.englishStrings[it.titleKey]) }
+        mapOf(
+            "glass:AURORA" to "satin-cloud",
+            "glass:ORBS" to "liquid-opal",
+            "glass:TRAILS" to "blue-hour-tracks",
+            "backdrop:SHAPES" to "bento-pebble",
+            "texture:CATALOG_STARCHART" to "far-orbit",
+            "language:CLAY" to "apricot-clay",
+            "screen:OS_WIN_7" to "phosphor-window",
+        ).forEach { (old, replacement) -> assertEquals(old, replacement, wallpaperMotif(old)?.id) }
+        assertNull(wallpaperMotif("missing"))
+    }
+
+    @Test fun everyMotifMovesAndCoversTheViewportWithReadableColours() {
+        val palettes = listOf(
+            Triple(Color(0xFF17171E), Color(0xFFEEEEF3), Size(180f, 340f)),
+            Triple(Color(0xFFF7F3ED), Color(0xFF605B59), Size(270f, 154f)),
+        )
+        for (motif in wallpaperMotifs) for ((ground, foreground, size) in palettes) {
+            val artwork = createWallpaperMotifArtwork(motif, size, ground, foreground)
+            val width = size.width.toInt()
+            val height = size.height.toInt()
+            val left = draw(width, height) { artwork.draw(this, -1f) }
+            val right = draw(width, height) { artwork.draw(this, 1f) }
+            val textLuminance = foreground.luminance()
+            var changed = 0
+            for (y in 0 until height step 3) for (x in 0 until width step 3) {
+                val leftPixel = left.getPixel(x, y)
+                val rightPixel = right.getPixel(x, y)
+                if (leftPixel != rightPixel) changed++
+                assertReadablePixel(motif.id, leftPixel, textLuminance)
+                assertReadablePixel(motif.id, rightPixel, textLuminance)
+            }
+            assertTrue("${motif.id} does not move: $changed", changed > 100)
+            if (width < height && System.getenv("OPENV_SHOTS") != null) {
+                val preview = draw(width, height) {
+                    artwork.draw(this, 0f)
+                    drawRect(ground.copy(alpha = WALLPAPER_DEFAULT_VEIL))
+                }
+                val file = File("../audit/b143/motifs/${motif.id}.png")
+                file.parentFile?.mkdirs()
+                file.outputStream().use { preview.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+    }
+
+    private fun assertReadablePixel(id: String, pixel: Int, textLuminance: Float) {
+        assertEquals(id, 255, pixel ushr 24)
+        val luma = Color(pixel).luminance()
+        val contrast = (maxOf(luma, textLuminance) + .05f) / (minOf(luma, textLuminance) + .05f)
+        assertTrue("$id contrast: $contrast", contrast >= 4.5f)
     }
 
     /** The colour field: one spot is one colour, clear patches without softness, one gradient with it. */
@@ -177,11 +223,15 @@ class Build142UiTest {
         compose.onNodeWithTag("wallpaper-veil").assertExists()
         save("field")
         compose.onNodeWithTag("wallpaper-tab-motif").performClick(); settle()
-        compose.onNodeWithTag("wallpaper-motif-glass:AURORA").performClick(); settle()
-        assertEquals(WallpaperKind.MOTIF, settings.wallpaper.kind); assertEquals("glass:AURORA", settings.wallpaper.motif)
+        compose.onNodeWithTag("wallpaper-motif-violet-afterimage").performClick(); settle()
+        assertEquals(WallpaperKind.MOTIF, settings.wallpaper.kind)
+        assertEquals("violet-afterimage", settings.wallpaper.motif)
         save("motif")
         compose.onNodeWithTag("wallpaper-motifs-all").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
         compose.onNodeWithTag("wallpaper-motif-sheet").assertExists()
         save("motif-sheet")
+        compose.onNodeWithTag("motif-paper-moon").performClick(); settle()
+        assertEquals("paper-moon", settings.wallpaper.motif)
+        compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
     }
 }

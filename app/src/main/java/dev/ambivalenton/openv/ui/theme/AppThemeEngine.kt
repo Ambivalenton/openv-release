@@ -119,11 +119,12 @@ fun appTypography(visuals: AppVisuals): Typography {
  * screen's background), glass designs also keep the backdrop as a blurred picture for their cards (FrostedGlass.kt),
  * and the shapes behind "Mattglas" follow the pages ([FrostSource.drift]).
  */
-@Composable fun Modifier.appThemeBackground(capture:Boolean=false): Modifier {
+@Composable fun Modifier.appThemeBackground(capture:Boolean=false, motifPageCenter:Float=0f): Modifier {
     val theme=LocalAppVisuals.current.theme
     val highContrast=LocalAppVisuals.current.readability.contrast==AppContrast.HIGH
     val quiet=LocalAppSettings.current.reduceMotion
     val bg=MaterialTheme.colorScheme.background
+    val foreground=MaterialTheme.colorScheme.onBackground
     val primary=MaterialTheme.colorScheme.primary
     val secondary=MaterialTheme.colorScheme.secondary
     val languageBackdrop=theme!=null && theme.language==DesignLanguage.GLASS && !quiet && !highContrast
@@ -137,42 +138,59 @@ fun appTypography(visuals: AppVisuals): Typography {
         val source=LocalFrostSource.current
         SideEffect {if(frost==null && source?.backdropReady==true) source.backdropReady=false}
     }
-    val drift=LocalFrostSource.current?.drift?.takeIf {
-        !quiet && (chosen is WallpaperLook.Picture || chosen is WallpaperLook.Motif || chosen==null && languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts)}
+    val drift=LocalFrostSource.current?.drift
     return (if(frost!=null) onGloballyPositioned {frost.backdropOrigin=it.positionInRoot()} else this).drawWithCache {
-        // Read here, so the drifting shapes are drawn (and blurred) again only while the pages move.
-        val shift=drift?.value ?: 0f
-        // The background on stage and, while a change spreads, the one before (read here: drawn again each frame of it).
-        val spread=stage?.progress?.value ?: 1f
         val now=stage?.current
         val before=stage?.previous
-        val from=stage?.spreadFrom
-        // Build 142: the design's own ground is colour and gradient only; its former motifs are choices under
-        // "Hintergrund" (ThemeMotifs.kt). With high contrast or reduced motion the ground stays plain.
-        fun DrawScope.paintDesign() {
-            drawRect(bg)
-            if(quiet || highContrast) return
-            drawThemeGround(theme,bg,primary,secondary,shift)
+        fun artwork(look: WallpaperLook?) = (look as? WallpaperLook.Motif)?.let { wallpaperMotif(it.id) }?.let {
+            createWallpaperMotifArtwork(it, size, bg, foreground)
         }
-        fun DrawScope.paintLook(look:WallpaperLook?) {if(look==null) paintDesign() else drawWallpaperLook(look,bg,primary,secondary,shift)}
-        fun DrawScope.paint() {
-            if(stage==null || spread>=1f || before?.key==now?.key) {paintLook(now);return}
-            paintLook(before)
-            val front=liquidFront(spread,from)
-            clipPath(front) {paintLook(now)}
-            drawLiquidMeniscus(front,spread,bg.luminance()<.3f)
+        val currentArt=artwork(now)
+        val previousArt=artwork(before)
+        val canSpread=before?.key != now?.key
+        val followsPager = capture && !quiet && (currentArt!=null || previousArt!=null ||
+            now is WallpaperLook.Picture || before is WallpaperLook.Picture ||
+            languageBackdrop && theme.glassField.drifts)
+        fun DrawScope.paintLook(look: WallpaperLook?, art: WallpaperMotifArtwork?, shift: Float, motifOffset: Float) {
+            if (look != null) {
+                drawWallpaperLook(look, bg, shift, art, motifOffset)
+            } else {
+                drawRect(bg)
+                if (!quiet && !highContrast) drawThemeGround(theme, bg, primary, secondary, shift)
+            }
         }
-        // The blurred picture is made again only when the backdrop changes (this cache is rebuilt then).
-        var pending=frost!=null
+        fun DrawScope.paint(shift: Float, motifOffset: Float, spread: Float) {
+            if (stage == null || spread >= 1f || !canSpread) {
+                paintLook(now, currentArt, shift, motifOffset)
+                return
+            }
+            paintLook(before, previousArt, shift, motifOffset)
+            val front=liquidFront(spread, stage.spreadFrom)
+            clipPath(front) { paintLook(now, currentArt, shift, motifOffset) }
+            drawLiquidMeniscus(front, spread, bg.luminance() < .3f)
+        }
+
+        // Read moving state in the draw phase. Paths and brushes remain cached throughout a tab swipe.
+        var lastShift=Float.NaN
+        var lastSpread=Float.NaN
         onDrawBehind {
-            paint()
-            if(pending && frost!=null && size.width>=1f && size.height>=1f && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                pending=false
+            val shift=if (followsPager) drift?.value ?: motifPageCenter else 0f
+            val offset=if (followsPager) shift - motifPageCenter else 0f
+            val spread=if (quiet) 1f else stage?.progress?.value ?: 1f
+            paint(shift, offset, spread)
+            if (frost!=null && (shift!=lastShift || spread!=lastSpread) &&
+                size.width>=1f && size.height>=1f && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                 val radius=FrostBackdropRadius.toPx()
-                frost.backdrop.record(this,layoutDirection,IntSize(kotlin.math.ceil(size.width).toInt(),kotlin.math.ceil(size.height).toInt())) {paint()}
-                frost.backdrop.renderEffect=androidx.compose.ui.graphics.BlurEffect(radius,radius,androidx.compose.ui.graphics.TileMode.Clamp)
-                frost.backdropTheme=theme
-                if(!frost.backdropReady) frost.backdropReady=true
+                frost.backdrop.record(this,layoutDirection,IntSize(kotlin.math.ceil(size.width).toInt(),kotlin.math.ceil(size.height).toInt())) {
+                    paint(shift, offset, spread)
+                }
+                if (lastShift.isNaN()) {
+                    frost.backdrop.renderEffect=androidx.compose.ui.graphics.BlurEffect(radius,radius,androidx.compose.ui.graphics.TileMode.Clamp)
+                    frost.backdropTheme=theme
+                    if(!frost.backdropReady) frost.backdropReady=true
+                }
+                lastShift=shift
+                lastSpread=spread
             }
         }
     }

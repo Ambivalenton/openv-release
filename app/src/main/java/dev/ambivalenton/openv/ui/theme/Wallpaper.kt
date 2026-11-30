@@ -63,7 +63,7 @@ import kotlin.math.sin
     class Picture(val name: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "picture:$name" }
     /** Build 142: the person's colour field, already spread and blurred into a small picture (drawn smoothly enlarged). */
     class Field(val signature: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "field:$signature" }
-    /** Build 142: one of the designs' former motifs, in the colours of the design in use. */
+    /** A motif from the wallpaper gallery, identified by its canonical ID. */
     class Motif(val id: String, veil: Float) : WallpaperLook(veil) { override val key get() = "motif:$id" }
 }
 
@@ -109,12 +109,18 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
         WallpaperKind.PLAIN -> WallpaperLook.Plain()
         WallpaperKind.COLOR, WallpaperKind.GRADIENT -> field?.takeIf { it.first == fieldSignature }?.let { WallpaperLook.Field(it.first, it.second, veil) }
         WallpaperKind.PICTURE -> bitmap?.takeIf { it.first == name }?.second?.let { WallpaperLook.Picture(name!!, it, veil) }
-        WallpaperKind.MOTIF -> settings.motif?.takeIf { wallpaperMotif(it) != null }?.let { WallpaperLook.Motif(it, veil) }
+        WallpaperKind.MOTIF -> wallpaperMotif(settings.motif)?.let { WallpaperLook.Motif(it.id, veil) }
     }
     val targetKey = target?.key ?: "design"
     LaunchedEffect(targetKey, veil, loading, quiet) {
         if (loading) return@LaunchedEffect
-        if (targetKey == stage.settledKey) { stage.current = target; return@LaunchedEffect }
+        if (targetKey == stage.settledKey) {
+            stage.current = target
+            if (quiet) stage.progress.snapTo(1f)
+            else if (stage.progress.value < 1f) stage.progress.animateTo(1f, wallpaperSpreadSpring)
+            stage.previous = null
+            return@LaunchedEffect
+        }
         val first = stage.settledKey == null
         stage.previous = stage.current
         stage.current = target
@@ -122,14 +128,13 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
         stage.spreadFrom = stage.origin; stage.origin = null
         if (quiet || first) { stage.progress.snapTo(1f); stage.previous = null; return@LaunchedEffect }
         stage.progress.snapTo(0f)
-        stage.progress.animateTo(1f, spring(dampingRatio = WALLPAPER_SPREAD_DAMPING, stiffness = WALLPAPER_SPREAD_STIFFNESS))
+        stage.progress.animateTo(1f, wallpaperSpreadSpring)
         stage.previous = null
     }
     return stage
 }
 
-private const val WALLPAPER_SPREAD_DAMPING = .74f
-private const val WALLPAPER_SPREAD_STIFFNESS = 70f
+private val wallpaperSpreadSpring = spring<Float>(dampingRatio = .74f, stiffness = 70f)
 
 /*
  * Build 142 · the colour field: every spot shines over the grid with a Gaussian of width σ (from the softness, in grid
@@ -205,8 +210,14 @@ private fun boxBlur(pixels: IntArray, w: Int, h: Int, radius: Int) {
 internal const val WALLPAPER_PARALLAX = .05f
 
 /** One background (not the design's own) filling this scope, under the veil of [ground]. */
-internal fun DrawScope.drawWallpaperLook(look: WallpaperLook, ground: Color, primary: Color, secondary: Color, drift: Float) {
-    drawRect(ground)
+internal fun DrawScope.drawWallpaperLook(
+    look: WallpaperLook,
+    ground: Color,
+    drift: Float,
+    artwork: WallpaperMotifArtwork?,
+    motifOffset: Float,
+) {
+    if (artwork == null) drawRect(ground)
     when (look) {
         is WallpaperLook.Plain -> return
         is WallpaperLook.Solid -> drawRect(look.color)
@@ -214,7 +225,7 @@ internal fun DrawScope.drawWallpaperLook(look: WallpaperLook, ground: Color, pri
         is WallpaperLook.Picture -> drawPicture(look.bitmap, drift)
         is WallpaperLook.Field -> drawImage(look.bitmap, IntOffset.Zero, IntSize(look.bitmap.width, look.bitmap.height), IntOffset.Zero,
             IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
-        is WallpaperLook.Motif -> drawWallpaperMotif(look.id, ground, primary, secondary, drift)
+        is WallpaperLook.Motif -> artwork?.draw(this, motifOffset)
     }
     if (look.veil > 0f) drawRect(ground.copy(alpha = look.veil))
 }
