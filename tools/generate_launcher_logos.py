@@ -174,6 +174,118 @@ stencil = [
                  path(LETTER_O, "#183D3C"), path(LETTER_V, "#24564B"), invert=True)),
 ]
 
+diagonal_panel = "M76,0H108V108H28Z"
+diagonal_background = [
+    path(SQUARE, "#22222D"),
+    path(diagonal_panel, "#5027A1"),
+]
+diagonal = [
+    solid(("#E4FD83", "#EBFF9D"), "#E4FD83", "#F5EEFF"),
+    clipped(diagonal_panel, mark(path(LETTER_O, "#F5EEFF"))),
+]
+
+grid = " ".join(f"M{line},0V108 M0,{line}H108" for line in range(0, 109, 9))
+blueprint_background = [
+    path(SQUARE, "#153466"),
+    path(grid, stroke="#325784", width=0.42),
+    path("M30,30H35M30,30V35 M78,30H73M78,30V35 M30,78H35M30,78V73 M78,78H73M78,78V73",
+         stroke="#6490B6", width=0.85),
+]
+blueprint = [
+    mark(path(PIN_LEFT, "#D4F4FF"), path(PIN_RIGHT, "#E4F9FF"),
+         path(LETTER_O, "#82D3F2", stroke="#D8F5FF", width=30),
+         path(LETTER_V, "#A6DEFA", stroke="#E0F6FF", width=30)),
+]
+
+cobalt_background = [
+    path(SQUARE, "#F5F3E9"),
+    path("M0,11Q24,31 50,14T108,12 M0,17Q24,37 50,20T108,18 "
+         "M0,96Q24,77 52,96T108,99 M0,90Q24,71 52,90T108,93",
+         stroke="#BBCBF0", width=0.85),
+]
+cobalt = [
+    mark(path(PIN_LEFT, "#2A50C3"), path(PIN_RIGHT, "#345ACE"),
+         gradient(LETTER_O, (320, 530), (610, 1312),
+                  ((0, "#2F58CC"), (0.46, "#173C9D"), (1, "#1C3DA0"))),
+         gradient(LETTER_V, (1452, 580), (1010, 1275),
+                  ((0, "#2F57D0"), (1, "#1D3699")))),
+]
+
+impulse_background = [
+    path(SQUARE, "#151B36"),
+    path("M0,64L38,54H47L2,67Z M2,73L44,61H56L4,76Z M0,81L49,68H56L0,84Z", "#52354A"),
+]
+impulse = [
+    mark(path(PIN_LEFT, "#FFC29A"), path(PIN_RIGHT, "#FFD2A9"),
+         gradient(LETTER_O + " " + LETTER_V, (270, 1220), (1430, 625),
+                  ((0, "#FF6C51"), (0.6, "#FFA16C"), (1, "#FFD6A2"))),
+         clipped(LETTER_O, path("M70,850L575,720H690L65,900Z", "#FFD0A1", alpha=0.8))),
+]
+
+prism_background = [
+    gradient(SQUARE, (19, 22), (97, 108), ((0, "#1E1730"), (1, "#272452"))),
+]
+prism = [
+    mark(path(FULL, "#A281F6"), dx=-1.2, dy=0.8),
+    mark(path(FULL, "#64D9E2"), dx=1.4, dy=-0.75),
+    mark(path(PIN_LEFT, "#F0F0FF"), path(PIN_RIGHT, "#F4F7FF"),
+         gradient(LETTER_O + " " + LETTER_V, (400, 520), (1250, 1300),
+                  ((0, "#F5FAFF"), (0.55, "#F2EDFF"), (0.57, "#D9D3F7"), (1, "#EFEFFF")))),
+]
+
+relief_background = [
+    gradient(SQUARE, (22, 8), (98, 101), ((0, "#893B69"), (1, "#492248"))),
+]
+relief = [
+    mark(path(FULL, "#342039"), dx=2.2, dy=3.6),
+    mark(path(FULL, "#75355F"), dx=1.7, dy=2.75),
+    mark(path(FULL, "#A64F75"), dx=0.9, dy=1.4),
+    mark(path(PIN_LEFT, "#FFE0E7"), path(PIN_RIGHT, "#FFE8EC"),
+         gradient(LETTER_O + " " + LETTER_V, (410, 565), (890, 1270),
+                  ((0, "#FFE7EB"), (0.78, "#FBC1D2"), (1, "#F3A9C3")))),
+]
+
+ribbon = [
+    mark(path(PIN_LEFT, "#236679"), path(PIN_RIGHT, "#307586"),
+         gradient(LETTER_O + " " + LETTER_V, (170, 1180), (1400, 650),
+                  ((0, "#143C61"), (0.43, "#166473"), (0.71, "#27908A"), (1, "#194F6B"))),
+         clipped(LETTER_O + " " + LETTER_V,
+                 path("M60,1070C401,682 737,1256 1440,674L1490,695"
+                      "C759,1375 435,754 60,1118Z", "#B9F4DC", alpha=0.82))),
+]
+
+halftone_dots = []
+for row, y in enumerate(range(900, 1381, 96)):
+    radius = 19 + 4 * row
+    for x in range(160 + 48 * (row % 2), 1490, 96):
+        halftone_dots.append(f"M{x - radius},{y}a{radius},{radius} 0,1 0,{radius * 2},0 "
+                             f"a{radius},{radius} 0,1 0,-{radius * 2},0Z")
+halftone = [
+    solid(("#724071", "#7B4977"), "#472349", "#542957"),
+    mark(clipped(LETTER_O + " " + LETTER_V, path(" ".join(halftone_dots), "#F4ADDB"))),
+]
+
+weave = " ".join(f"M{line},0l-108,108 M{line},0l108,108" for line in range(-108, 217, 8))
+carbon_background = [
+    path(SQUARE, "#181E24"),
+    path(weave, stroke="#28333B", width=0.9),
+]
+carbon = [
+    solid(("#CDF669", "#D9FA85"), "#ECF1E9", "#C9D6D3"),
+    mark(clipped(LETTER_V, path("M1043,1157L1419,893L1452,923L1081,1218Z", "#EFF4E8"))),
+]
+
+solar_background = [
+    gradient(SQUARE, (46, 25), (71, 106), ((0, "#FFDE8F"), (0.53, "#FFA97C"), (1, "#EB779E"))),
+    path("M0,0H108V46C82,25 33,26 0,50Z", "#FFE9AD", alpha=0.67),
+    path("M0,95C31,65 80,71 108,46V108H0Z", "#F783A6", alpha=0.64),
+]
+solar = [
+    mark(path(PIN_LEFT, "#65396D"), path(PIN_RIGHT, "#714172"),
+         gradient(LETTER_O + " " + LETTER_V, (320, 1240), (1200, 570),
+                  ((0, "#682958"), (0.52, "#53275F"), (1, "#392A61")))),
+]
+
 STYLES = {
     "signal": (signal_background, signal),
     "enamel": ([path(SQUARE, "#FAEDDB")], enamel),
@@ -185,6 +297,16 @@ STYLES = {
     "topo": (topo_background, topo),
     "aurora": (aurora_background, aurora),
     "stencil": ([path(SQUARE, "#DFE6C6")], stencil),
+    "diagonal": (diagonal_background, diagonal),
+    "blueprint": (blueprint_background, blueprint),
+    "cobalt": (cobalt_background, cobalt),
+    "impulse": (impulse_background, impulse),
+    "prism": (prism_background, prism),
+    "relief": (relief_background, relief),
+    "ribbon": ([path(SQUARE, "#DCF0E9")], ribbon),
+    "halftone": ([path(SQUARE, "#F5C1E0")], halftone),
+    "carbon": (carbon_background, carbon),
+    "solar": (solar_background, solar),
 }
 
 

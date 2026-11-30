@@ -30,8 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 class AppLogoTest {
     @Test fun eachSelectableLogoDrawsUnderTheSystemMaskAndHasAThemedMark() {
         val context = RuntimeEnvironment.getApplication()
-        assertEquals(20, availableAppLogos.size)
-        assertEquals(20, availableAppLogos.map { it.launcher }.toSet().size)
+        assertEquals(30, availableAppLogos.size)
+        assertEquals(availableAppLogos.size, availableAppLogos.map { it.launcher }.toSet().size)
         for (logo in availableAppLogos) {
             val icon = requireNotNull(context.getDrawable(logo.launcher)) as AdaptiveIconDrawable
             val image = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)

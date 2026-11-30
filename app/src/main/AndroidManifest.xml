@@ -132,6 +132,36 @@
   <activity-alias android:name=".launcher.LogoOV_STENCIL" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_stencil" android:label="@string/app_name">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_DIAGONAL" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_diagonal" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_BLUEPRINT" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_blueprint" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_COBALT" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_cobalt" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_IMPULSE" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_impulse" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_PRISM" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_prism" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_RELIEF" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_relief" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_RIBBON" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_ribbon" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_HALFTONE" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_halftone" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_CARBON" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_carbon" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".launcher.LogoOV_SOLAR" android:targetActivity=".launcher.LauncherEntryActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/logo_ov_solar" android:label="@string/app_name">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
   <service android:name=".tracking.PinnedJourneyService" android:exported="false" android:foregroundServiceType="location|dataSync" android:stopWithTask="false"/>
   <receiver android:name=".widget.AppQuickWidgetReceiver" android:exported="false" android:label="@string/quick_widget_name">
    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>

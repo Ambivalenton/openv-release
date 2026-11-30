@@ -33,6 +33,16 @@ enum class AppLogo(
     OV_TOPO("Höhenlinien", "Hellgrünes ÖV vor den Höhenlinien einer Karte.", R.drawable.logo_ov_topo_preview, R.mipmap.logo_ov_topo),
     OV_AURORA("Polarlicht", "Ein Verlauf von Flieder bis Türkis.", R.drawable.logo_ov_aurora_preview, R.mipmap.logo_ov_aurora),
     OV_STENCIL("Schablone", "ÖV mit kurzen Schablonenschnitten auf Salbeigrün.", R.drawable.logo_ov_stencil_preview, R.mipmap.logo_ov_stencil),
+    OV_DIAGONAL("Diagonale", "Scharfer Farbwechsel in Limette und Violett.", R.drawable.logo_ov_diagonal_preview, R.mipmap.logo_ov_diagonal),
+    OV_BLUEPRINT("Bauplan", "Eisblaues ÖV auf einem Raster wie im technischen Bauplan.", R.drawable.logo_ov_blueprint_preview, R.mipmap.logo_ov_blueprint),
+    OV_COBALT("Kobalt", "Kobaltblaue Glasur mit feinen Wellen auf Porzellanweiß.", R.drawable.logo_ov_cobalt_preview, R.mipmap.logo_ov_cobalt),
+    OV_IMPULSE("Impuls", "Warme Orangetöne mit schrägen Bewegungslinien.", R.drawable.logo_ov_impulse_preview, R.mipmap.logo_ov_impulse),
+    OV_PRISM("Prisma", "Eine helle Kontur mit Lichtkanten in Türkis und Flieder.", R.drawable.logo_ov_prism_preview, R.mipmap.logo_ov_prism),
+    OV_RELIEF("Relief", "Erhabenes Rosé mit einer tiefvioletten Schattenkante.", R.drawable.logo_ov_relief_preview, R.mipmap.logo_ov_relief),
+    OV_RIBBON("Seidenband", "Ein geschwungener Lichtreflex über dunkelgrünem ÖV.", R.drawable.logo_ov_ribbon_preview, R.mipmap.logo_ov_ribbon),
+    OV_HALFTONE("Halbton", "Violette Druckfarbe mit einem feinen Punktraster.", R.drawable.logo_ov_halftone_preview, R.mipmap.logo_ov_halftone),
+    OV_CARBON("Carbon", "Matte Metalltöne auf dunklem Gewebe mit limettengrünen Pins.", R.drawable.logo_ov_carbon_preview, R.mipmap.logo_ov_carbon),
+    OV_SOLAR("Solar", "Dunkles Violett vor warmen Bögen in Apricot und Rosa.", R.drawable.logo_ov_solar_preview, R.mipmap.logo_ov_solar),
 
     // Keep the serial names and launcher aliases for upgrades and old backups.
     PIXEL, RETRO, DECO, MAP, ORIGAMI, SUNRISE, ORBIT, PLAY, NIGHT,

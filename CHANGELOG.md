@@ -4,6 +4,8 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+- App-Logo: Zehn weitere ÖV-Stile stehen zur Auswahl, darunter Bauplan, Prisma und Relief.
+
 ## [1.2.1.7] (139) · 2026-11-30
 
 - Neu: „Überall“ – in den Paletten von App-Design, Anzeigetafel und Zeitstrahl ein eigener, schillernder Farbklecks mit Strahlenkranz (abgesetzt von den Farbklecksen und dem Zurücksetzen-Wirbel). Er überträgt die Farben sinnvoll auf die anderen Bereiche: Hintergrund und Akzent eins zu eins, fehlende Farben werden passend ergänzt (zweiter Akzent leicht im Farbkreis gedreht, Flächen einen Hauch zum Text, lesbarer Text zum Hintergrund). Vorher zeigt ein Blatt die Farben und lässt die Bereiche einzeln abwählen; jede Palette bleibt mit ihrem Wirbel zurücksetzbar.
