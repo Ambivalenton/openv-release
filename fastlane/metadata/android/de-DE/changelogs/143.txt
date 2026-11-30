@@ -1,0 +1,1 @@
+Behoben: Die Weichzeichnung des Hintergrundfotos wirkt sofort, ohne den Schleier zu bewegen. Der Rahmen eines gewählten Fotos wird nicht mehr abgeschnitten. Der Hintergrund-Umschalter bewegt sich jetzt elastisch wie die Navigationsleiste und lässt sich ziehen.

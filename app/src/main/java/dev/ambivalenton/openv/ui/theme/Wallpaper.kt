@@ -36,6 +36,7 @@ import dev.ambivalenton.openv.data.model.WallpaperKind
 import dev.ambivalenton.openv.data.model.WallpaperSettings
 import dev.ambivalenton.openv.data.model.isWallpaperName
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.PI
@@ -112,7 +113,11 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
         WallpaperKind.MOTIF -> settings.motif?.takeIf { wallpaperMotif(it) != null }?.let { WallpaperLook.Motif(it, veil) }
     }
     val targetKey = target?.key ?: "design"
-    LaunchedEffect(targetKey, veil, loading, quiet) {
+    // Build 143: the content takes part too – a picture softened anew (or a field recomputed) keeps its key but must be
+    // shown at once. The spreading runs in its own scope, so a restart of this effect never leaves it half done.
+    val content = (target as? WallpaperLook.Picture)?.bitmap ?: (target as? WallpaperLook.Field)?.bitmap
+    val spreading = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(targetKey, veil, loading, quiet, content) {
         if (loading) return@LaunchedEffect
         if (targetKey == stage.settledKey) { stage.current = target; return@LaunchedEffect }
         val first = stage.settledKey == null
@@ -121,9 +126,11 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
         stage.settledKey = targetKey
         stage.spreadFrom = stage.origin; stage.origin = null
         if (quiet || first) { stage.progress.snapTo(1f); stage.previous = null; return@LaunchedEffect }
-        stage.progress.snapTo(0f)
-        stage.progress.animateTo(1f, spring(dampingRatio = WALLPAPER_SPREAD_DAMPING, stiffness = WALLPAPER_SPREAD_STIFFNESS))
-        stage.previous = null
+        spreading.launch {
+            stage.progress.snapTo(0f)
+            stage.progress.animateTo(1f, spring(dampingRatio = WALLPAPER_SPREAD_DAMPING, stiffness = WALLPAPER_SPREAD_STIFFNESS))
+            stage.previous = null
+        }
     }
     return stage
 }

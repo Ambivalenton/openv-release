@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.1] (143) · 2026-11-30
+
+- Behoben: Eine neue Weichzeichnung des Hintergrundfotos wurde erst übernommen, nachdem der Schleier bewegt worden war. Sie erscheint jetzt sofort.
+- Behoben: Der Rahmen eines ausgewählten Fotos (und anderer Kacheln) wurde am Rand abgeschnitten.
+- Hintergrund: Der Umschalter (Design · Farben · Motiv · Foto) bewegt sich jetzt wie die Navigationsleiste – die Kapsel dehnt sich auf dem Weg, zieht sich federnd zusammen und lässt sich auch mit dem Finger ziehen; die Beschriftungen nehmen ihre Farbe an, sobald sie darunter liegen.
+
 ## [1.2.2.0] (142) · 2026-11-30
 
 - Designs: Alle Hintergründe, die keine schlichten Farben oder Farbverläufe sind (Muster, Formen, Lichtszenen, Fest- und Regenbogenmotive, Bildschirm-Hintergründe, Zeichen der Designsprachen), sind aus den Designs und ihren Vorschauen herausgenommen. Jedes Design liegt nun auf einem sanften Verlauf in seinen Farben; Glas-Designs auf weichen Lichtern. Die Motive gehen nicht verloren: Sie sind unter „Hintergrund“ wählbar und erscheinen dort in den Farben des aktiven Designs.

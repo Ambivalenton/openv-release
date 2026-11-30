@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -222,25 +223,78 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
     WallpaperDot(WALLPAPER_GRID_COLUMNS - 1, WALLPAPER_GRID_ROWS / 2, scheme.secondary.toArgb().toLong() and 0xffffffffL),
     WallpaperDot(1, WALLPAPER_GRID_ROWS - 1, scheme.tertiary.toArgb().toLong() and 0xffffffffL))
 
-/** The four choices on one track; the bright pill springs to the chosen one. */
+/**
+ * The four choices on one track. Build 143: the bright capsule moves like the navigation pill and the
+ * "Abfahrt/Ankunft" switch – its leading edge runs ahead on a quick spring, the trailing one follows on a softer one, so
+ * it stretches on its way and draws together with a little overshoot where it lands. It can also be dragged along the
+ * track (each choice passed ticks) and is let go into the nearest one; the labels take the capsule's ink as it covers
+ * them.
+ */
 @Composable private fun BackgroundSwitch(current: BackgroundTab, onSelect: (BackgroundTab, Offset?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val quiet = LocalAppSettings.current.reduceMotion
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val count = BackgroundTab.entries.size
+    val lead = remember { Animatable(current.ordinal.toFloat()) }
+    val trail = remember { Animatable(current.ordinal.toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val centers = remember { arrayOfNulls<Offset>(count) }
+    val latestSelect by rememberUpdatedState(onSelect)
+    LaunchedEffect(current, quiet) {
+        if (dragging) return@LaunchedEffect
+        val target = current.ordinal.toFloat()
+        if (quiet) { lead.snapTo(target); trail.snapTo(target); return@LaunchedEffect }
+        launch { lead.animateTo(target, spring(dampingRatio = .58f, stiffness = 620f)) }
+        launch { trail.animateTo(target, spring(dampingRatio = .72f, stiffness = 230f)) }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).testTag("wallpaper-switch")) {
-        val count = BackgroundTab.entries.size
-        val cell = maxWidth / count
-        val at by animateDpAsState(cell * current.ordinal, if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 420f), label = "background-switch")
-        Box(Modifier.offset(x = at).width(cell).fillMaxHeight().padding(4.dp).clip(CircleShape).background(scheme.primary))
-        Row(Modifier.fillMaxSize()) {
+        val cellPx = constraints.maxWidth.toFloat() / count
+        val inset = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.toPx() }
+        Canvas(Modifier.matchParentSize()) {
+            val from = minOf(lead.value, trail.value); val to = maxOf(lead.value, trail.value)
+            val stretch = (to - from).coerceIn(0f, 1f)
+            // Thinner while stretched, like a drop pulled along.
+            val squeeze = size.height * .06f * stretch
+            val left = from * cellPx + inset; val right = (to + 1f) * cellPx - inset
+            val top = inset + squeeze; val bottom = size.height - inset - squeeze
+            drawRoundRect(scheme.primary, Offset(left, top), Size(right - left, bottom - top),
+                androidx.compose.ui.geometry.CornerRadius((bottom - top) / 2f))
+        }
+        Row(Modifier.fillMaxSize().pointerInput(count, cellPx) {
+            var last = -1
+            detectHorizontalDragGestures(
+                onDragStart = { p -> dragging = true; last = (p.x / cellPx).toInt().coerceIn(0, count - 1) },
+                onDragEnd = {
+                    dragging = false
+                    val chosen = BackgroundTab.entries[lead.value.roundToInt().coerceIn(0, count - 1)]
+                    latestSelect(chosen, centers[chosen.ordinal])
+                    scope.launch { lead.animateTo(chosen.ordinal.toFloat(), spring(dampingRatio = .58f, stiffness = 620f)) }
+                    scope.launch { trail.animateTo(chosen.ordinal.toFloat(), spring(dampingRatio = .72f, stiffness = 230f)) }
+                },
+                onDragCancel = { dragging = false }) { change, _ ->
+                change.consume()
+                val at = (change.position.x / cellPx - .5f).coerceIn(0f, count - 1f)
+                scope.launch { lead.snapTo(at) }
+                scope.launch { trail.animateTo(at, spring(dampingRatio = .8f, stiffness = 300f)) }
+                val cell = at.roundToInt()
+                if (cell != last) { last = cell; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+            }
+        }) {
             BackgroundTab.entries.forEach { tab ->
-                var center by remember { mutableStateOf<Offset?>(null) }
                 val chosen = tab == current
-                val ink by androidx.compose.animation.animateColorAsState(if (chosen) scheme.onPrimary else scheme.onSurfaceVariant, label = "switch-ink")
-                Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { center = it.boundsInRoot().center }
-                    .clickable(role = Role.Tab) { if (!chosen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(tab, center) }
+                Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { centers[tab.ordinal] = it.boundsInRoot().center }
+                    .clickable(role = Role.Tab, interactionSource = null, indication = null) {
+                        if (!chosen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(tab, centers[tab.ordinal]) }
                     .semantics { selected = chosen }.testTag("wallpaper-tab-${tab.name.lowercase()}"), contentAlignment = Alignment.Center) {
-                    Text(tr(tab.titleKey), style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The label takes the capsule's ink as far as the capsule covers it.
+                    val cover = run {
+                        val from = minOf(lead.value, trail.value); val to = maxOf(lead.value, trail.value) + 1f
+                        (minOf(to, tab.ordinal + 1f) - maxOf(from, tab.ordinal.toFloat())).coerceIn(0f, 1f)
+                    }
+                    Text(tr(tab.titleKey), style = MaterialTheme.typography.labelLarge,
+                        color = androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, scheme.onPrimary, cover),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -279,7 +333,8 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
 }
 
 @Composable private fun TileRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 2.dp, end = 6.dp),
+    // Build 143: room on every side, so a chosen (lifted) tile and its × are never cut off by the scrolling row.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top, content = content)
 
 /**
