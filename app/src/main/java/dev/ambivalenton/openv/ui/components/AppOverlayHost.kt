@@ -117,7 +117,14 @@ private const val DIALOG_FROST_PANE=.9f
     if(dev.ambivalenton.openv.ui.theme.frostedDialogs()) color.frosted(MaterialTheme.colorScheme.background,DIALOG_FROST_PANE) else color
 
 @Composable private fun FrostedDialogGlass(frosted:Boolean,content:@Composable ()->Unit) {
-    if(frosted) dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=DIALOG_FROST_PANE,content=content) else content()
+    // A live design switch can add or remove the glass wrapper while the same dialog stays open.
+    val latestContent by rememberUpdatedState(content)
+    val dialogContent = remember { movableContentOf { latestContent() } }
+    if (frosted) {
+        dev.ambivalenton.openv.ui.theme.FrostedLayer(pane = DIALOG_FROST_PANE, content = dialogContent)
+    } else {
+        dialogContent()
+    }
 }
 
 /** Captured locals retain nested themes, view-model owners and accessibility typography. */

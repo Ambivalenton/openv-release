@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.*
@@ -50,6 +51,42 @@ class ThemeCatalogUiTest {
         compose.runOnIdle {assertEquals(AppTheme.TEXTILE_SILK,settings.appTheme)}
         capture("textile-picker-large-type")
     }
+    @Test fun switchingBetweenGlassAndSolidDesignsDoesNotReplayThePickerEntrance() {
+        var settings by mutableStateOf(AppSettings(appTheme = AppTheme.AQUARIUM))
+        val overlays = AppOverlayState()
+        compose.setContent {
+            OpenVTheme(settings) {
+                CompositionLocalProvider(LocalAppOverlay provides overlays) {
+                    AppOverlayHost(overlays, Modifier.fillMaxSize()) {
+                        AppThemePicker(settings.appTheme, { settings = settings.copy(appTheme = it) }, {}, settings)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("app-theme-picker").performScrollToNode(hasTestTag("theme-group-PLAY"))
+        compose.onNodeWithTag("theme-group-PLAY").performClick()
+        val sheet = compose.onNodeWithTag("app-theme-group-popup-sheet")
+        val restingTop = sheet.fetchSemanticsNode().boundsInRoot.top
+        assertEquals(0f, sheet.fetchSemanticsNode().config.getOrNull(DirectSheetOffsetKey)!!, .5f)
+
+        compose.mainClock.autoAdvance = false
+        for (theme in listOf(AppTheme.TOY_CITY, AppTheme.AQUARIUM)) {
+            val tile = compose.onNodeWithTag("theme-${theme.name}")
+            tile.performClick()
+            repeat(12) {
+                compose.mainClock.advanceTimeByFrame()
+                val node = sheet.fetchSemanticsNode()
+                assertEquals(theme.name, 0f, node.config.getOrNull(DirectSheetOffsetKey)!!, .5f)
+                assertEquals(theme.name, restingTop, node.boundsInRoot.top, 1f)
+            }
+            tile.assertIsSelected()
+            compose.runOnIdle {
+                assertEquals(theme, settings.appTheme)
+                assertEquals(2, overlays.visibleCount)
+            }
+        }
+    }
+
     @Test fun systemButtonsRetainNativeClicksDisabledStateAndReadableLayout(){
         var theme by mutableStateOf(AppTheme.OS_WIN_95);var clicks=0
         compose.setContent {OpenVTheme(AppSettings(appTheme=theme,powerSaving=true)){
