@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.7] (139) · 2026-11-30
+
+- Neu: „Überall“ – in den Paletten von App-Design, Anzeigetafel und Zeitstrahl ein eigener, schillernder Farbklecks mit Strahlenkranz (abgesetzt von den Farbklecksen und dem Zurücksetzen-Wirbel). Er überträgt die Farben sinnvoll auf die anderen Bereiche: Hintergrund und Akzent eins zu eins, fehlende Farben werden passend ergänzt (zweiter Akzent leicht im Farbkreis gedreht, Flächen einen Hauch zum Text, lesbarer Text zum Hintergrund). Vorher zeigt ein Blatt die Farben und lässt die Bereiche einzeln abwählen; jede Palette bleibt mit ihrem Wirbel zurücksetzbar.
+- Reisebegleiter: Die Welle zeichnet keine gestrichelten Linien mehr (die Fußspuren- und Pausenstriche liefen auf manchen Geräten wild). Solange die Fahrt noch nicht läuft, ist sie eine blasse, ruhige Spur; danach füllt sie sich Stück für Stück wie ein Ladebalken.
+- Glas-Designs: Die Navigationsleiste ist wieder etwas durchlässiger (Milchglas mit 84 % Deckkraft); angepinnte Karten bleiben geschlossen, damit sich keine Texte überlagern.
+
 ## [1.2.1.6] (138) · 2026-11-29
 
 - Reisebegleiter: „Schon früher eingestiegen?“ Fährst du offenbar schon, bevor die angepinnte Fahrt abfährt – mit Fahrzeuggeschwindigkeit weg vom Einstiegshalt, auf deren Strecke oder deutlich näher am Ziel –, fragt die Karte (und der geöffnete Reisebegleiter) nach, statt weiter zum Einsteigen aufzufordern. Genutzt werden auch die ungenaueren Standorte im Zug (bis 250 m), aber nur mit klar größerem Weg als ihre Ungenauigkeit; zwei Meldungen im Abstand von mindestens 15 Sekunden.

@@ -1250,8 +1250,9 @@ private fun OpenVNavigation(
         .then(if(!pillShown) Modifier.clearAndSetSemantics {} else Modifier)) {
         // Build 136: the destinations follow the pages of the "App-Baukasten".
         val searchPage=pageOf(HomeTab.SEARCH)
-        // Build 137: the bar floats above the pages – milky glass in translucent designs, so no text shows through.
-        dev.ambivalenton.openv.ui.theme.FrostedLayer {
+        // Build 137: the bar floats above the pages – milky glass in translucent designs. Build 139: the bar itself lets a
+        // little through again (84 %): it holds only short labels; a resting card on it gets its own closed pane.
+        dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=NAVIGATION_PANE) {
         Column {
         // Build 137: with the overview hidden, the pinned journey rests on the pill, as high as the pill, and floats
         // with it (same spring in and out, same jelly); the measured height includes it, so pages keep clear of both.
@@ -1262,9 +1263,11 @@ private fun OpenVNavigation(
                     initialScale=.9f,transformOrigin=androidx.compose.ui.graphics.TransformOrigin(.5f,1f)),
             exit=if(quiet) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(
                 androidx.compose.animation.core.spring(stiffness=520f),shrinkTowards=Alignment.Bottom)+androidx.compose.animation.fadeOut()) {
+            dev.ambivalenton.openv.ui.theme.FrostedLayer {
             dev.ambivalenton.openv.ui.components.PinnedHoverCard(pinned,
                 onOpen={navigationHiddenPin=null;scope.launch {tracker.setMinimized(false);startTracking();tracker.requestRefresh()}},
                 onRemove={removingPinnedId=pinned.session?.id},docked=true,modifier=Modifier.testTag("pinned-docked-card"))
+            }
         }
         ExpressivePillNavigationTo(homePager,homeTabs.map {tab->when(tab) {
             HomeTab.OVERVIEW->if(underWay) PillDestination(tr("Unterwegs"),R.drawable.ic_navigation) else PillDestination(tr("Übersicht"),R.drawable.ic_overview)
@@ -1307,6 +1310,9 @@ internal object HomePageBringIntoView : androidx.compose.foundation.relocation.B
     override fun calculateRectForParent(localRect: androidx.compose.ui.geometry.Rect) = androidx.compose.ui.geometry.Rect.Zero
     override suspend fun bringChildIntoView(localRect: () -> androidx.compose.ui.geometry.Rect?) = Unit
 }
+
+/** Build 139: how much the navigation bar covers in translucent designs (the rest of the glass lets the page through). */
+private const val NAVIGATION_PANE=.84f
 
 /** Build 106: the navigation pill coming back – a lively spring with one small swing above its place. */
 private const val PILL_RETURN_DAMPING=.58f

@@ -59,11 +59,14 @@ internal fun paletteLabelColor(color:Int):Int {
 private fun interpolate(a:Float,b:Float,t:Float)=a+(b-a)*t
 private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t),interpolate(a.top,b.top,t),interpolate(a.right,b.right,t),interpolate(a.bottom,b.bottom,t))
 @Composable internal fun MixingPaletteOverlay(title:String,fields:List<PaletteField>,values:Map<String,Long>,origin:PaletteMorphOrigin?,
-    onEdit:(String)->Unit,onReset:()->Unit,onDismiss:()->Unit,closeRequested:Boolean=false) {
+    onEdit:(String)->Unit,onReset:()->Unit,onDismiss:()->Unit,closeRequested:Boolean=false,
+    /** Build 139: the "Überall" well – these colours for the other designs too (absent: no such well). */
+    onSpread:(()->Unit)?=null) {
     // Build 108: the palette springs out of the button – its width a little ahead of its height, so it
     // swells like a drop – and settles with a soft overshoot; the wells pop in one after another.
     // Closing gathers the wells first and draws the palette back without bouncing.
-    val count=fields.size+1
+    val spreadWell=onSpread!=null
+    val count=fields.size+1+(if(spreadWell)1 else 0)
     val grow=remember{Animatable(0f)};val rise=remember{Animatable(0f)}
     val pops=remember(count){List(count){Animatable(0f)}}
     var closing by remember{mutableStateOf(false)}
@@ -94,6 +97,11 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
         val defaults=remember(fields){fields.map{it.default.toInt()}.distinct().let{if(it.size==1)it+it else it}}
         val swirl=remember(defaults){paletteSwirl(defaults)}
         val resetLabel=tr("Farben zurücksetzen")
+        val spreadLabel=tr("Überall")
+        val spreadDescription=tr("Diese Farben überall verwenden")
+        // Build 139: the "Überall" well shimmers in the palette's own colours, ringed by small rays.
+        val spreadColors=remember(values){values.values.map{it.toInt()}.distinct().ifEmpty{listOf(defaults.first())}}
+        val spreadInk=remember(spreadColors){paletteLabelColor(spreadColors.maxByOrNull{Hct.fromInt(it).chroma}?:spreadColors.first())}
         val type=MaterialTheme.typography.labelMedium
         val face=LocalFontFamilyResolver.current.resolve(type.fontFamily,type.fontWeight?:FontWeight.Medium,FontStyle.Normal,FontSynthesis.All).value as Typeface
         val labelSize=with(density){type.fontSize.toPx()}
@@ -147,6 +155,12 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
                         val wellSaved=native.save();native.scale(pop,pop,center.x,center.y)
                         val alpha=alpha*pop.coerceIn(0f,1f)
                         val reset=index==fields.size
+                        val spread=index==fields.size+1
+                        if(spread){
+                            drawSpreadWell(native,paint,center,radius,spreadColors,alpha,density.density)
+                            drawPaletteWellLabel(native,paint,spreadLabel,center,radius,spreadInk,alpha,face,labelSize,true)
+                            native.restoreToCount(wellSaved);return@forEachIndexed
+                        }
                         val color=if(reset)defaults.first()else values.getValue(fields[index].key).toInt()
                         paint.color=Color(color).copy(alpha=alpha).toArgb()
                         if(reset){paint.shader=android.graphics.BitmapShader(swirl,android.graphics.Shader.TileMode.CLAMP,android.graphics.Shader.TileMode.CLAMP).apply{
@@ -164,11 +178,12 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
             if(p<.45f)Box(Modifier.offset{IntOffset((placement.anchor.x-12*density.density).roundToInt(),(placement.anchor.y-12*density.density).roundToInt())}
                 .size(24.dp).graphicsLayer{this.alpha=(1-p/.45f).coerceIn(0f,1f)},contentAlignment=Alignment.Center){AppIcon(R.drawable.ic_palette,null,tint=scheme.onPrimaryContainer)}
             spots.forEachIndexed{index,spot->
-                val radius=spot.radius*w;val reset=index==fields.size
+                val radius=spot.radius*w;val reset=index==fields.size;val spread=index==fields.size+1
                 Box(Modifier.offset{IntOffset((target.left+spot.x*w-radius).roundToInt(),(target.top+spot.y*h-radius).roundToInt())}
-                    .size(with(density){(radius*2).toDp()}).testTag(if(reset)"palette-reset"else "palette-field-${fields[index].key}")
-                    .clickable(enabled=active,role=Role.Button,interactionSource=remember{MutableInteractionSource()},indication=null){if(reset)onReset()else onEdit(fields[index].key)}
-                    .semantics{contentDescription=if(reset)resetLabel else fields[index].title})
+                    .size(with(density){(radius*2).toDp()}).testTag(if(spread)"palette-spread" else if(reset)"palette-reset"else "palette-field-${fields[index].key}")
+                    .clickable(enabled=active,role=Role.Button,interactionSource=remember{MutableInteractionSource()},indication=null){
+                        if(spread)onSpread?.invoke() else if(reset)onReset()else onEdit(fields[index].key)}
+                    .semantics{contentDescription=if(spread)spreadDescription else if(reset)resetLabel else fields[index].title})
             }
             if(alpha>0f){
                 IconButton(requestClose,Modifier.offset{IntOffset((placement.anchor.x-24*density.density).roundToInt(),(placement.anchor.y-24*density.density).roundToInt())}
@@ -209,4 +224,33 @@ private fun drawPaletteWellLabel(canvas:android.graphics.Canvas,paint:Paint,titl
         val measured=paint.measureText(title);if(measured>length*.93f)paint.textSize*=length*.93f/measured
         canvas.drawTextOnPath(title,arc,(length-paint.measureText(title))/2,0f,paint)
     }
+}
+
+/**
+ * Build 139 · the "Überall" well: a sweep through the palette's own colours with a soft white sheen, a bright double
+ * rim and a ring of short rays – the colours going out to everything. Set apart from the colour wells (one colour)
+ * and the reset swirl (the design's defaults, stirred).
+ */
+private fun drawSpreadWell(canvas:android.graphics.Canvas,paint:Paint,center:Offset,radius:Float,colors:List<Int>,alpha:Float,density:Float) {
+    val ring=(colors+colors.first()).toIntArray()
+    paint.shader=android.graphics.SweepGradient(center.x,center.y,ring,null)
+    paint.alpha=(255*alpha).roundToInt()
+    paint.setShadowLayer(3*density,0f,2*density,0x44000000);canvas.drawCircle(center.x,center.y,radius,paint);paint.clearShadowLayer()
+    paint.shader=android.graphics.RadialGradient(center.x-radius*.3f,center.y-radius*.35f,radius*1.1f,
+        intArrayOf(Color.White.copy(alpha=.55f*alpha).toArgb(),Color.White.copy(alpha=0f).toArgb()),null,android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawCircle(center.x,center.y,radius,paint)
+    paint.shader=null;paint.alpha=255
+    paint.style=Paint.Style.STROKE
+    paint.color=Color.White.copy(alpha=.9f*alpha).toArgb();paint.strokeWidth=2.2f*density;canvas.drawCircle(center.x,center.y,radius-1.1f*density,paint)
+    paint.color=Color.Black.copy(alpha=.18f*alpha).toArgb();paint.strokeWidth=density;canvas.drawCircle(center.x,center.y,radius-3.2f*density,paint)
+    paint.strokeCap=Paint.Cap.ROUND;paint.strokeWidth=2f*density
+    for(i in 0 until 12){
+        val a=Math.toRadians(i*30.0+15.0)
+        val c=colors[i%colors.size]
+        paint.color=Color(c).copy(alpha=.9f*alpha).toArgb()
+        val r1=radius+3f*density;val r2=radius+(if(i%2==0)8f else 6f)*density
+        canvas.drawLine(center.x+(kotlin.math.cos(a)*r1).toFloat(),center.y+(kotlin.math.sin(a)*r1).toFloat(),
+            center.x+(kotlin.math.cos(a)*r2).toFloat(),center.y+(kotlin.math.sin(a)*r2).toFloat(),paint)
+    }
+    paint.strokeCap=Paint.Cap.BUTT;paint.style=Paint.Style.FILL
 }

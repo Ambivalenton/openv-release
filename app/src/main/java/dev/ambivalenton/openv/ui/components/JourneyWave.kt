@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -50,7 +49,7 @@ import kotlin.math.sin
  * situation: a calm, breathing line while there is time before boarding; a thick red line beating fast when it
  * is time to board; a thin, slow green flow while the ride is on time; amber and more restless when it is late;
  * short steps like footprints while walking, quicker and orange when the change is tight; a jagged, flickering
- * line when something broke; a wave that calms down and lands on the destination; a still dashed line when the
+ * line when something broke; a wave that calms down and lands on the destination; a still, faded line when the
  * companion is paused. Every change of mood springs (thickness, height, colour), the phase never jumps.
  */
 
@@ -105,7 +104,7 @@ private data class WaveLook(val color: Color, val thickness: Dp, val amplitude: 
         // Long, calm waves that flatten into the destination.
         WaveMood.ARRIVING -> WaveLook(green, 3.dp, 3.5.dp, 56.dp, 5f, .10f, WavePattern.SMOOTH, tr("Gleich am Ziel"), .3f, 5.5f, .3f)
         WaveMood.DISRUPTED -> WaveLook(red, 3.5.dp, 4.5.dp, 22.dp, 2.4f, .16f, WavePattern.JAGGED, tr("Störung"), .3f, 1.7f, .5f)
-        // A still, dashed wave: nothing moves while the companion rests.
+        // A still, faded wave: nothing moves while the companion rests.
         WaveMood.PAUSED -> WaveLook(s.onSurfaceVariant, 2.dp, 2.dp, 44.dp, 16f, 0f, WavePattern.STILL, tr("Pausiert"), 0f, 6f, 0f)
     }
 }
@@ -205,20 +204,14 @@ private fun waveShape(x: Float, wavelength: Float, phase: Float, drift: Float, j
         while (x < stop) { if (x == 0f) path.moveTo(x, yAt(x)) else path.lineTo(x, yAt(x)); x += step }
         path.lineTo(stop, yAt(stop))
         val flicker = if (jagged) .75f + .25f * sin(t * 9f) * sin(t * 2.3f) else 1f
-        val effect = when (pattern) {
-            // Steps like footprints, moving forward with the walk.
-            WavePattern.STEPS -> PathEffect.dashPathEffect(floatArrayOf(width * 2.2f, width * 1.6f), -phase.floatValue / (2f * PI.toFloat()) * lambda)
-            WavePattern.STILL -> PathEffect.dashPathEffect(floatArrayOf(width * 3f, width * 2f), 0f)
-            else -> null
-        }
+        // Build 139: no dashes in any mood (walking "footprints" and the paused dashes ran wild on some devices).
+        // The whole way is a faded, unbroken track; the travelled part fills in like a loading bar.
         val head = stop * shown.coerceIn(0f, 1f)
-        // The remaining track stays visible at a lower weight in every mood.
-        drawPath(path, color.copy(alpha = .28f),
-            style = Stroke(width * .75f, cap = StrokeCap.Round, pathEffect = effect))
+        drawPath(path, color.copy(alpha = .22f), style = Stroke(width * .75f, cap = StrokeCap.Round))
         if (head > 0f) clipRect(right = head) {
             if (glow > 0f) drawPath(path, color.copy(alpha = glow * flicker * (1f + .5f * breath * b).coerceAtLeast(.3f)),
                 style = Stroke(width * 3.2f, cap = StrokeCap.Round))
-            drawPath(path, color.copy(alpha = flicker), style = Stroke(width, cap = StrokeCap.Round, pathEffect = effect))
+            drawPath(path, color.copy(alpha = flicker), style = Stroke(width, cap = StrokeCap.Round))
         }
         drawCircle(if (head == stop) color else track.copy(alpha = .45f), 3.dp.toPx(), Offset(stop, cy))
         // The dot: on the wave, where the journey stands now.

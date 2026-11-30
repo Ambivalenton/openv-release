@@ -191,7 +191,7 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
     // The tones are worked out for the design a change is heading for and blend like the
     // rest of the app; worked out from the half-blended palette they jumped twice during a change.
     val target=dev.ambivalenton.openv.ui.theme.LocalThemeTargetScheme.current ?: scheme
-    val targetLang=target.languageInk(lang.language,lang.quiet,lang.floating)
+    val targetLang=target.languageInk(lang.language,lang.quiet,lang.floating,lang.pane)
     val targetBg=if(xp)target.primary else with(targetLang) {fill(target.surfaceContainerHigh)}
     val tones=blendedCapsuleTones(rememberCapsuleTones(tabs.size,targetBg,target).takeIf {capsuleFill(targetLang,target)==target.primaryContainer}
         ?: rememberDestinationTones(tabs.size,targetBg,lang.language,grey,target),!quiet)
