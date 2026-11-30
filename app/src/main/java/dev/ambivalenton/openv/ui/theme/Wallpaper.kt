@@ -224,7 +224,11 @@ internal fun DrawScope.drawWallpaperLook(
     artwork: WallpaperMotifArtwork?,
     motifOffset: Float,
 ) {
-    if (artwork == null) drawRect(ground)
+    if (look is WallpaperLook.Motif && artwork != null) {
+        artwork.draw(this, motifOffset, look.veil)
+        return
+    }
+    drawRect(ground)
     when (look) {
         is WallpaperLook.Plain -> return
         is WallpaperLook.Solid -> drawRect(look.color)
@@ -232,7 +236,7 @@ internal fun DrawScope.drawWallpaperLook(
         is WallpaperLook.Picture -> drawPicture(look.bitmap, drift)
         is WallpaperLook.Field -> drawImage(look.bitmap, IntOffset.Zero, IntSize(look.bitmap.width, look.bitmap.height), IntOffset.Zero,
             IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
-        is WallpaperLook.Motif -> artwork?.draw(this, motifOffset)
+        is WallpaperLook.Motif -> Unit
     }
     if (look.veil > 0f) drawRect(ground.copy(alpha = look.veil))
 }

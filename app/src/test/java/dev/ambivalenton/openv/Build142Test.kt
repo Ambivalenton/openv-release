@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -85,18 +86,21 @@ class Build142LogicTest {
         assertNull(wallpaperMotif("missing"))
     }
 
-    @Test fun everyMotifMovesAndCoversTheViewportWithReadableColours() {
-        val palettes = listOf(
-            Triple(Color(0xFF17171E), Color(0xFFEEEEF3), Size(180f, 340f)),
-            Triple(Color(0xFFF7F3ED), Color(0xFF605B59), Size(270f, 154f)),
-        )
-        for (motif in wallpaperMotifs) for ((ground, foreground, size) in palettes) {
-            val artwork = createWallpaperMotifArtwork(motif, size, ground, foreground)
+    @Test fun everyMotifKeepsItsOwnToneAndReadableColoursOnBothAppThemes() {
+        val sourceThemes = listOf(AppTheme.CLASSIC_LIGHT to Size(180f, 340f), AppTheme.TUBE_RAIN to Size(270f, 154f))
+        val previews = System.getenv("OPENV_SHOTS") != null
+        assertTrue(wallpaperMotifs.count { it.ground.luminance() > .55f } >= 20)
+        assertTrue(wallpaperMotifs.count { it.ground.luminance() < .15f } >= 15)
+        for (motif in wallpaperMotifs) for ((theme, size) in sourceThemes) {
+            val scheme = motifPresentationScheme(appThemeScheme(theme), theme, motif)
+            assertEquals(motif.id, motif.dark, scheme.background.luminance() < .3f)
+            assertTrue(motif.id, contrastRatio(scheme.onBackground, motif.ground) >= 5.2)
+            val artwork = createWallpaperMotifArtwork(motif, size, scheme.onBackground)
             val width = size.width.toInt()
             val height = size.height.toInt()
             val left = draw(width, height) { artwork.draw(this, -1f) }
             val right = draw(width, height) { artwork.draw(this, 1f) }
-            val textLuminance = foreground.luminance()
+            val textLuminance = scheme.onBackground.luminance()
             var changed = 0
             for (y in 0 until height step 3) for (x in 0 until width step 3) {
                 val leftPixel = left.getPixel(x, y)
@@ -106,12 +110,11 @@ class Build142LogicTest {
                 assertReadablePixel(motif.id, rightPixel, textLuminance)
             }
             assertTrue("${motif.id} does not move: $changed", changed > 100)
-            if (width < height && System.getenv("OPENV_SHOTS") != null) {
+            if (width < height && previews) {
                 val preview = draw(width, height) {
-                    artwork.draw(this, 0f)
-                    drawRect(ground.copy(alpha = WALLPAPER_DEFAULT_VEIL))
+                    createWallpaperMotifArtwork(motif, size).draw(this, 0f, WALLPAPER_DEFAULT_VEIL)
                 }
-                val file = File("../audit/b143/motifs/${motif.id}.png")
+                val file = File("../audit/b145/motifs/${motif.id}.png")
                 file.parentFile?.mkdirs()
                 file.outputStream().use { preview.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
@@ -193,10 +196,13 @@ class Build142UiTest {
     @Test fun theBackgroundChooserWorks() {
         compose.mainClock.autoAdvance = false
         var settings by mutableStateOf(AppSettings(appTheme = AppTheme.TUBE_RAIN))
+        var paletteIsDark = false
         compose.setContent {
-            OpenVTheme(settings) {
-                val stage = rememberWallpaperStage(settings.wallpaper, false)
-                CompositionLocalProvider(LocalWallpaperStage provides stage, LocalAppOverlay provides remember { AppOverlayState() }) {
+            val stage = rememberWallpaperStage(settings.wallpaper, false)
+            OpenVTheme(settings, wallpaperStage = stage) {
+                val dark = MaterialTheme.colorScheme.background.luminance() < .3f
+                SideEffect { paletteIsDark = dark }
+                CompositionLocalProvider(LocalAppOverlay provides remember { AppOverlayState() }) {
                     AppOverlayHost(LocalAppOverlay.current!!, Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().appThemeBackground(capture = true)) {
                             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -226,6 +232,7 @@ class Build142UiTest {
         compose.onNodeWithTag("wallpaper-motif-violet-afterimage").performClick(); settle()
         assertEquals(WallpaperKind.MOTIF, settings.wallpaper.kind)
         assertEquals("violet-afterimage", settings.wallpaper.motif)
+        assertTrue(paletteIsDark)
         save("motif")
         compose.onNodeWithTag("wallpaper-motifs-all").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
         compose.onNodeWithTag("wallpaper-motif-sheet").assertExists()
@@ -233,5 +240,8 @@ class Build142UiTest {
         compose.onNodeWithTag("motif-paper-moon").performClick(); settle()
         assertEquals("paper-moon", settings.wallpaper.motif)
         compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
+        assertFalse(paletteIsDark)
+        compose.onNodeWithTag("wallpaper-tab-design").performClick(); settle()
+        assertTrue(paletteIsDark)
     }
 }

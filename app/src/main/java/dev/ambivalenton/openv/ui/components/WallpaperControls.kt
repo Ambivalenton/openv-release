@@ -362,17 +362,11 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
         .testTag(tag), content = content)
 }
 
-/** The same artwork, palette and veil as the applied background. */
+/** The motif's own palette is visible even when the rest of the app uses the opposite tone. */
 @Composable private fun MotifThumb(motif: WallpaperMotif, veil: Float, modifier: Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val ground = scheme.background
-    val foreground = scheme.onBackground
     Spacer(modifier.drawWithCache {
-        val artwork = createWallpaperMotifArtwork(motif, size, ground, foreground)
-        onDrawBehind {
-            artwork.draw(this, pageOffset = 0f)
-            if (veil > 0f) drawRect(ground.copy(alpha = veil))
-        }
+        val artwork = createWallpaperMotifArtwork(motif, size)
+        onDrawBehind { artwork.draw(this, pageOffset = 0f, veil = veil) }
     })
 }
 

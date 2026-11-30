@@ -190,7 +190,9 @@ class MainActivity : ComponentActivity() {
             // 2.8: a random start theme lives only in this session; the rainbow accents only on screen.
             val sessionTheme by dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle()
             val shownSettings = ui.store.settings.withSessionTheme(sessionTheme)
-            OpenVTheme(shownSettings) {
+            val wallpaperQuiet = shownSettings.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
+            val wallpaper = dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(shownSettings.wallpaper, wallpaperQuiet)
+            OpenVTheme(shownSettings, wallpaperStage = wallpaper.takeIf { ui.storageError == null && !needsFirstLaunchSetup(ui.store) }) {
             dev.ambivalenton.openv.ui.theme.RainbowAccents(shownSettings.rainbowMode && !shownSettings.monochrome) {
                 val dark = MaterialTheme.colorScheme.background.luminance() < .3f
                 SideEffect {
@@ -1013,12 +1015,9 @@ private fun OpenVNavigation(
     val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift)
     val frostChrome=frost.supported && frostTheme?.frostedChrome==true &&
         frostVisuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
-    // Build 141: the background the person chose behind the main screen (a change spreads like a liquid).
-    val wallpaper=dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(ui.store.settings.wallpaper,wallpaperQuiet)
     CompositionLocalProvider(LocalNavigationClearance provides clearance,
         dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage,
-        dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost,
-        dev.ambivalenton.openv.ui.theme.LocalWallpaperStage provides wallpaper) {
+        dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost) {
     Box(Modifier.fillMaxSize().appThemeBackground().imePadding().testTag("floating-navigation-root")) {
     AppOverlayHost(overlays,Modifier.fillMaxSize().frostPagesCapture(frost.takeIf {frostChrome}),modalBottomPadding=modalClearance,
         foreground={

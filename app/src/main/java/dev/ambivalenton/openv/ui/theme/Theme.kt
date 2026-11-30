@@ -10,8 +10,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -149,6 +152,28 @@ fun resolveColorScheme(context: Context, settings: AppSettings, systemDark: Bool
     else scheme
 }
 
+/** Pair the motif's ground with readable UI roles while keeping the design's accent hue and shapes. */
+internal fun motifPresentationScheme(base: ColorScheme, theme: AppTheme?, motif: WallpaperMotif): ColorScheme {
+    val compatible = motif.dark == (base.background.luminance() < .3f) &&
+        contrastRatio(base.onBackground, motif.ground) >= 5.2 &&
+        contrastRatio(base.onSurface, motif.ground) >= 5.2 &&
+        contrastRatio(base.onSurfaceVariant, motif.ground) >= 4.6 &&
+        contrastRatio(base.primary, motif.ground) >= 4.5
+    if (compatible) return base
+
+    fun Color.argb() = toArgb().toLong() and 0xffffffffL
+    val fallback = seedColorScheme(base.primary.argb(), motif.dark)
+    if (theme == null) {
+        val accent = Color(readableForeground(fallback.primary.argb(), motif.ground.argb()))
+        return fallback.copy(background = motif.ground, onBackground = motif.previewInk,
+            primary = accent, onPrimary = contrastContentColor(accent))
+    }
+    val surface = lerp(motif.ground, fallback.surfaceContainer, .76f)
+    val colors = AppThemeColors(motif.ground.argb(), surface.argb(), fallback.primary.argb(),
+        fallback.secondary.argb(), motif.previewInk.argb())
+    return appThemeScheme(theme, colors, dark = motif.dark)
+}
+
 /** The colours a running design blend is heading for (equal to the shown ones at rest).
  * Colours derived from the scheme by thresholds (the capsules of the navigation) are computed from
  * this target and blended with [themeBlendSpec], so they move with the rest instead of jumping. */
@@ -160,14 +185,25 @@ fun themeBlendSpec(enabled:Boolean)=androidx.compose.animation.core.tween<Color>
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class,ExperimentalMaterial3Api::class)
 @Composable
-fun OpenVTheme(settings: AppSettings = AppSettings(), content: @Composable () -> Unit) {
+fun OpenVTheme(
+    settings: AppSettings = AppSettings(),
+    wallpaperStage: WallpaperStage? = null,
+    content: @Composable () -> Unit,
+) {
     MonochromeWindowEffect(settings.monochrome)
     val visuals=AppVisuals(settings.appTheme,settings.readability,appFontFamily(settings.fontId),
         themeFontFamily(settings.appTheme?.headFace),themeFontFamily(settings.appTheme?.bodyFace))
     val baseScheme=resolveColorScheme(LocalContext.current,settings,isSystemInDarkTheme())
-    val targetScheme=if(settings.readability.contrast==AppContrast.HIGH) highContrastScheme(baseScheme) else baseScheme
-    // A change of design (e.g. "Tag & Nacht") blends the colours instead of jumping.
-    val scheme=animatedColorScheme(targetScheme,!settings.reduceMotion)
+    val highContrast = settings.readability.contrast == AppContrast.HIGH
+    val motif = (wallpaperStage?.current as? WallpaperLook.Motif)?.takeUnless { highContrast }
+        ?.let { wallpaperMotif(it.id) }
+    val targetScheme = when {
+        highContrast -> highContrastScheme(baseScheme)
+        motif != null -> motifPresentationScheme(baseScheme, settings.appTheme, motif)
+        else -> baseScheme
+    }
+    // A change between light and dark motifs switches foreground and background on the same frame.
+    val scheme = key(motif?.dark) { animatedColorScheme(targetScheme, !settings.reduceMotion) }
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = if(settings.reduceMotion) dev.ambivalenton.openv.ui.components.QuietMaterialMotion else MotionScheme.expressive(),
@@ -182,6 +218,7 @@ fun OpenVTheme(settings: AppSettings = AppSettings(), content: @Composable () ->
         content = {
             CompositionLocalProvider(
                 LocalThemeTargetScheme provides targetScheme,
+                LocalWallpaperStage provides (wallpaperStage ?: LocalWallpaperStage.current),
                 LocalAppSettings provides settings,
                 LocalRippleConfiguration provides if(settings.reduceMotion) null else LocalRippleConfiguration.current,
                 androidx.compose.material3.LocalContentColor provides scheme.onBackground,

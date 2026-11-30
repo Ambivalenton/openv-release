@@ -23,43 +23,44 @@ import kotlin.math.sin
 internal typealias MotifLayer = DrawScope.() -> Unit
 
 internal class WallpaperMotifArtwork(
-    private val ground: MotifLayer,
+    private val ground: Color,
+    private val backdrop: MotifLayer,
     private val air: MotifLayer,
     private val subject: MotifLayer,
     private val detail: MotifLayer,
 ) {
-    fun draw(scope: DrawScope, pageOffset: Float) = with(scope) {
+    fun draw(scope: DrawScope, pageOffset: Float, veil: Float = 0f) = with(scope) {
         // With three tabs, -1…1 puts the neutral composition on the middle page.
         // Only the artwork moves. The ground always covers the entire viewport.
         val direction = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
         val drift = pageOffset.coerceIn(-1f, 1f) * minOf(size.width, size.height * .8f) * direction
-        ground()
+        backdrop()
         translate(left = -.027f * drift, top = .006f * drift, block = air)
         translate(left = -.072f * drift, top = -.010f * drift, block = subject)
         translate(left = -.120f * drift, top = -.018f * drift, block = detail)
+        if (veil > 0f) drawRect(ground.copy(alpha = veil))
     }
 }
 
 internal fun createWallpaperMotifArtwork(
     motif: WallpaperMotif,
     size: Size,
-    ground: Color,
-    foreground: Color,
-): WallpaperMotifArtwork = MotifArtboard(motif, size, ground, foreground).build()
+    foreground: Color = motif.previewInk,
+): WallpaperMotifArtwork = MotifArtboard(motif, size, foreground).build()
 
 /** Builds paths, brushes and marks once per viewport and palette. Blur comes from graduated light falloffs. */
 private class MotifArtboard(
     private val motif: WallpaperMotif,
     size: Size,
-    private val ground: Color,
     private val foreground: Color,
 ) {
+    private val ground = motif.ground
     private val width = size.width
     private val height = size.height
     private val unit = minOf(width, height * .78f).coerceAtLeast(1f)
     private val focus = Offset(width * motif.focus.x, height * motif.focus.y)
     private val lean = motif.lean
-    private val dark = ground.luminance() < .32f
+    private val dark = motif.dark
     private val groundContrast = contrast(ground, foreground)
     private val air = mutableListOf<MotifLayer>()
     private val subject = mutableListOf<MotifLayer>()
@@ -93,6 +94,7 @@ private class MotifArtboard(
         }
         // List iteration in drawing needs neither geometry construction nor a temporary layer bitmap.
         return WallpaperMotifArtwork(
+            ground,
             { drawRect(backdrop) },
             { for (index in air.indices) air[index]() },
             { for (index in subject.indices) subject[index]() },
@@ -107,7 +109,7 @@ private class MotifArtboard(
     }
 
     private fun tone(pigment: Color, strength: Float): Color {
-        val amount = (strength * motif.intensity * if (dark) .88f else 1f).coerceIn(0f, 1f)
+        val amount = (strength * motif.intensity).coerceIn(0f, 1f)
         val requested = lerp(ground, pigment, amount)
         // A small margin absorbs 8-bit channel rounding and interpolated paint at layer edges.
         val floor = minOf(4.6f, groundContrast)
@@ -231,14 +233,27 @@ private class MotifArtboard(
                 center - Offset(radius, radius), center + Offset(radius, radius),
             )
             val stroke = Stroke(unit * .0032f)
+            val glass = motif.group == AppThemeGroup.GLASS
+            val rimBounds = Size(radius * 1.86f, radius * 1.86f)
+            val rimStart = center - Offset(radius * .93f, radius * .93f)
+            val rimGlint = Brush.linearGradient(
+                listOf(tone(edgeLight, .82f), tone(motif.accent, .85f).copy(alpha = 0f)),
+                start = center - Offset(radius, radius), end = center + Offset(radius, radius * .3f),
+            )
             return {
                 scale(1f, stretch, pivot = center) {
                     drawCircle(fill, radius, center, alpha = .84f)
                     drawCircle(edge, radius, center, alpha = .83f, style = stroke)
+                    if (glass) drawArc(rimGlint, 194f, 144f, false, rimStart, rimBounds, style = stroke)
                 }
             }
         }
         subject += glow(point(.10f * side, .27f), .70f, .55f, tone(motif.color, .45f), .88f)
+        if (motif.group == AppThemeGroup.SOFT_RELIEF || motif.group == AppThemeGroup.CLAY) {
+            val shadow = tone(if (dark) Color.Black else Color(0xFF826A63), .48f)
+            subject += glow(point(.22f * side, .42f), .70f, .43f, shadow, .67f)
+            air += glow(point(-.30f * side, -.40f), .54f, .96f, tone(edgeLight, .82f), .68f)
+        }
         subject += lens(point(.13f * side, -.05f), .54f, 1f + .24f * lean, motif.color)
         detail += lens(point(-.40f * side, .41f + .14f * lean), if (motif.group == AppThemeGroup.PLAY) .29f else .20f, 1.06f, motif.accent)
         detail += glow(point(.55f * side, -.64f), .28f, .89f, tone(motif.accent, .52f), .75f)
@@ -302,6 +317,10 @@ private class MotifArtboard(
             val node = if (index == 1) point(.55f, y - .25f - bend) else point(-.82f - index * .14f, y + .42f)
             val outline = tone(rgb, .85f)
             val center = tone(edgeLight, .40f)
+            if (motif.group == AppThemeGroup.TRAILS) {
+                val bloom = glow(node, .21f, .84f, outline, .62f)
+                layer += bloom
+            }
             layer += {
                 drawCircle(outline, unit * if (index == 1) .018f else .012f, node)
                 drawCircle(center, unit * if (index == 1) .010f else .006f, node)
@@ -394,6 +413,17 @@ private class MotifArtboard(
             }
         }
         detail += glow(center + Offset(-side * unit * .34f, -unit * .30f), .48f, .55f, tone(motif.accent, .63f), .76f)
+        if (motif.group == AppThemeGroup.ORNATE) {
+            val reach = .65f * unit
+            val edge = Brush.linearGradient(
+                listOf(tone(motif.color, .8f).copy(alpha = 0f), tone(motif.accent, .85f), tone(edgeLight, .73f).copy(alpha = 0f)),
+                start = center - Offset(reach, reach), end = center + Offset(reach, -reach * .2f),
+            )
+            val top = center - Offset(reach, reach * .91f)
+            val frame = Size(reach * 2f, reach * 1.82f)
+            val stroke = Stroke(unit * .0045f, cap = StrokeCap.Round)
+            detail += { drawArc(edge, angle - 77f, 117f, false, top, frame, style = stroke) }
+        }
     }
 
     private fun orbits() {
@@ -417,6 +447,20 @@ private class MotifArtboard(
             layer += rim(curve, color.copy(alpha = .80f), if (index == 2) .0065f else .0023f)
         }
         subject += glow(center, .33f, 1f, tone(motif.color, .70f), .85f)
+        if (motif.group == AppThemeGroup.COSMOS) {
+            val horizon = point(.05f * side, .39f)
+            val radius = .43f * unit
+            val dusk = Brush.linearGradient(
+                listOf(tone(motif.accent, .74f), tone(motif.color, .52f), ground),
+                start = horizon - Offset(radius, radius), end = horizon + Offset(radius, radius * .9f),
+            )
+            val rim = tone(motif.accent, .68f).copy(alpha = .73f)
+            val edge = Stroke(unit * .0028f)
+            detail += {
+                drawCircle(dusk, radius, horizon)
+                drawArc(rim, 192f, 136f, false, horizon - Offset(radius, radius), Size(radius * 2f, radius * 2f), style = edge)
+            }
+        }
         val planet = point(-side * .31f, -.31f)
         val spark = tone(motif.accent, .77f)
         detail += glow(planet, .143f, .93f, spark, .78f)

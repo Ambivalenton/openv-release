@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.ui.components.*
 import dev.ambivalenton.openv.ui.screens.OverviewStoryText
@@ -166,11 +167,41 @@ class Build141UiTest {
             AppTheme.TRAIL_SUN, AppTheme.SATIN_EMBER, AppTheme.NORDIC_ICE)) {
             compose.runOnIdle { theme = next }
             repeat(3) { compose.mainClock.advanceTimeBy(1_200); compose.waitForIdle() }
-            // One readable text: halo and contour are hidden from TalkBack.
+            // The inline time is announced in the sentence once.
             assertEquals(1, compose.onAllNodesWithText("13:18 Uhr", substring = true).fetchSemanticsNodes().size)
             save(snapshot(), "trail-${next.name.lowercase()}")
         }
     }
 
-    /** Build 142: the chooser moved to Build142UiTest (switch, colour-field studio, motifs). */
+    @Test fun overviewClocksKeepTheirSpacingWhenTheSentenceWraps() {
+        val twoClocks = listOf(
+            OverviewTextPart("13:18 Uhr", OverviewEmphasis.TIME),
+            OverviewTextPart(" "),
+            OverviewTextPart("14:00 Uhr", OverviewEmphasis.TIME),
+        )
+        var lineWidth by mutableStateOf(340.dp)
+        compose.setContent {
+            OpenVTheme(AppSettings(appTheme = AppTheme.SATIN_EMBER, quietMode = true)) {
+                val scheme = MaterialTheme.colorScheme
+                val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 25.sp, lineHeight = 38.sp)
+                OverviewStoryText(overviewAnnotatedString(twoClocks, scheme.primary, baseSize = 25.sp),
+                    twoClocks, style, scheme.onSurface, Modifier.width(lineWidth).testTag("overview-clock-story"))
+            }
+        }
+        fun bounds(index: Int) = compose.onNodeWithTag("overview-time-$index", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val first = bounds(0)
+        val second = bounds(1)
+        assertTrue(second.left >= first.right)
+        assertEquals(first.top, second.top, 1f)
+
+        compose.runOnIdle { lineWidth = 155.dp }
+        assertTrue(bounds(1).top >= bounds(0).bottom)
+        assertEquals(1, compose.onAllNodesWithText("13:18 Uhr 14:00 Uhr").fetchSemanticsNodes().size)
+        save(snapshot(), "overview-clocks-narrow")
+
+        compose.runOnIdle { lineWidth = 74.dp }
+        compose.onNodeWithTag("overview-time-0", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("13:18 Uhr 14:00 Uhr").assertExists()
+    }
 }

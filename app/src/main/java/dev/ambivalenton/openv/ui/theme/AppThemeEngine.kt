@@ -60,12 +60,12 @@ fun AppVisuals.surfaceShape(size:Dp):Shape =
 @Composable fun appCorner(size: Dp)=LocalAppVisuals.current.corner(size)
 @Composable fun appSurfaceShape(size: Dp)=LocalAppVisuals.current.surfaceShape(size)
 
-fun appThemeScheme(theme: AppTheme,colors:AppThemeColors=theme.defaultColors()): ColorScheme {
+fun appThemeScheme(theme: AppTheme,colors:AppThemeColors=theme.defaultColors(),dark:Boolean=theme.dark): ColorScheme {
     val bg=Color(colors.background);val surface=Color(colors.surface)
     val foreground=Color(readableForeground(colors.text,colors.background))
     fun legible(value: Long,on: Color)=Color(readableForeground(value,on.toArgb().toLong() and 0xffffffffL))
     val primary=legible(colors.accent,bg);val secondary=legible(colors.secondary,bg)
-    val base=if(theme.dark) darkColorScheme() else lightColorScheme()
+    val base=if(dark) darkColorScheme() else lightColorScheme()
     fun container(accent: Color)=if(theme==AppTheme.AMOLED_BLACK && colors==theme.defaultColors()) Color.Black else lerp(surface,accent,.12f)
     val pc=if(theme==AppTheme.OS_WIN_XP)Color(toneColor(colors.secondary,43.0))else if(theme==AppTheme.BUBBLEGUM && colors==theme.defaultColors()) Color(0xFFF5D9E9) else container(primary)
     val sc=if(theme==AppTheme.BUBBLEGUM && colors==theme.defaultColors()) Color(0xFFD4F3E5) else container(secondary)
@@ -142,12 +142,14 @@ fun appTypography(visuals: AppVisuals): Typography {
     return (if(frost!=null) onGloballyPositioned {frost.backdropOrigin=it.positionInRoot()} else this).drawWithCache {
         val now=stage?.current
         val before=stage?.previous
-        fun artwork(look: WallpaperLook?) = (look as? WallpaperLook.Motif)?.let { wallpaperMotif(it.id) }?.let {
-            createWallpaperMotifArtwork(it, size, bg, foreground)
-        }
-        val currentArt=artwork(now)
-        val previousArt=artwork(before)
-        val canSpread=before?.key != now?.key
+        val currentMotif = (now as? WallpaperLook.Motif)?.let { wallpaperMotif(it.id) }
+        val previousMotif = (before as? WallpaperLook.Motif)?.let { wallpaperMotif(it.id) }
+        val currentArt = currentMotif?.let { createWallpaperMotifArtwork(it, size, foreground) }
+        // Adjacent frames must never place a bright text colour over an earlier light motif, or vice versa.
+        val canSpread = before?.key != now?.key &&
+            (previousMotif == null || contrastRatio(previousMotif.ground, foreground) >= 5.2) &&
+            (currentMotif == null || before !is WallpaperLook.Picture && before !is WallpaperLook.Field)
+        val previousArt = previousMotif?.takeIf { canSpread }?.let { createWallpaperMotifArtwork(it, size, foreground) }
         val followsPager = capture && !quiet && (currentArt!=null || previousArt!=null ||
             now is WallpaperLook.Picture || before is WallpaperLook.Picture ||
             languageBackdrop && theme.glassField.drifts)

@@ -106,7 +106,6 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
         else listOf(OverviewTextPart(if(entry.loading)tr("Die nächste Verbindung zu ")else tr("Für dein Ziel ")),
             OverviewTextPart(entry.favorite.label,OverviewEmphasis.PLACE),OverviewTextPart(if(entry.loading)tr(" wird gesucht …")else tr(" ist noch keine Verbindung verfügbar.")))
     val highlights=overviewFavoriteHighlights(entry.favorite.accentSeed)
-    // Build 141: the preview reads like the overview (contour, capsules, halo).
     val previewText=overviewAnnotatedString(parts,highlights.original,baseSize=size,mutedAccent=highlights.tonal,originAccent=overviewFavoriteHighlights(if(entry.favorite.counterpole!=null)entry.favorite.originAccentSeed else entry.favorite.accentSeed).original)
     OverviewStoryText(previewText,parts,MaterialTheme.typography.bodyLarge.copy(fontSize=size,lineHeight=OVERVIEW_LINE_HEIGHT*app.readability.normalized().textScale),
         MaterialTheme.colorScheme.onSurface,Modifier.fillMaxWidth().testTag("overview-preview-paragraph"))

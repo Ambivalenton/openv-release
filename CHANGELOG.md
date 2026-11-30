@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.3] (145) · 2026-11-30
+
+- Alle 49 Motive haben eigene Grundpaletten. Die Galerie mischt helle Papiertöne, neutrales Stein- und Linsenglas, kräftige Farbkompositionen und tiefe Nachttöne. Text und Flächen passen sich der Helligkeit des gewählten Motivs an.
+- Flüssiger Opal, Blattgold und Ferne Umlaufbahn erhalten individuelle Lichtreflexe und zusätzliche Tiefe.
+- Übersicht: Uhrzeiten stehen in tonal gefüllten Kapseln mit eigenem Platz im Satz. Sie brechen als Einheit um. Ruhigere Hervorhebungen, klare Ziffern und ein luftiger Zeilenabstand erleichtern das Lesen.
+
 ## [1.2.2.2] (144) · 2026-11-30
 
 - Behoben: Eine neue Weichzeichnung des Hintergrundfotos wurde erst übernommen, nachdem der Schleier bewegt worden war. Sie erscheint jetzt sofort.

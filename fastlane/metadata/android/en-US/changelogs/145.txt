@@ -1,0 +1,4 @@
+• All 49 wallpapers have their own palette, ranging from bright and minimal to colourful and nocturnal.
+• Thumbnails show the motif’s real colours. Text and surfaces adapt to the motif’s light or dark tone when needed.
+• Added details for Liquid Opal, Gold Leaf and Distant Orbit.
+• Cleaner overview typography with inline time capsules.
