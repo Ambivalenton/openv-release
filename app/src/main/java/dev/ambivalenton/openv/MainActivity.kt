@@ -1005,7 +1005,7 @@ private fun OpenVNavigation(
     val frostVisuals=dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current
     val frostTheme=frostVisuals.theme
     val drifting=!quiet && frostTheme?.language==dev.ambivalenton.openv.data.model.DesignLanguage.GLASS &&
-        frostTheme.glassField.drifts || ui.store.settings.wallpaper.hasImage && !quiet
+        frostTheme.glassField.drifts || (ui.store.settings.wallpaper.hasImage || ui.store.settings.wallpaper.kind==dev.ambivalenton.openv.data.model.WallpaperKind.MOTIF) && !quiet
     val frostDrift=remember(homePager,drifting) {
         if(drifting) derivedStateOf {homePager.currentPage+homePager.currentPageOffsetFraction} else mutableFloatStateOf(0f)
     }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.data.model
 import dev.ambivalenton.openv.localization.tr
-enum class AppThemeGroup(private val titleKey:String,private val descriptionKey:String) {
+enum class AppThemeGroup(val titleKey:String,private val descriptionKey:String) {
     COSMOS("Kosmos & Forschung","Sternkarten, Spektren und Messkurven zwischen Observatorium und Labor."),
     MINERALS("Minerale & Metalle","Kristallschliff, Achatadern und gebürstetes Metall mit eigenem Materialgefühl."),
     TEXTILES("Textil & Muster","Gewebte Raster, Sashiko-Stiche und kräftige Stoffmuster zwischen Leinen und Denim."),
@@ -29,9 +29,11 @@ enum class AppThemeGroup(private val titleKey:String,private val descriptionKey:
     SOFT("Weich & taktil","Soft UI und Clay: erhabene Flächen, weiche Schatten und griffige runde Formen."),
     GLASS("Glas & Licht","Milch- und Klarglas über farbigem Licht: Morgeneis, Seeglas, Polarlicht, Prisma und Pfauenauge."),
     // Build 140: the app's own blur, used throughout.
-    FROST("Mattglas","Satiniertes Glas mit echter Unschärfe: Farben und Formen dahinter schimmern weich durch und ziehen beim Blättern federnd mit."),
+    FROST("Mattglas","Satiniertes Glas mit echter Unschärfe über weichen Farbverläufen; mit einem Foto oder Motiv unter „Hintergrund“ entfaltet es sich ganz."),
     // Build 141: long exposures behind frosted glass.
-    TRAILS("Lichtspuren","Langzeitbelichtungen hinter Mattglas: Lichtbahnen, Tunnellampen und Lichtkegel ziehen beim Blättern vorbei, die Karten tragen eine farbige Lichtkante."),
+    TRAILS("Lichtspuren","Glas mit farbiger Lichtkante über leuchtenden Verläufen; Lichtbahnen, Tunnellampen und Lichtkegel liegen als Motive unter „Hintergrund“ bereit."),
+    // Build 142: tubes of light.
+    NEON("Neon","Leuchtröhren in satten Farben: zweifarbige Lichtkanten, weiches Glühen und tiefe Nächte – dazu ein heller Textmarker."),
     BOLD("Raster & Grundform","Bauhaus, Swiss Style und Industrie: Grundformen, strenge Raster, Signalfarben und schwere Grotesk."),
     NATURE("Natur & Weite","Organische Blattformen, Leuchtkanten und ein weiter Horizont in Naturfarben."),
     PAPER("Papier & Satz","Editorial-Satz, feine Regeln, Tinte und geschichtete Papierlagen."),
@@ -82,6 +84,7 @@ internal val languageGroupMembers:Map<AppThemeGroup,List<AppTheme>> = mapOf(
         AppTheme.SATIN_ABYSS),
     AppThemeGroup.TRAILS to listOf(AppTheme.TRAIL_NIGHT,AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_STAGE,AppTheme.TRAIL_MORNING,AppTheme.TRAIL_HALL,
         AppTheme.TRAIL_SUN),
+    AppThemeGroup.NEON to listOf(AppTheme.TUBE_RAIN,AppTheme.TUBE_ACID,AppTheme.TUBE_DUSK,AppTheme.TUBE_ICE,AppTheme.TUBE_BAR,AppTheme.TUBE_MARKER),
     AppThemeGroup.BOLD to listOf(AppTheme.BAUHAUS,AppTheme.SWISS_METRO,AppTheme.TERRACOTTA,AppTheme.INDUSTRIAL),
     AppThemeGroup.NATURE to listOf(AppTheme.FOREST,AppTheme.BOTANICAL,AppTheme.CLAY_MOSAIC,AppTheme.SUNSET_POSTCARD,AppTheme.FIREFLY_NIGHT),
     AppThemeGroup.PAPER to listOf(AppTheme.PARCHMENT,AppTheme.PAPER_CUT,AppTheme.KRAFT_STUDIO,AppTheme.INK_WASH,AppTheme.NEWSPRINT,
@@ -126,7 +129,7 @@ enum class DesignSection(private val titleKey:String,private val descriptionKey:
     QUIET("Schlicht & klar","Ruhige Flächen, viel Luft und nichts, was ablenkt.",
         listOf(AppThemeGroup.CLEAN,AppThemeGroup.TONAL,AppThemeGroup.OUTLINE,AppThemeGroup.JAPANDI,AppThemeGroup.BENTO)),
     MODERN("Modern & Material","Glas, Licht, Relief und weiche Formen von heute.",
-        listOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.TRAILS,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
+        listOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.TRAILS,AppThemeGroup.NEON,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
     BOLD("Kräftig & grafisch","Harte Kanten, starke Kontraste und große Gesten.",
         listOf(AppThemeGroup.NEO_BRUTAL,AppThemeGroup.COLOR_BLOCK,AppThemeGroup.BOLD,AppThemeGroup.PRINT,AppThemeGroup.ARCHITECTURE,AppThemeGroup.CITY)),
     PLAYFUL("Verspielt & fröhlich","Knete, Spielzeug, Tiere und viel Farbe.",

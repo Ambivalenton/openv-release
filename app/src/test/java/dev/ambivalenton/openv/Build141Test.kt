@@ -69,10 +69,10 @@ class Build141LogicTest {
         for (i in 1..8) paper = paper.showingPicture("wall-$i.jpg")
         assertEquals(WALLPAPER_MAX_PICTURES, paper.gallery.size)
         assertEquals("wall-8.jpg", paper.image); assertTrue(paper.hasImage)
-        // Switching to a gradient keeps the picture one tap away.
-        val gradient = paper.showingGradient(wallpaperGradients.first().colors)
-        assertEquals(WallpaperKind.GRADIENT, gradient.kind); assertTrue(gradient.active); assertFalse(gradient.hasImage)
-        assertEquals("wall-8.jpg", gradient.image)
+        // Switching to a colour field keeps the picture one tap away.
+        val field = paper.showingField(listOf(WallpaperDot(0, 0, 0xFF336699), WallpaperDot(5, 10, 0xFFFFCC00)), .5f)
+        assertEquals(WallpaperKind.COLOR, field.kind); assertTrue(field.active); assertFalse(field.hasImage)
+        assertEquals("wall-8.jpg", field.image)
         // Removing the picture on show brings the next one; the last one gone, the design's backdrop returns.
         assertEquals("wall-7.jpg", paper.withoutPicture("wall-8.jpg").image)
         var single = WallpaperSettings().showingPicture("wall-1.jpg").withoutPicture("wall-1.jpg")
@@ -172,47 +172,5 @@ class Build141UiTest {
         }
     }
 
-    /** The background chooser: tiles for the design, plain, colours, gradients and pictures; a gradient is chosen. */
-    @Test fun theBackgroundChooserSwitchesBackgrounds() {
-        compose.mainClock.autoAdvance = false
-        var settings by mutableStateOf(AppSettings(appTheme = AppTheme.SATIN_DAWN))
-        compose.setContent {
-            OpenVTheme(settings) {
-                val stage = rememberWallpaperStage(settings.wallpaper, false)
-                CompositionLocalProvider(LocalWallpaperStage provides stage) {
-                    Box(Modifier.fillMaxSize().appThemeBackground(capture = true)) {
-                        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                            WallpaperFrame(settings) { change -> settings = change(settings) }
-                            Spacer(Modifier.height(12.dp))
-                            dev.ambivalenton.openv.ui.screens.FavoriteSettingsContent(StoredState(settings = settings), {}, {}, { change -> settings = change(settings) }, { _, _ -> })
-                        }
-                    }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
-        compose.onNodeWithTag("wallpaper-design").assertIsSelected()
-        compose.onNodeWithTag("wallpaper-pick").assertExists()
-        save(snapshot(), "chooser-design")
-        compose.onNodeWithTag("wallpaper-gradient-Abendhimmel").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(16); compose.waitForIdle()
-        assertEquals(WallpaperKind.GRADIENT, settings.wallpaper.kind)
-        assertEquals(wallpaperGradients.first { it.nameKey == "Abendhimmel" }.colors, settings.wallpaper.gradient)
-        // Mid-way the new background spreads like a liquid …
-        compose.mainClock.advanceTimeBy(260); compose.waitForIdle()
-        save(snapshot(), "chooser-spreading")
-        // … and fills the screen when it has settled; the veil appears for it.
-        repeat(4) { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }
-        compose.onNodeWithTag("wallpaper-veil").assertExists()
-        compose.onNodeWithTag("wallpaper-gradient-Abendhimmel").assertIsSelected()
-        save(snapshot(), "chooser-gradient")
-        compose.onNodeWithTag("wallpaper-plain").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        repeat(4) { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }
-        assertEquals(WallpaperKind.PLAIN, settings.wallpaper.kind)
-        // The favourites' symbol size is the last frame of the favourites' settings.
-        compose.onNodeWithTag("favorite-icon-size").assertExists()
-        compose.onNodeWithTag("favorite-icon-size-slider").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(4f) }
-        repeat(2) { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }
-        compose.runOnIdle { assertEquals(favoriteIconScales.last(), settings.favoriteIconScale) }
-    }
+    /** Build 142: the chooser moved to Build142UiTest (switch, colour-field studio, motifs). */
 }

@@ -126,8 +126,7 @@ fun appTypography(visuals: AppVisuals): Typography {
     val bg=MaterialTheme.colorScheme.background
     val primary=MaterialTheme.colorScheme.primary
     val secondary=MaterialTheme.colorScheme.secondary
-    val textureInk=if(theme?.texture in setOf(ThemeTexture.CIRCUITS,ThemeTexture.ROUTES)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-    val languageBackdrop=theme!=null && theme.language!=DesignLanguage.MATERIAL && !theme.isOperatingSystem && !quiet && !highContrast
+    val languageBackdrop=theme!=null && theme.language==DesignLanguage.GLASS && !quiet && !highContrast
     // Build 141: the background the person chose replaces the design's backdrop on the main screen (not with high
     // contrast); a change spreads like a liquid (Wallpaper.kt).
     val stage=if(capture && !highContrast) LocalWallpaperStage.current else null
@@ -139,9 +138,8 @@ fun appTypography(visuals: AppVisuals): Typography {
         SideEffect {if(frost==null && source?.backdropReady==true) source.backdropReady=false}
     }
     val drift=LocalFrostSource.current?.drift?.takeIf {
-        !quiet && (chosen is WallpaperLook.Picture || chosen==null && languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts)}
+        !quiet && (chosen is WallpaperLook.Picture || chosen is WallpaperLook.Motif || chosen==null && languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts)}
     return (if(frost!=null) onGloballyPositioned {frost.backdropOrigin=it.positionInRoot()} else this).drawWithCache {
-        val backdrop=buildFullThemeBackdrop(theme?.texture,size)
         // Read here, so the drifting shapes are drawn (and blurred) again only while the pages move.
         val shift=drift?.value ?: 0f
         // The background on stage and, while a change spreads, the one before (read here: drawn again each frame of it).
@@ -149,45 +147,14 @@ fun appTypography(visuals: AppVisuals): Typography {
         val now=stage?.current
         val before=stage?.previous
         val from=stage?.spreadFrom
+        // Build 142: the design's own ground is colour and gradient only; its former motifs are choices under
+        // "Hintergrund" (ThemeMotifs.kt). With high contrast or reduced motion the ground stays plain.
         fun DrawScope.paintDesign() {
-        drawRect(bg)
-        if(theme?.isOperatingSystem==true){drawSystemWallpaper(theme,bg,primary,secondary);return}
-        // Design languages get one quiet backdrop at most – never a wallpaper pattern.
-        if(theme!=null && theme.language!=DesignLanguage.MATERIAL) {
-            if(!quiet && !highContrast) {
-                // Build 110: the collections keep their motif under the language's light (stars behind glass, plaid under seams).
-                if(theme.texture.name.startsWith("CATALOG_")) drawDecorativeThemeTexture(theme.texture,textureInk,backdrop,bg)
-                drawLanguageBackdrop(theme,bg,primary,secondary,shift)
-            }
-            return
+            drawRect(bg)
+            if(quiet || highContrast) return
+            drawThemeGround(theme,bg,primary,secondary,shift)
         }
-        // With "Hoher Textkontrast" no motif or texture runs behind text.
-        if(quiet || highContrast) return
-        if(theme!=null && drawSeasonalThemeArtwork(theme,textureInk))return
-        // Design languages carry one quiet signature (or none) instead of a wallpaper.
-        if(theme!=null && theme.themeLanguage!=ThemeLanguage.STANDARD){drawThemeLanguageBackdrop(theme,bg,primary,secondary);return}
-        if(theme!=null && theme.texture.ordinal>ThemeTexture.CONCRETE.ordinal) {
-            drawDecorativeThemeTexture(theme.texture,textureInk,backdrop,bg)
-            return
-        }
-        when(theme?.texture) {
-            ThemeTexture.GRID->{
-                val step=32.dp.toPx();val ink=textureInk.copy(alpha=.065f)
-                var x=0f;while(x<size.width){drawLine(ink,Offset(x,0f),Offset(x,size.height),1f);x+=step}
-                var y=0f;while(y<size.height){drawLine(ink,Offset(0f,y),Offset(size.width,y),1f);y+=step}
-            }
-            ThemeTexture.PAPER,ThemeTexture.CONCRETE->{
-                val ink=(if(theme.dark) Color.White else Color.Black).copy(alpha=.035f)
-                val step=8.dp.toPx();var y=3f;var row=0
-                while(y<size.height){var x=(row%3)*3f;while(x<size.width){drawCircle(ink,.65f,Offset(x,y));x+=step};y+=step;row++}
-            }
-            ThemeTexture.WOOD->{var y=0f;while(y<size.height){drawLine(Color(0xFFD8B878).copy(alpha=.055f),Offset(0f,y),Offset(size.width,y+12.dp.toPx()),1f);y+=10.dp.toPx()}}
-            ThemeTexture.GLASS->{drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha=.4f),Color.Transparent,Color(0xFF7DA6C4).copy(alpha=.08f))));
-                drawLine(Color.White.copy(alpha=.75f),Offset(1f,1f),Offset(size.width-1,1f),1f)}
-            else->Unit
-        }
-        }
-        fun DrawScope.paintLook(look:WallpaperLook?) {if(look==null) paintDesign() else drawWallpaperLook(look,bg,shift)}
+        fun DrawScope.paintLook(look:WallpaperLook?) {if(look==null) paintDesign() else drawWallpaperLook(look,bg,primary,secondary,shift)}
         fun DrawScope.paint() {
             if(stage==null || spread>=1f || before?.key==now?.key) {paintLook(now);return}
             paintLook(before)

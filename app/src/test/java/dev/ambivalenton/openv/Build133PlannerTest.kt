@@ -229,15 +229,20 @@ class Build133PlannerEditorTest {
 
     @Test fun aStopKeepsItsStayAndCanBeRemoved() {
         editor(listOf(PlannerPlace(1, essen), PlannerPlace(3, herne), PlannerPlace(2, bochum)))
-        compose.onNodeWithTag("planner-stay-1").performClick(); settle()
-        compose.onNodeWithTag("planner-stay-1-15").performClick(); settle()
+        // Build 142: the capsule opens in place; + and − step through the stays.
+        compose.onNodeWithTag("planner-stay-1").performClick(); compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        repeat(3) { compose.onNodeWithTag("planner-stay-more-1").performClick(); compose.waitForIdle() }
         assertEquals(15f, route[1].stayMinutes)
+        compose.onNodeWithText("15 Min").assertExists()
+        // After a short rest the capsule folds back and shows the stay.
+        compose.mainClock.advanceTimeBy(3_000); settle()
+        compose.onAllNodesWithTag("planner-stay-more-1").assertCountEquals(0)
         compose.onNodeWithText("15 Min Aufenthalt").assertExists()
-        // Build 137: after a quick choice the tray folds back; the tab opens it again for another stay.
-        compose.onAllNodesWithTag("planner-stay-minutes-1").assertCountEquals(0)
-        compose.onNodeWithTag("planner-stay-1").performClick(); settle()
-        compose.onNodeWithTag("planner-stay-minutes-1").performTextInput("25"); settle()
+        compose.onNodeWithTag("planner-stay-1").performClick(); compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        repeat(2) { compose.onNodeWithTag("planner-stay-more-1").performClick(); compose.waitForIdle() }
         assertEquals(25f, route[1].stayMinutes)
+        compose.onNodeWithTag("planner-stay-clear-1").performClick(); compose.waitForIdle()
+        assertEquals(0f, route[1].stayMinutes)
         compose.onNodeWithTag("remove-3").performClick(); settle()
         assertEquals(listOf(1L, 2L), route.map { it.id })
     }
@@ -322,8 +327,9 @@ class Build133PlannerFlowTest {
         compose.onNodeWithContentDescription("Zwischenstopp hier einfügen").performClick()
         compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle()
         choose("planner-stop-field", "Her", "Herne Bf")
-        compose.onNodeWithTag("planner-stay-1").performClick(); compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
-        compose.onNodeWithTag("planner-stay-1-30").performScrollTo().performClick(); compose.waitForIdle()
+        compose.onNodeWithTag("planner-stay-1").performClick()
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        repeat(6) { compose.onNodeWithTag("planner-stay-more-1").performClick(); compose.waitForIdle() }
         // The keyboard's search action on the destination searches the complete route.
         compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("planner-destination-field"))).performImeAction()
         compose.waitForIdle()

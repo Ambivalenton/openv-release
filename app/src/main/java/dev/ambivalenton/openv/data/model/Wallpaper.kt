@@ -11,7 +11,16 @@ import kotlinx.serialization.Serializable
  * a backup carries the names only, and on another device the design's own backdrop shows until a picture is chosen.
  */
 
-@Serializable enum class WallpaperKind { DESIGN, PLAIN, COLOR, GRADIENT, PICTURE }
+/** Build 142: COLOR is the person's own colour field (spots on a grid, spread and blurred); GRADIENT stays readable for
+ * settings saved by 1.2.1.9 and is shown as such a field; MOTIF is one of the designs' former motifs. */
+@Serializable enum class WallpaperKind { DESIGN, PLAIN, COLOR, GRADIENT, PICTURE, MOTIF }
+
+/** Build 142 · one spot of colour on the grid of the colour field ([WALLPAPER_GRID_COLUMNS] × [WALLPAPER_GRID_ROWS]). */
+@Serializable data class WallpaperDot(val column: Int, val row: Int, val color: Long)
+
+const val WALLPAPER_GRID_COLUMNS = 6
+const val WALLPAPER_GRID_ROWS = 11
+const val WALLPAPER_MAX_DOTS = 24
 
 @Serializable data class WallpaperSettings(
     val kind: WallpaperKind = WallpaperKind.DESIGN,
@@ -24,15 +33,34 @@ import kotlinx.serialization.Serializable
     val gradient: List<Long> = emptyList(),
     /** How much of the design's ground colour lies over a colour, gradient or picture, so text stays readable. */
     val veil: Float = WALLPAPER_DEFAULT_VEIL,
+    /** Build 142: the spots of the colour field. */
+    val dots: List<WallpaperDot> = emptyList(),
+    /** How far the spots spread into each other (0 = clear patches, 1 = one soft gradient). */
+    val softness: Float = WALLPAPER_DEFAULT_SOFTNESS,
+    /** How much a picture is blurred (0 = sharp). */
+    val pictureBlur: Float = 0f,
+    /** The chosen motif (ThemeMotifs.kt). */
+    val motif: String? = null,
 ) {
+    /** The colour field to show: the spots, or what 1.2.1.9 stored (one colour, a gradient), laid onto the grid. */
+    val field: List<WallpaperDot> get() = dots.filter { it.column in 0 until WALLPAPER_GRID_COLUMNS && it.row in 0 until WALLPAPER_GRID_ROWS }
+        .take(WALLPAPER_MAX_DOTS).ifEmpty {
+            when {
+                gradient.size >= 2 -> gradient.mapIndexed { i, c ->
+                    val t = i.toFloat() / (gradient.size - 1)
+                    WallpaperDot(Math.round(t * (WALLPAPER_GRID_COLUMNS - 1)), Math.round(t * (WALLPAPER_GRID_ROWS - 1)), c) }
+                color != null -> listOf(WallpaperDot(WALLPAPER_GRID_COLUMNS / 2, WALLPAPER_GRID_ROWS / 2, color))
+                else -> emptyList()
+            }
+        }
     val hasImage get() = kind == WallpaperKind.PICTURE && isWallpaperName(image)
     /** Something else than the design's own backdrop is shown. */
     val active get() = when (kind) {
         WallpaperKind.DESIGN -> false
         WallpaperKind.PLAIN -> true
-        WallpaperKind.COLOR -> color != null
-        WallpaperKind.GRADIENT -> gradient.size >= 2
+        WallpaperKind.COLOR, WallpaperKind.GRADIENT -> field.isNotEmpty()
         WallpaperKind.PICTURE -> hasImage
+        WallpaperKind.MOTIF -> motif != null
     }
     val shownVeil get() = veil.coerceIn(WALLPAPER_MIN_VEIL, WALLPAPER_MAX_VEIL)
     /** The person's pictures that can be shown (names the app gave itself only). */
@@ -40,8 +68,12 @@ import kotlinx.serialization.Serializable
 
     fun showingDesign() = copy(kind = WallpaperKind.DESIGN)
     fun showingPlain() = copy(kind = WallpaperKind.PLAIN)
-    fun showingColor(value: Long) = copy(kind = WallpaperKind.COLOR, color = value)
-    fun showingGradient(colors: List<Long>) = copy(kind = WallpaperKind.GRADIENT, gradient = colors.take(3))
+    fun showingColor(value: Long) = copy(kind = WallpaperKind.COLOR, color = value, dots = emptyList())
+    fun showingGradient(colors: List<Long>) = copy(kind = WallpaperKind.GRADIENT, gradient = colors.take(3), dots = emptyList())
+    /** The person's own colour field: [spots] spread with [spread] softness. */
+    fun showingField(spots: List<WallpaperDot>, spread: Float) =
+        copy(kind = WallpaperKind.COLOR, dots = spots.distinctBy { it.column to it.row }.take(WALLPAPER_MAX_DOTS), softness = spread.coerceIn(0f, 1f))
+    fun showingMotif(id: String) = copy(kind = WallpaperKind.MOTIF, motif = id)
     fun showingPicture(name: String) = copy(kind = WallpaperKind.PICTURE, image = name,
         pictures = (listOf(name) + pictures.filter { it != name }).filter(::isWallpaperName).take(WALLPAPER_MAX_PICTURES))
     /** Without [name]; showing it, the next picture takes its place (or the design's backdrop when none is left). */
@@ -56,24 +88,10 @@ import kotlinx.serialization.Serializable
 }
 
 const val WALLPAPER_DEFAULT_VEIL = .38f
+const val WALLPAPER_DEFAULT_SOFTNESS = .55f
 const val WALLPAPER_MIN_VEIL = 0f
 const val WALLPAPER_MAX_VEIL = .85f
 const val WALLPAPER_MAX_PICTURES = 6
 
 /** Only names the app gave itself: no paths, so a restored backup can never point outside the app's storage. */
 fun isWallpaperName(name: String?): Boolean = name != null && Regex("wall-[0-9]{1,19}\\.jpg").matches(name)
-
-/** A gradient to choose from; the name is read by TalkBack. */
-data class WallpaperGradient(val nameKey: String, val colors: List<Long>)
-
-/** Curated gradients: light, deep and in between, each calm enough to read on (with the veil). */
-val wallpaperGradients = listOf(
-    WallpaperGradient("Morgenrot", listOf(0xFFFFD1B8, 0xFFF79AA8, 0xFFB7A2E8)),
-    WallpaperGradient("Lagune", listOf(0xFF0E5C74, 0xFF2BA6A0, 0xFFA8E6CF)),
-    WallpaperGradient("Pfirsich", listOf(0xFFFFF1E0, 0xFFFFC8A8)),
-    WallpaperGradient("Flieder", listOf(0xFFE7D6FF, 0xFFB9A3F2, 0xFF7C6FD6)),
-    WallpaperGradient("Wiese", listOf(0xFFE6F9B8, 0xFF9EDFA5, 0xFF5BB8A4)),
-    WallpaperGradient("Polarnacht", listOf(0xFF0B1A2A, 0xFF1D3B53, 0xFF2E6A6F)),
-    WallpaperGradient("Abendhimmel", listOf(0xFF1F2A5A, 0xFF5B3A7E, 0xFFE0828F)),
-    WallpaperGradient("Glut", listOf(0xFF2A0E0A, 0xFF7A2418, 0xFFE88A3A)),
-)

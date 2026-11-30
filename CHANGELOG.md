@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.0] (142) · 2026-11-30
+
+- Designs: Alle Hintergründe, die keine schlichten Farben oder Farbverläufe sind (Muster, Formen, Lichtszenen, Fest- und Regenbogenmotive, Bildschirm-Hintergründe, Zeichen der Designsprachen), sind aus den Designs und ihren Vorschauen herausgenommen. Jedes Design liegt nun auf einem sanften Verlauf in seinen Farben; Glas-Designs auf weichen Lichtern. Die Motive gehen nicht verloren: Sie sind unter „Hintergrund“ wählbar und erscheinen dort in den Farben des aktiven Designs.
+- „Hintergrund“ neu aufgeräumt: ein federnder Schalter für Design, Farben, Motiv und Foto, ohne langen Infotext.
+  - Farben: ein Farbfeld-Studio mit Raster wie beim Netzplan. Antippen setzt einen Farbklecks, Ziehen verschiebt ihn, auf einen anderen gezogen mischen sich beide; „Übernehmen“ lässt die Kleckse sich über das Raster ausbreiten und verschwimmen. Wie weich, stellt „Weichzeichnen“ frei ein. Die festen Verläufe entfallen.
+  - Motiv: die früheren Motive in sechs Familien, als Auswahl und als Sammlung zum Durchblättern.
+  - Foto: Fotos lassen sich frei weichzeichnen.
+- Neue Gruppe „Neon“ mit sechs Designs – Neonregen, Säureglühen, Neonabend, Kaltlicht, Nachtbar und der helle Textmarker. Alle Neon-Designs (auch die bisherigen) tragen nun zweifarbige Röhrenkanten mit weichem Glühen, auch an der Kapsel der Navigationsleiste.
+- Weitere Designs veredelt: In Material-, Aurora-, Neon- und Chrom-Designs wird die Navigationsleiste zu Milchglas in ihrer eigenen Farbe über der weichgezeichneten Seite, und Dialoge liegen über einer weichgezeichneten Seite.
+- Planer: Der Aufenthalt ist eine einzige Kapsel am Zwischenstopp. Antippen öffnet sie federnd mit − und +; über die Zahl wischen geht Schritt für Schritt mit Ticks. Die Zahl rollt, die Kapsel füllt sich wie eine Anzeige bis zwei Stunden, × entfernt den Aufenthalt; nach kurzer Ruhe schließt sie sich von selbst. Die Ziffernleiste und das Minutenfeld entfallen.
+
 ## [1.2.1.9] (141) · 2026-11-30
 
 - Neu: „Hintergrund“ in Design & Darstellung (zwischen „Tag & Nacht“ und „Schrift & Lesbarkeit“). Zur Wahl stehen der Hintergrund des Designs, eine schlichte Grundfarbe, Farben aus der Farbwelt des Designs oder eine eigene Farbe, acht Verläufe und eigene Fotos. Bis zu sechs Bilder bleiben gemerkt und lassen sich wechseln oder entfernen. Ein Schleier in der Grundfarbe hält Text lesbar. Ein Wechsel fließt wie eine Flüssigkeit vom angetippten Feld über den Bildschirm. Bilder werden einmal in Bildschirmgröße in der App gespeichert, ohne Berechtigung (System-Bildauswahl), und verlassen das Gerät nicht.

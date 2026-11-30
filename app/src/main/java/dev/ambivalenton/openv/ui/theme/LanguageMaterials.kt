@@ -108,7 +108,8 @@ fun LanguageInk.border():BorderStroke?=when(language) {
     else BorderStroke(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark).30f else .9f),
         lerp(Color.White,primary,.35f).copy(alpha=if(dark).14f else .42f),Color.White.copy(alpha=if(dark).06f else .25f),onSurface.copy(alpha=.10f))))
     DesignLanguage.AURORA->BorderStroke(spec.border.dp,Brush.linearGradient(listOf(primary,secondary,tertiary)))
-    DesignLanguage.NEON->BorderStroke(spec.border.dp,primary.copy(alpha=.9f))
+    // Build 142: a two-coloured tube of light, brightest where it bends towards the light.
+    DesignLanguage.NEON->BorderStroke(1.4.dp,Brush.linearGradient(listOf(primary,lerp(primary,secondary,.5f),secondary,primary.copy(alpha=.85f))))
     DesignLanguage.CHROME->BorderStroke(1.dp,Brush.verticalGradient(listOf(Color.White.copy(alpha=.95f),
         lerp(onSurface,background,.55f),Color.White.copy(alpha=.7f))))
     DesignLanguage.OUTLINE->BorderStroke(1.dp,outline)
@@ -135,7 +136,9 @@ fun Modifier.languageShadow(shape:Shape,ink:LanguageInk,lifted:Boolean=true):Mod
             color=lerp(ink.primary,Color.Black,.25f).copy(alpha=if(ink.dark).40f else .22f)))
         LanguageShadow.HARD->hardShadow(shape,ink.hardInk,4f)
         LanguageShadow.STEPPED->hardShadow(shape,ink.hardInk,3f)
-        LanguageShadow.GLOW->dropShadow(shape,Shadow(radius=14.dp,color=ink.primary.copy(alpha=if(ink.dark).34f else .22f)))
+        // Build 142: the tube glows twice – close in its own colour, wide and faint in the second one.
+        LanguageShadow.GLOW->dropShadow(shape,Shadow(radius=26.dp,color=ink.secondary.copy(alpha=if(ink.dark).16f else .10f)))
+            .dropShadow(shape,Shadow(radius=12.dp,color=ink.primary.copy(alpha=if(ink.dark).40f else .24f)))
         LanguageShadow.LAYERED->drawWithCache {
             val outline=shape.createOutline(size,layoutDirection,this)
             val back=lerp(ink.background,ink.secondary,if(ink.dark).30f else .22f)
@@ -178,6 +181,11 @@ fun Modifier.languageInnerMaterial(shape:Shape,ink:LanguageInk):Modifier {
                     drawLine(Brush.horizontalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=if(ink.dark).22f else .06f),Color.Transparent),w*.1f,w*.9f),
                         Offset(w*.1f,h-y),Offset(w*.9f,h-y),1.dp.toPx(),StrokeCap.Round)
                 }
+                // Build 142: neon light bleeds a little into the card along its tube.
+                DesignLanguage.NEON->if(!ink.quiet) clipPath(path) {
+                    drawPath(path,ink.primary.copy(alpha=if(ink.dark).10f else .06f),style=Stroke(18.dp.toPx()))
+                    drawPath(path,ink.primary.copy(alpha=if(ink.dark).16f else .09f),style=Stroke(7.dp.toPx()))
+                }
                 DesignLanguage.ORNATE->drawOrnateFrame(shape,ink,w,h)
                 DesignLanguage.CHROME->if(!ink.quiet) clipPath(path) {
                     drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha=.55f),.48f to Color.White.copy(alpha=.10f),
@@ -203,13 +211,21 @@ fun Modifier.languageInnerMaterial(shape:Shape,ink:LanguageInk):Modifier {
 
 /** The design's single backdrop accent. Plain is plain; none of these repeat as a pattern. */
 internal fun DrawScope.drawLanguageBackdrop(theme:AppTheme,bg:Color,primary:Color,secondary:Color,drift:Float=0f) {
+    val dark=bg.luminance()<.3f
+    val backdrop=theme.backdrop ?: theme.language.spec.backdrop
+    if(backdrop==LanguageBackdrop.GLOW && theme.language==DesignLanguage.GLASS) drawGlassField(theme.glassField,bg,primary,secondary,dark,drift)
+    else drawBackdropMotif(backdrop,bg,primary,secondary)
+}
+
+/** Build 142: one backdrop of the design languages on its own (since then a motif under "Hintergrund"). */
+internal fun DrawScope.drawBackdropMotif(backdrop:LanguageBackdrop,bg:Color,primary:Color,secondary:Color) {
     val w=size.width;val h=size.height;val dark=bg.luminance()<.3f
-    when(theme.backdrop ?: theme.language.spec.backdrop) {
+    when(backdrop) {
         LanguageBackdrop.PLAIN->Unit
         LanguageBackdrop.TINT->drawRect(Brush.verticalGradient(listOf(bg,lerp(bg,secondary,if(dark).06f else .05f))))
         // Build 111: glass designs float over a field of coloured light – four large soft lights in the
         // design's own hues, kept near the ground's brightness so every text on it stays readable.
-        LanguageBackdrop.GLOW->if(theme.language==DesignLanguage.GLASS) drawGlassField(theme.glassField,bg,primary,secondary,dark,drift) else {
+        LanguageBackdrop.GLOW->{
             val r1=maxOf(w,h)*.62f;val c1=Offset(w*.08f,h*.12f)
             drawCircle(Brush.radialGradient(listOf(primary.copy(alpha=if(dark).20f else .16f),Color.Transparent),c1,r1),r1,c1)
             val r2=maxOf(w,h)*.7f;val c2=Offset(w*.98f,h*.78f)
@@ -704,5 +720,52 @@ private fun DrawScope.drawTrailScene(field:GlassField,bg:Color,primary:Color,sec
             }
         }
         else->Unit
+    }
+}
+
+/*
+ * Build 142 · the designs' own grounds: nothing but colour and gradients. Every motif the designs used to carry
+ * (textures, shapes, scenes, wallpapers) is a choice under "Hintergrund" now (ThemeMotifs.kt). A ground gives each
+ * design depth without a picture: a faint light from the top left and the design's colour gathering at the bottom
+ * right; glass lies over soft lights in its family's colours (they move a little with the pages), tinted and glowing
+ * designs keep their gradients.
+ */
+internal fun DrawScope.drawThemeGround(theme:AppTheme?,bg:Color,primary:Color,secondary:Color,drift:Float=0f) {
+    val w=size.width;val h=size.height
+    if(w<=0f || h<=0f) return
+    val dark=bg.luminance()<.3f
+    drawRect(Brush.linearGradient(listOf(lerp(bg,if(dark) primary else Color.White,if(dark) .045f else .3f),bg,
+        lerp(bg,secondary,if(dark) .07f else .06f)),Offset.Zero,Offset(w*.7f,h)))
+    if(theme==null) return
+    if(theme.language==DesignLanguage.GLASS) {
+        val field=theme.glassField
+        translate(-drift*w*.04f,0f) {
+            when {
+                field==GlassField.ORBS || field==GlassField.RIBBONS || field==GlassField.SHARDS->drawSoftLights(satinColors(bg,primary,secondary,dark),if(dark) .75f else .8f)
+                field.lit->drawSoftLights(trailColors(bg,primary,secondary,dark),if(dark) .32f else .26f)
+                else->drawLights(bg,primary,secondary,dark,1f)
+            }
+        }
+        return
+    }
+    when(theme.backdrop ?: theme.language.spec.backdrop) {
+        LanguageBackdrop.TINT->drawRect(Brush.verticalGradient(listOf(Color.Transparent,lerp(bg,secondary,if(dark).06f else .05f))))
+        LanguageBackdrop.GLOW,LanguageBackdrop.AURORA->{
+            val r1=maxOf(w,h)*.62f;val c1=Offset(w*.08f,h*.12f)
+            drawCircle(Brush.radialGradient(listOf(primary.copy(alpha=if(dark).20f else .16f),Color.Transparent),c1,r1),r1,c1)
+            val r2=maxOf(w,h)*.7f;val c2=Offset(w*.98f,h*.78f)
+            drawCircle(Brush.radialGradient(listOf(secondary.copy(alpha=if(dark).18f else .15f),Color.Transparent),c2,r2),r2,c2)
+        }
+        else->Unit
+    }
+}
+
+/** Four soft lights in [colors] (glass grounds). */
+private fun DrawScope.drawSoftLights(colors:List<Color>,strength:Float) {
+    val w=size.width;val h=size.height;val m=maxOf(w,h)
+    val places=listOf(Offset(w*.05f,h*.1f) to m*.7f,Offset(w*1.02f,h*.42f) to m*.62f,Offset(w*.18f,h*.86f) to m*.66f,Offset(w*.88f,h*1.04f) to m*.5f)
+    colors.take(4).zip(places).forEach {(color,place)->
+        val (c,r)=place
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha=strength),color.copy(alpha=strength*.42f),Color.Transparent),c,r),r,c)
     }
 }

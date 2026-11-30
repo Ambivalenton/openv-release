@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +61,10 @@ import kotlin.math.sin
     class Solid(val color: Color, veil: Float) : WallpaperLook(veil) { override val key get() = "color:${color.value}" }
     class Gradient(val colors: List<Color>, veil: Float) : WallpaperLook(veil) { override val key get() = "gradient:${colors.map { it.value }}" }
     class Picture(val name: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "picture:$name" }
+    /** Build 142: the person's colour field, already spread and blurred into a small picture (drawn smoothly enlarged). */
+    class Field(val signature: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "field:$signature" }
+    /** Build 142: one of the designs' former motifs, in the colours of the design in use. */
+    class Motif(val id: String, veil: Float) : WallpaperLook(veil) { override val key get() = "motif:$id" }
 }
 
 /** The background on stage and, while a change spreads, the one it replaces. */
@@ -82,18 +88,28 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
     val context = LocalContext.current.applicationContext
     val stage = remember { WallpaperStage() }
     val name = settings.image?.takeIf { settings.kind == WallpaperKind.PICTURE && isWallpaperName(it) }
-    val bitmap by produceState<Pair<String, ImageBitmap?>?>(null, name) {
-        value = if (name == null) null else name to withContext(Dispatchers.IO) { WallpaperFiles.load(context, name) }
+    // Build 142: the picture blurred as asked (made once off the main thread, smaller the softer it is).
+    val blurStep = (settings.pictureBlur.coerceIn(0f, 1f) * 20).roundToInt()
+    val bitmap by produceState<Pair<String, ImageBitmap?>?>(null, name, blurStep) {
+        value = if (name == null) null else name to withContext(Dispatchers.IO) {
+            WallpaperFiles.load(context, name)?.let { if (blurStep > 0) withContext(Dispatchers.Default) { softened(it, blurStep / 20f) } else it }
+        }
+    }
+    val spots = settings.field.takeIf { settings.kind == WallpaperKind.COLOR || settings.kind == WallpaperKind.GRADIENT }
+    val fieldSignature = spots?.let { fieldSignature(it, settings.softness) }
+    val field by produceState<Pair<String, ImageBitmap>?>(null, fieldSignature) {
+        value = if (spots.isNullOrEmpty() || fieldSignature == null) null
+            else fieldSignature to withContext(Dispatchers.Default) { colourField(spots, settings.softness) }
     }
     val veil = settings.shownVeil
     // null target: the design's own backdrop; a picture still loading keeps what is shown.
-    val loading = name != null && bitmap?.first != name
+    val loading = name != null && bitmap?.first != name || fieldSignature != null && spots!!.isNotEmpty() && field?.first != fieldSignature
     val target: WallpaperLook? = when (settings.kind) {
         WallpaperKind.DESIGN -> null
         WallpaperKind.PLAIN -> WallpaperLook.Plain()
-        WallpaperKind.COLOR -> settings.color?.let { WallpaperLook.Solid(Color(it), veil) }
-        WallpaperKind.GRADIENT -> settings.gradient.takeIf { it.size >= 2 }?.let { g -> WallpaperLook.Gradient(g.map { Color(it) }, veil) }
+        WallpaperKind.COLOR, WallpaperKind.GRADIENT -> field?.takeIf { it.first == fieldSignature }?.let { WallpaperLook.Field(it.first, it.second, veil) }
         WallpaperKind.PICTURE -> bitmap?.takeIf { it.first == name }?.second?.let { WallpaperLook.Picture(name!!, it, veil) }
+        WallpaperKind.MOTIF -> settings.motif?.takeIf { wallpaperMotif(it) != null }?.let { WallpaperLook.Motif(it, veil) }
     }
     val targetKey = target?.key ?: "design"
     LaunchedEffect(targetKey, veil, loading, quiet) {
@@ -115,17 +131,90 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
 private const val WALLPAPER_SPREAD_DAMPING = .74f
 private const val WALLPAPER_SPREAD_STIFFNESS = 70f
 
+/*
+ * Build 142 · the colour field: every spot shines over the grid with a Gaussian of width σ (from the softness, in grid
+ * cells), mixed in Oklab so blends stay clean (no grey between complementary colours). With little softness the
+ * nearest spot wins (clear patches); with much, all of them melt into one gradient. Computed once into a small picture
+ * (ten pixels a cell) and drawn enlarged with smooth filtering – no blur at drawing time, nothing per frame.
+ */
+internal const val FIELD_PIXELS_PER_CELL = 10
+
+internal fun fieldSignature(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float) =
+    spots.joinToString(",") { "${it.column}.${it.row}.${it.color}" } + "~" + (softness * 100).roundToInt()
+
+internal fun fieldSigma(softness: Float) = .42f + (3.6f - .42f) * softness.coerceIn(0f, 1f)
+
+/** The colour field of [spots] as a small picture ([FIELD_PIXELS_PER_CELL] pixels per grid cell). */
+internal fun colourField(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float, sigma: Float = fieldSigma(softness)): ImageBitmap {
+    val cols = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_COLUMNS; val rows = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_ROWS
+    val w = cols * FIELD_PIXELS_PER_CELL; val h = rows * FIELD_PIXELS_PER_CELL
+    val pixels = IntArray(w * h)
+    if (spots.isEmpty()) return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    val lab = spots.map { Color(it.color).convert(androidx.compose.ui.graphics.colorspace.ColorSpaces.Oklab) }
+    val l = FloatArray(lab.size) { lab[it].red }; val a = FloatArray(lab.size) { lab[it].green }; val b = FloatArray(lab.size) { lab[it].blue }
+    val cx = FloatArray(spots.size) { spots[it].column + .5f }; val cy = FloatArray(spots.size) { spots[it].row + .5f }
+    val twoSigma2 = 2f * sigma * sigma
+    val d2 = FloatArray(spots.size)
+    for (y in 0 until h) for (x in 0 until w) {
+        val gx = (x + .5f) / FIELD_PIXELS_PER_CELL; val gy = (y + .5f) / FIELD_PIXELS_PER_CELL
+        var nearest = Float.MAX_VALUE
+        for (i in spots.indices) { val dx = gx - cx[i]; val dy = gy - cy[i]; d2[i] = dx * dx + dy * dy; if (d2[i] < nearest) nearest = d2[i] }
+        var sw = 0f; var sl = 0f; var sa = 0f; var sb = 0f
+        for (i in spots.indices) { val wgt = kotlin.math.exp(-(d2[i] - nearest) / twoSigma2); sw += wgt; sl += wgt * l[i]; sa += wgt * a[i]; sb += wgt * b[i] }
+        pixels[y * w + x] = Color(sl / sw, sa / sw, sb / sw, 1f, androidx.compose.ui.graphics.colorspace.ColorSpaces.Oklab)
+            .convert(androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb).toArgb()
+    }
+    return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** [image] softened by [amount] (0…1): made smaller, box-blurred twice and drawn enlarged later – cheap and smooth. */
+internal fun softened(image: ImageBitmap, amount: Float): ImageBitmap {
+    val source = image.asAndroidBitmap()
+    val factor = 1f + amount.coerceIn(0f, 1f) * 15f
+    val w = (source.width / factor).roundToInt().coerceAtLeast(8); val h = (source.height / factor).roundToInt().coerceAtLeast(8)
+    val small = Bitmap.createScaledBitmap(source, w, h, true).copy(Bitmap.Config.ARGB_8888, true)
+    val pixels = IntArray(w * h); small.getPixels(pixels, 0, w, 0, 0, w, h)
+    val radius = (1 + amount * 3).roundToInt()
+    repeat(2) { boxBlur(pixels, w, h, radius) }
+    small.setPixels(pixels, 0, w, 0, 0, w, h)
+    return small.asImageBitmap()
+}
+
+/** One horizontal and one vertical box blur of [radius] pixels over ARGB [pixels]. */
+private fun boxBlur(pixels: IntArray, w: Int, h: Int, radius: Int) {
+    val out = IntArray(pixels.size)
+    fun pass(src: IntArray, dst: IntArray, horizontal: Boolean) {
+        val lines = if (horizontal) h else w; val length = if (horizontal) w else h
+        for (line in 0 until lines) {
+            for (i in 0 until length) {
+                var r = 0; var g = 0; var b = 0; var n = 0
+                for (k in -radius..radius) {
+                    val j = (i + k).coerceIn(0, length - 1)
+                    val p = if (horizontal) src[line * w + j] else src[j * w + line]
+                    r += (p shr 16) and 0xff; g += (p shr 8) and 0xff; b += p and 0xff; n++
+                }
+                val idx = if (horizontal) line * w + i else i * w + line
+                dst[idx] = (0xff shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+            }
+        }
+    }
+    pass(pixels, out, true); pass(out, pixels, false)
+}
+
 /** How far a picture follows the pages: a twentieth of the screen width per page. */
 internal const val WALLPAPER_PARALLAX = .05f
 
 /** One background (not the design's own) filling this scope, under the veil of [ground]. */
-internal fun DrawScope.drawWallpaperLook(look: WallpaperLook, ground: Color, drift: Float) {
+internal fun DrawScope.drawWallpaperLook(look: WallpaperLook, ground: Color, primary: Color, secondary: Color, drift: Float) {
     drawRect(ground)
     when (look) {
         is WallpaperLook.Plain -> return
         is WallpaperLook.Solid -> drawRect(look.color)
         is WallpaperLook.Gradient -> drawRect(Brush.linearGradient(look.colors, Offset.Zero, Offset(size.width, size.height)))
         is WallpaperLook.Picture -> drawPicture(look.bitmap, drift)
+        is WallpaperLook.Field -> drawImage(look.bitmap, IntOffset.Zero, IntSize(look.bitmap.width, look.bitmap.height), IntOffset.Zero,
+            IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
+        is WallpaperLook.Motif -> drawWallpaperMotif(look.id, ground, primary, secondary, drift)
     }
     if (look.veil > 0f) drawRect(ground.copy(alpha = look.veil))
 }

@@ -54,7 +54,9 @@ private enum class CardKind {FILLED,ELEVATED,OUTLINED}
     val frost=frostActive()
     val above=LocalFrostAbove.current
     val theme=LocalAppVisuals.current.theme
-    val frosted=frost!=null && ink.active && (if(above) theme?.frostedChrome==true else theme?.frostedCards==true && !ink.quiet)
+    // Only translucent cards: under a solid one the blur would never be seen (and cost a blur each frame).
+    val frosted=frost!=null && ink.active && c.containerColor.alpha<.995f &&
+        (if(above) theme?.frostedChrome==true else theme?.frostedCards==true && !ink.quiet)
     val m=(if(ink.active) modifier.languageShadow(s,ink) else modifier).let {if(frosted) it.frostedGlass(frost,s,above,theme) else it}
     if(onClick==null) Card(m,s,c,e,b) {LanguageCardBody(s,content)}
     else Card(onClick,m,enabled,s,c,e,b,interactionSource) {LanguageCardBody(s,content)}

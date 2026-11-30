@@ -133,6 +133,9 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_SUN->DesignColorFamily.AMBER
     AppTheme.TRAIL_MORNING->DesignColorFamily.EARTH
     AppTheme.TRAIL_HALL->DesignColorFamily.ICE
+    // Build 142: "Neon".
+    AppTheme.TUBE_RAIN,AppTheme.TUBE_ACID,AppTheme.TUBE_DUSK,AppTheme.TUBE_ICE,AppTheme.TUBE_BAR->DesignColorFamily.NEON
+    AppTheme.TUBE_MARKER->DesignColorFamily.CANDY
 }
 
 fun boardColorFamily(design:BoardDesign,app:AppTheme?):DesignColorFamily=when(design) {

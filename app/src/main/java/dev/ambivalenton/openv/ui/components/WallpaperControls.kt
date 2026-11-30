@@ -4,19 +4,34 @@ package dev.ambivalenton.openv.ui.components
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -24,53 +39,76 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.R
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.localization.tr
-import dev.ambivalenton.openv.ui.theme.LocalAppSettings
-import dev.ambivalenton.openv.ui.theme.LocalAppVisuals
-import dev.ambivalenton.openv.ui.theme.LocalWallpaperStage
-import dev.ambivalenton.openv.ui.theme.WallpaperFiles
-import dev.ambivalenton.openv.ui.theme.appCorner
-import dev.ambivalenton.openv.ui.theme.appThemeBackground
+import dev.ambivalenton.openv.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Build 141 · "Hintergrund" in Design & Darstellung (between "Tag & Nacht" and "Schrift & Lesbarkeit"): one frame of
- * small tiles – the design's own backdrop, its plain ground, colours of the design's family (and one of the person's
- * own), curated gradients and the person's pictures (up to six, to switch between). The tapped tile is where the new
- * background starts spreading like a liquid. The system's photo picker needs no permission; pictures are copied at
- * screen size into the app's own storage (WallpaperFiles).
+/*
+ * Build 142 · "Hintergrund" in Design & Darstellung, tidied into four choices on one springy switch:
+ *  - Design: the design's own ground (colour and gradient).
+ *  - Farben: the person's own colour field. In the studio, spots of colour are set on a grid like the network plan's
+ *    (tap an empty point), moved (drag), mixed (drag onto another) and removed (tap); "Übernehmen" lets them spread
+ *    evenly over the grid and melt into one another – how far, the softness slider decides.
+ *  - Motiv: the motifs the designs used to carry (scenes of light, shapes, patterns, festive artwork, screen eras), drawn
+ *    in the colours of the design in use.
+ *  - Foto: the person's pictures (up to six), sharp or softened.
+ * A veil in the design's ground colour keeps text readable. The new background spreads like a liquid from the place
+ * that was tapped (Wallpaper.kt).
  */
+private enum class BackgroundTab(val titleKey: String) { DESIGN("Design"), COLORS("Farben"), MOTIF("Motiv"), PHOTO("Foto") }
+
+private fun WallpaperSettings.tab() = when (kind) {
+    WallpaperKind.DESIGN -> BackgroundTab.DESIGN
+    WallpaperKind.PLAIN, WallpaperKind.COLOR, WallpaperKind.GRADIENT -> BackgroundTab.COLORS
+    WallpaperKind.MOTIF -> BackgroundTab.MOTIF
+    WallpaperKind.PICTURE -> BackgroundTab.PHOTO
+}
+
 @Composable fun WallpaperFrame(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val paper = settings.wallpaper
     val stage = LocalWallpaperStage.current
+    val scheme = MaterialTheme.colorScheme
+    var tab by remember { mutableStateOf(paper.tab()) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var customColor by remember { mutableStateOf(false) }
-    // Where the tapped tile sits: the new background spreads from there.
+    var studio by remember { mutableStateOf(false) }
+    var allMotifs by remember { mutableStateOf(false) }
     var addOrigin by remember { mutableStateOf<Offset?>(null) }
     fun choose(origin: Offset?, change: (WallpaperSettings) -> WallpaperSettings) {
         stage?.origin = origin
@@ -87,140 +125,404 @@ import kotlin.math.roundToInt
             busy = false
             if (name == null) { failed = true; return@launch }
             val before = paper
-            val after = before.showingPicture(name)
             choose(addOrigin) { it.showingPicture(name) }
-            val dropped = before.droppedBy(after)
+            val dropped = before.droppedBy(before.showingPicture(name))
             if (dropped.isNotEmpty()) withContext(Dispatchers.IO) { dropped.forEach { WallpaperFiles.delete(context.applicationContext, it) } }
         }
     }
-    val theme = LocalAppVisuals.current.theme
-    val swatches = remember(theme) { (theme?.let(::appColorFamily) ?: DesignColorFamily.PRIMARY).colors.take(8) }
-    val scheme = MaterialTheme.colorScheme
     SettingsCard(Modifier.testTag("wallpaper-frame")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Was hinter der App liegt: der Hintergrund des Designs, eine Farbe, ein Verlauf oder dein eigenes Bild. Ein Wechsel fließt vom angetippten Feld über den Bildschirm."),
-                style = MaterialTheme.typography.bodySmall)
-            TileRow {
-                BackdropTile(tr("Design"), paper.kind == WallpaperKind.DESIGN, "wallpaper-design", label = tr("Design"),
-                    onClick = { o -> choose(o) { it.showingDesign() } }) {
-                    Box(Modifier.fillMaxSize().appThemeBackground())
-                }
-                BackdropTile(tr("Schlicht"), paper.kind == WallpaperKind.PLAIN, "wallpaper-plain", label = tr("Schlicht"),
-                    onClick = { o -> choose(o) { it.showingPlain() } }) {
-                    Box(Modifier.fillMaxSize().background(scheme.background))
-                }
+            BackgroundSwitch(tab) { next, origin ->
+                tab = next
+                if (next == BackgroundTab.DESIGN) choose(origin) { it.showingDesign() }
             }
-            SectionLabel(tr("Farben"))
-            TileRow {
-                swatches.forEach { swatch ->
-                    BackdropTile(tr(swatch.nameKey), paper.kind == WallpaperKind.COLOR && paper.color == swatch.color, "wallpaper-color-${swatch.color}",
-                        onClick = { o -> choose(o) { it.showingColor(swatch.color) } }) {
-                        Box(Modifier.fillMaxSize().background(Color(swatch.color)))
-                    }
-                }
-                val own = paper.color?.takeIf { c -> swatches.none { it.color == c } }
-                BackdropTile(tr("Eigene Farbe"), paper.kind == WallpaperKind.COLOR && own != null, "wallpaper-color-own",
-                    onClick = { o -> stage?.origin = o; customColor = true }) {
-                    Box(Modifier.fillMaxSize().background(own?.let { Color(it) } ?: Color.Transparent).drawBehind {
-                        if (own == null) drawRect(Brush.sweepGradient(listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77),
-                            Color(0xFF4D96FF), Color(0xFFB980F0), Color(0xFFFF6B6B))))
-                    }, contentAlignment = Alignment.Center) {
-                        if (own == null) AppIcon(R.drawable.ic_add, null, Modifier.size(20.dp), tint = Color.White)
-                    }
-                }
-            }
-            SectionLabel(tr("Verläufe"))
-            TileRow {
-                wallpaperGradients.forEach { g ->
-                    BackdropTile(tr(g.nameKey), paper.kind == WallpaperKind.GRADIENT && paper.gradient == g.colors, "wallpaper-gradient-${g.nameKey}",
-                        onClick = { o -> choose(o) { it.showingGradient(g.colors) } }) {
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(g.colors.map { Color(it) })))
-                    }
-                }
-            }
-            SectionLabel(tr("Eigene Bilder"))
-            TileRow {
-                paper.gallery.forEachIndexed { index, name ->
-                    key(name) {
-                        val thumb by produceState<ImageBitmap?>(null, name) {
-                            value = withContext(Dispatchers.IO) { WallpaperFiles.loadThumbnail(context.applicationContext, name) }
+            AnimatedContent(tab, transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                (fadeIn(spring(stiffness = 500f)) + androidx.compose.animation.slideInHorizontally(spring(dampingRatio = .8f, stiffness = 420f)) { if (forward) it / 5 else -it / 5 }) togetherWith
+                    (fadeOut(spring(stiffness = 700f)) + androidx.compose.animation.slideOutHorizontally(spring(stiffness = 600f)) { if (forward) -it / 5 else it / 5 })
+            }, label = "background-tab") { shown ->
+                when (shown) {
+                    BackgroundTab.DESIGN -> Spacer(Modifier.height(0.dp))
+                    BackgroundTab.COLORS -> FieldPreview(paper, applied = paper.tab() == BackgroundTab.COLORS, onOpen = { studio = true },
+                        onUse = { origin -> choose(origin) { it.showingField(it.field.ifEmpty { suggestedField(scheme) }, it.softness) } })
+                    BackgroundTab.MOTIF -> TileRow {
+                        val featured = remember(paper.motif) { (listOfNotNull(wallpaperMotif(paper.motif)) + featuredMotifs).distinctBy { it.id } }
+                        featured.forEach { motif ->
+                            WindowTile(tr(motif.titleKey), paper.kind == WallpaperKind.MOTIF && paper.motif == motif.id, "wallpaper-motif-${motif.id}",
+                                onClick = { o -> choose(o) { it.showingMotif(motif.id) } }) { MotifThumb(motif.id, Modifier.fillMaxSize()) }
                         }
-                        val shown = paper.kind == WallpaperKind.PICTURE && paper.image == name
-                        Box {
-                            BackdropTile(tr("Bild %1\$s", index + 1), shown, "wallpaper-picture-$index",
-                                onClick = { o -> choose(o) { it.showingPicture(name) } }) {
-                                thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                                    ?: Box(Modifier.fillMaxSize().background(scheme.surfaceVariant))
-                            }
-                            // The picture on show can be removed (the next one, or the design's backdrop, takes its place).
-                            if (shown) Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(24.dp).clip(CircleShape)
-                                .background(scheme.inverseSurface).clickable(role = Role.Button, onClickLabel = tr("Bild entfernen")) {
-                                    choose(null) { it.withoutPicture(name) }
-                                    scope.launch(Dispatchers.IO) { WallpaperFiles.delete(context.applicationContext, name) }
-                                }.testTag("wallpaper-remove"), contentAlignment = Alignment.Center) {
-                                AppIcon(R.drawable.ic_close, tr("Bild entfernen"), Modifier.size(14.dp), tint = scheme.inverseOnSurface)
+                        WindowTile(tr("Alle Motive"), false, "wallpaper-motifs-all", onClick = { allMotifs = true }) {
+                            Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                                Text("${wallpaperMotifs.size}", style = MaterialTheme.typography.titleMedium, color = scheme.onSecondaryContainer)
                             }
                         }
                     }
-                }
-                BackdropTile(tr("Bild hinzufügen"), false, "wallpaper-pick", enabled = !busy,
-                    onClick = { o -> addOrigin = o; failed = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
-                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = scheme.onSecondaryContainer)
-                        else AppIcon(R.drawable.ic_add, null, Modifier.size(22.dp), tint = scheme.onSecondaryContainer)
+                    BackgroundTab.PHOTO -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TileRow {
+                            paper.gallery.forEachIndexed { index, name ->
+                                key(name) {
+                                    val thumb by produceState<ImageBitmap?>(null, name) {
+                                        value = withContext(Dispatchers.IO) { WallpaperFiles.loadThumbnail(context.applicationContext, name) }
+                                    }
+                                    val shown = paper.kind == WallpaperKind.PICTURE && paper.image == name
+                                    Box {
+                                        WindowTile(tr("Bild %1\$s", index + 1), shown, "wallpaper-picture-$index",
+                                            onClick = { o -> choose(o) { it.showingPicture(name) } }) {
+                                            thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                                                ?: Box(Modifier.fillMaxSize().background(scheme.surfaceVariant))
+                                        }
+                                        if (shown) Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(24.dp).clip(CircleShape)
+                                            .background(scheme.inverseSurface).clickable(role = Role.Button, onClickLabel = tr("Bild entfernen")) {
+                                                choose(null) { it.withoutPicture(name) }
+                                                scope.launch(Dispatchers.IO) { WallpaperFiles.delete(context.applicationContext, name) }
+                                            }.testTag("wallpaper-remove"), contentAlignment = Alignment.Center) {
+                                            AppIcon(R.drawable.ic_close, tr("Bild entfernen"), Modifier.size(14.dp), tint = scheme.inverseOnSurface)
+                                        }
+                                    }
+                                }
+                            }
+                            WindowTile(tr("Bild hinzufügen"), false, "wallpaper-pick", enabled = !busy,
+                                onClick = { o -> addOrigin = o; failed = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                                    if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = scheme.onSecondaryContainer)
+                                    else AppIcon(R.drawable.ic_add, null, Modifier.size(22.dp), tint = scheme.onSecondaryContainer)
+                                }
+                            }
+                        }
+                        if (failed) Text(tr("Das Bild konnte nicht geöffnet werden."), style = MaterialTheme.typography.labelMedium, color = scheme.error)
+                        if (paper.hasImage) SettledSlider(tr("Weichzeichnen"), paper.pictureBlur, 0f..1f, "wallpaper-blur") { v ->
+                            update { it.copy(wallpaper = it.wallpaper.copy(pictureBlur = v)) } }
                     }
                 }
             }
-            if (busy) Text(tr("Bild wird vorbereitet …"), style = MaterialTheme.typography.labelMedium)
-            if (failed) Text(tr("Das Bild konnte nicht geöffnet werden."), style = MaterialTheme.typography.labelMedium, color = scheme.error)
-            AnimatedVisibility(paper.active && paper.kind != WallpaperKind.PLAIN,
+            AnimatedVisibility(paper.active && paper.kind != WallpaperKind.PLAIN && paper.tab() == tab,
                 enter = expandVertically(spring(dampingRatio = .8f, stiffness = 420f)) + fadeIn(),
                 exit = shrinkVertically(spring(stiffness = 520f)) + fadeOut()) {
-                Column {
-                    // Moved freely, kept when let go (one write instead of one per frame).
-                    var veil by remember(paper.veil) { mutableFloatStateOf(paper.shownVeil) }
-                    Text(tr("Schleier · %1\$s %%", (veil * 100).roundToInt()), style = MaterialTheme.typography.labelLarge)
-                    Slider(veil, { veil = it }, Modifier.testTag("wallpaper-veil"), valueRange = WALLPAPER_MIN_VEIL..WALLPAPER_MAX_VEIL,
-                        onValueChangeFinished = { update { it.copy(wallpaper = it.wallpaper.copy(veil = veil)) } })
-                }
+                SettledSlider(tr("Schleier"), paper.shownVeil, WALLPAPER_MIN_VEIL..WALLPAPER_MAX_VEIL, "wallpaper-veil") { v ->
+                    update { it.copy(wallpaper = it.wallpaper.copy(veil = v)) } }
             }
             if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
                 Text(tr("Mit „Hoher Textkontrast“ bleibt der Hintergrund schlicht."), style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (customColor) ColorStudioDialog(paper.color ?: scheme.primary.toArgb().toLong() and 0xffffffffL, false,
-        onConfirm = { c -> customColor = false; update { it.copy(wallpaper = it.wallpaper.showingColor(c or 0xff000000L)) } },
-        onDismiss = { customColor = false; stage?.origin = null })
+    if (studio) ColorFieldStudio(paper.field.ifEmpty { suggestedField(scheme) }, paper.softness, onDismiss = { studio = false }) { spots, softness, origin ->
+        studio = false
+        choose(origin) { it.showingField(spots, softness) }
+    }
+    if (allMotifs) MotifSheet(paper.motif.takeIf { paper.kind == WallpaperKind.MOTIF }, onDismiss = { allMotifs = false }) { id, origin ->
+        allMotifs = false
+        choose(origin) { it.showingMotif(id) }
+    }
 }
 
-@Composable private fun SectionLabel(text: String) =
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+/** A field to start with: the design's three colours in three corners. */
+private fun suggestedField(scheme: ColorScheme) = listOf(
+    WallpaperDot(0, 0, scheme.primary.toArgb().toLong() and 0xffffffffL),
+    WallpaperDot(WALLPAPER_GRID_COLUMNS - 1, WALLPAPER_GRID_ROWS / 2, scheme.secondary.toArgb().toLong() and 0xffffffffL),
+    WallpaperDot(1, WALLPAPER_GRID_ROWS - 1, scheme.tertiary.toArgb().toLong() and 0xffffffffL))
+
+/** The four choices on one track; the bright pill springs to the chosen one. */
+@Composable private fun BackgroundSwitch(current: BackgroundTab, onSelect: (BackgroundTab, Offset?) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val quiet = LocalAppSettings.current.reduceMotion
+    val haptics = LocalHapticFeedback.current
+    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).testTag("wallpaper-switch")) {
+        val count = BackgroundTab.entries.size
+        val cell = maxWidth / count
+        val at by animateDpAsState(cell * current.ordinal, if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 420f), label = "background-switch")
+        Box(Modifier.offset(x = at).width(cell).fillMaxHeight().padding(4.dp).clip(CircleShape).background(scheme.primary))
+        Row(Modifier.fillMaxSize()) {
+            BackgroundTab.entries.forEach { tab ->
+                var center by remember { mutableStateOf<Offset?>(null) }
+                val chosen = tab == current
+                val ink by androidx.compose.animation.animateColorAsState(if (chosen) scheme.onPrimary else scheme.onSurfaceVariant, label = "switch-ink")
+                Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { center = it.boundsInRoot().center }
+                    .clickable(role = Role.Tab) { if (!chosen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSelect(tab, center) }
+                    .semantics { selected = chosen }.testTag("wallpaper-tab-${tab.name.lowercase()}"), contentAlignment = Alignment.Center) {
+                    Text(tr(tab.titleKey), style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** The colour field as a wide window; tapping it (or "Gestalten") opens the studio. */
+@Composable private fun FieldPreview(paper: WallpaperSettings, applied: Boolean, onOpen: () -> Unit, onUse: (Offset?) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val spots = paper.field.ifEmpty { suggestedField(scheme) }
+    val image = remember(spots, paper.softness) { colourField(spots, paper.softness) }
+    var center by remember { mutableStateOf<Offset?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(96.dp).clip(appCorner(18.dp)).onGloballyPositioned { center = it.boundsInRoot().center }
+            .clickable(role = Role.Button, onClickLabel = tr("Farbfeld gestalten")) { onOpen() }.testTag("wallpaper-field-preview")) {
+            drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                filterQuality = FilterQuality.High)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onOpen, Modifier.testTag("wallpaper-field-open")) { Text(tr("Gestalten")) }
+            if (!applied) TextButton({ onUse(center) }, Modifier.testTag("wallpaper-field-use")) { Text(tr("Verwenden")) }
+        }
+    }
+}
+
+/** A slider that only writes when let go (one change instead of one per frame). */
+@Composable private fun SettledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onSettled: (Float) -> Unit) {
+    var shown by remember(value) { mutableFloatStateOf(value) }
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(tr("%1\$s %%", (shown * 100).roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(shown, { shown = it }, Modifier.testTag(tag), valueRange = range, onValueChangeFinished = { onSettled(shown) })
+    }
+}
 
 @Composable private fun TileRow(content: @Composable RowScope.() -> Unit) =
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 2.dp, end = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top, content = content)
 
 /**
- * One choice: a small rounded window onto the background, ringed and lifted with a spring while it is on show.
- * [onClick] gets the tile's centre in the root, where the new background starts to spread.
+ * One choice: a small window shaped like the screen, ringed and lifted with a spring while it is on show. [onClick]
+ * gets the window's centre in the root, where the new background starts to spread.
  */
-@Composable private fun BackdropTile(description: String, chosen: Boolean, tag: String, label: String? = null, enabled: Boolean = true,
+@Composable private fun WindowTile(description: String, chosen: Boolean, tag: String, enabled: Boolean = true,
     onClick: (Offset?) -> Unit, content: @Composable BoxScope.() -> Unit) {
     val quiet = LocalAppSettings.current.reduceMotion
-    val lift by animateFloatAsState(if (chosen) 1.08f else 1f, if (quiet) spring(stiffness = 10_000f) else spring(dampingRatio = .45f, stiffness = 520f),
-        label = "backdrop-tile")
+    val lift by animateFloatAsState(if (chosen) 1.07f else 1f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 520f), label = "window-tile")
     var center by remember { mutableStateOf<Offset?>(null) }
-    val shape = appCorner(16.dp)
+    val shape = appCorner(14.dp)
+    Box(Modifier.size(54.dp, 84.dp).graphicsLayer { scaleX = lift; scaleY = lift }
+        .onGloballyPositioned { center = it.boundsInRoot().center }
+        .clip(shape)
+        .border(if (chosen) 3.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+        .clickable(enabled = enabled, role = Role.RadioButton) { onClick(center) }
+        .semantics { contentDescription = description; selected = chosen }
+        .testTag(tag), content = content)
+}
+
+/** A motif in miniature: drawn as on a whole screen, then made small (so it looks like the real background). */
+@Composable internal fun MotifThumb(id: String, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(modifier) {
+        val zoom = 4f
+        drawRect(scheme.background)
+        drawIntoCanvas { canvas ->
+            canvas.save(); canvas.scale(1f / zoom, 1f / zoom)
+            CanvasDrawScope().draw(this, layoutDirection, canvas, Size(size.width * zoom, size.height * zoom)) {
+                drawWallpaperMotif(id, scheme.background, scheme.primary, scheme.secondary)
+            }
+            canvas.restore()
+        }
+    }
+}
+
+/** Every motif, family by family, in a sheet. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun MotifSheet(chosen: String?, onDismiss: () -> Unit, onChoose: (String, Offset?) -> Unit) {
+    AppModalBottomSheet(onDismiss, Modifier.testTag("wallpaper-motif-sheet")) {
+        Text(tr("Motive"), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+        LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().heightIn(max = 620.dp),
+            contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MotifFamily.entries.forEach { family ->
+                val members = wallpaperMotifs.filter { it.family == family }
+                if (members.isEmpty()) return@forEach
+                item(span = { GridItemSpan(maxLineSpan) }, key = "family-${family.name}") {
+                    Text(tr(family.titleKey), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(members, key = { it.id }) { motif ->
+                    var center by remember { mutableStateOf<Offset?>(null) }
+                    val shape = appCorner(14.dp)
+                    val on = motif.id == chosen
+                    Column(Modifier.onGloballyPositioned { center = it.boundsInRoot().center }
+                        .clickable(role = Role.RadioButton) { onChoose(motif.id, center) }
+                        .semantics { selected = on }.testTag("motif-${motif.id}"),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MotifThumb(motif.id, Modifier.fillMaxWidth().aspectRatio(.62f).clip(shape)
+                            .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape))
+                        Text(tr(motif.titleKey), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A spot in the studio, with an identity of its own so it can move with a spring. */
+private data class StudioSpot(val id: Int, val column: Int, val row: Int, val color: Long)
+
+private fun mixed(a: Long, b: Long): Long {
+    val x = Color(a).convert(ColorSpaces.Oklab); val y = Color(b).convert(ColorSpaces.Oklab)
+    return Color((x.red + y.red) / 2, (x.green + y.green) / 2, (x.blue + y.blue) / 2, 1f, ColorSpaces.Oklab)
+        .convert(ColorSpaces.Srgb).toArgb().toLong() and 0xffffffffL
+}
+
+/**
+ * Build 142 · the colour-field studio. A grid like the network plan's: grey crosses mark the free points. Tap a point to
+ * set a spot in the chosen colour, tap a spot to take it away, drag it to another point, or onto another spot to mix
+ * them (a splash, then one spot in the mixed colour). The field below shows live how they spread; "Übernehmen" lets
+ * the spots spread over the whole grid and melt (the crosses and spots dissolve into the field), then the background
+ * flows over the screen.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun ColorFieldStudio(start: List<WallpaperDot>, startSoftness: Float, onDismiss: () -> Unit,
+    onApply: (List<WallpaperDot>, Float, Offset?) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val quiet = LocalAppSettings.current.reduceMotion
+    val scope = rememberCoroutineScope()
+    val theme = LocalAppVisuals.current.theme
+    val palette = remember(theme, scheme) {
+        (listOf(scheme.primary, scheme.secondary, scheme.tertiary).map { it.toArgb().toLong() and 0xffffffffL } +
+            (theme?.let(::appColorFamily) ?: DesignColorFamily.PRIMARY).colors.map { it.color }).distinct().take(11)
+    }
+    var nextId by remember { mutableIntStateOf(start.size) }
+    var spots by remember { mutableStateOf(start.mapIndexed { i, d -> StudioSpot(i, d.column, d.row, d.color) }) }
+    var brush by remember { mutableLongStateOf(palette.first()) }
+    var softness by remember { mutableFloatStateOf(startSoftness) }
+    var customColor by remember { mutableStateOf(false) }
+    val places = remember { mutableMapOf<Int, Animatable<Offset, AnimationVector2D>>() }
+    val pops = remember { mutableMapOf<Int, Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>() }
+    val splash = remember { Animatable(1f) }
+    var splashAt by remember { mutableStateOf(Offset.Zero) }
+    var dragging by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
+    val spread = remember { Animatable(0f) }
+    var gridCenter by remember { mutableStateOf<Offset?>(null) }
+    // Every spot glides (or pops) to its point with a spring.
+    LaunchedEffect(spots) {
+        spots.forEach { s ->
+            val target = Offset(s.column + .5f, s.row + .5f)
+            val place = places.getOrPut(s.id) { Animatable(target, Offset.VectorConverter) }
+            val pop = pops.getOrPut(s.id) { Animatable(if (quiet) 1f else 0f) }
+            launch { if (quiet) place.snapTo(target) else place.animateTo(target, spring(dampingRatio = .55f, stiffness = 380f)) }
+            launch { if (quiet) pop.snapTo(1f) else pop.animateTo(1f, spring(dampingRatio = .42f, stiffness = 420f)) }
+        }
+        val alive = spots.map { it.id }.toSet()
+        places.keys.retainAll(alive); pops.keys.retainAll(alive)
+    }
+    val dots = spots.map { WallpaperDot(it.column, it.row, it.color) }
+    val field = remember(dots, softness) { colourField(dots, softness) }
+    val crisp = remember(dots) { colourField(dots, 0f) }
+    val cols = WALLPAPER_GRID_COLUMNS; val rows = WALLPAPER_GRID_ROWS
+    AppModalBottomSheet(onDismiss, Modifier.testTag("wallpaper-studio")) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Farbfeld"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton({ spots = emptyList(); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }, Modifier.testTag("studio-clear"),
+                    enabled = spots.isNotEmpty() && !spread.isRunning) { Text(tr("Leeren")) }
+                Button({
+                    scope.launch {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        if (!quiet) spread.animateTo(1f, tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        onApply(dots, softness, gridCenter)
+                    }
+                }, Modifier.testTag("studio-apply"), enabled = spots.isNotEmpty() && !spread.isRunning) { Text(tr("Übernehmen")) }
+            }
+            Text(tr("Tippen setzt einen Farbklecks, Ziehen verschiebt ihn, auf einen anderen gezogen mischen sich beide."),
+                style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val height = minOf(maxWidth * rows / cols, 380.dp)
+                val width = height * cols / rows
+                Canvas(Modifier.size(width, height).clip(appCorner(20.dp)).onGloballyPositioned { gridCenter = it.boundsInRoot().center }
+                    .semantics { contentDescription = tr("Farbfeld mit %1\$s Farbklecksen", spots.size) }
+                    .testTag("studio-grid")
+                    .pointerInput(cols, rows) {
+                        val cell = size.width.toFloat() / cols
+                        fun cellAt(p: Offset) = (p.x / cell).toInt().coerceIn(0, cols - 1) to (p.y / cell).toInt().coerceIn(0, rows - 1)
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            val (c0, r0) = cellAt(down.position)
+                            val hit = spots.firstOrNull { it.column == c0 && it.row == r0 }
+                            var moved = false
+                            var last = down.position
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                last = change.position
+                                if (!moved && (last - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                                if (moved && hit != null) { change.consume(); dragging = hit.id to Offset(last.x / cell, last.y / cell) }
+                            }
+                            val (c, r) = cellAt(last)
+                            when {
+                                hit != null && moved -> {
+                                    val other = spots.firstOrNull { it.column == c && it.row == r && it.id != hit.id }
+                                    spots = if (other != null) {
+                                        // Mixed: one spot in the colour between them, with a splash.
+                                        splashAt = Offset(c + .5f, r + .5f); scope.launch { splash.snapTo(0f); splash.animateTo(1f, tween(520)) }
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        spots.filter { it.id != hit.id }.map { if (it.id == other.id) it.copy(color = mixed(it.color, hit.color)) else it }
+                                    } else {
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        spots.map { if (it.id == hit.id) it.copy(column = c, row = r) else it }
+                                    }
+                                    // The spot lands where it was let go, then springs onto its point.
+                                    places[hit.id]?.let { a -> scope.launch { a.snapTo(Offset(last.x / cell, last.y / cell)) } }
+                                    dragging = null
+                                }
+                                hit != null -> { spots = spots.filter { it.id != hit.id }; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+                                spots.size < WALLPAPER_MAX_DOTS -> {
+                                    spots = spots + StudioSpot(nextId++, c0, r0, brush); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                }
+                            }
+                        }
+                    }) {
+                    val cell = size.width / cols
+                    val t = spread.value
+                    // The field: while setting spots it shows how they spread; on "Übernehmen" it melts from clear patches.
+                    fun paint(image: ImageBitmap, alpha: Float) = drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero,
+                        IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = alpha, filterQuality = FilterQuality.High)
+                    if (spots.isEmpty()) drawRect(scheme.surfaceContainerHighest) else if (t > 0f) { paint(crisp, 1f); paint(field, t) } else paint(field, 1f)
+                    // The free points, as in the network plan.
+                    val cross = scheme.onSurface.copy(alpha = .28f * (1f - t))
+                    val arm = cell * .1f
+                    for (c in 0 until cols) for (r in 0 until rows) {
+                        if (spots.any { it.column == c && it.row == r }) continue
+                        val p = Offset((c + .5f) * cell, (r + .5f) * cell)
+                        drawLine(cross, p - Offset(arm, 0f), p + Offset(arm, 0f), 1.5f * density)
+                        drawLine(cross, p - Offset(0f, arm), p + Offset(0f, arm), 1.5f * density)
+                    }
+                    // The spots: round drops with a white rim, a little lifted.
+                    spots.forEach { s ->
+                        val at = dragging?.takeIf { it.first == s.id }?.second ?: places[s.id]?.value ?: Offset(s.column + .5f, s.row + .5f)
+                        val pop = pops[s.id]?.value ?: 1f
+                        val lifted = if (dragging?.first == s.id) 1.2f else 1f
+                        val r = cell * .32f * pop * lifted * (1f + t * 1.6f)
+                        val center = Offset(at.x * cell, at.y * cell)
+                        val alpha = (1f - t).coerceIn(0f, 1f)
+                        drawCircle(Color.Black.copy(alpha = .18f * alpha), r * 1.06f, center + Offset(0f, r * .12f))
+                        drawCircle(Color(s.color).copy(alpha = alpha), r, center)
+                        drawCircle(Color.White.copy(alpha = .9f * alpha), r, center, style = Stroke(2.2f * density))
+                    }
+                    if (splash.value < 1f) {
+                        val c = Offset(splashAt.x * cell, splashAt.y * cell)
+                        drawCircle(Color.White.copy(alpha = .7f * (1f - splash.value)), cell * (.4f + splash.value * 1.1f), c, style = Stroke(3f * density))
+                    }
+                }
+            }
+            // The colours to set: the design's own, and any other.
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                palette.forEach { c -> BrushDrop(Color(c), brush == c, "studio-brush-$c") { brush = c } }
+                BrushDrop(null, palette.none { it == brush }, "studio-brush-own") { customColor = true }
+            }
+            SettledSlider(tr("Weichzeichnen"), softness, 0f..1f, "studio-softness") { softness = it }
+        }
+    }
+    if (customColor) ColorStudioDialog(brush, false, onConfirm = { c -> customColor = false; brush = c or 0xff000000L }, onDismiss = { customColor = false })
+}
+
+/** One colour to paint with; the chosen one carries a ring and stands a little taller. */
+@Composable private fun BrushDrop(color: Color?, chosen: Boolean, tag: String, onClick: () -> Unit) {
+    val quiet = LocalAppSettings.current.reduceMotion
+    val lift by animateFloatAsState(if (chosen) 1.15f else 1f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 520f), label = "brush")
     val ring = MaterialTheme.colorScheme.primary
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(52.dp).graphicsLayer { scaleX = lift; scaleY = lift }
-            .onGloballyPositioned { center = it.boundsInRoot().center }
-            .clip(shape)
-            .border(if (chosen) 3.dp else 1.dp, if (chosen) ring else MaterialTheme.colorScheme.outlineVariant, shape)
-            .clickable(enabled = enabled, role = Role.RadioButton) { onClick(center) }
-            .semantics { contentDescription = description; selected = chosen }
-            .testTag(tag), content = content)
-        if (label != null) Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    Box(Modifier.size(40.dp).graphicsLayer { scaleX = lift; scaleY = lift }.clip(CircleShape)
+        .then(if (color != null) Modifier.background(color) else Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(
+            listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77), Color(0xFF4D96FF), Color(0xFFB980F0), Color(0xFFFF6B6B)))))
+        .border(if (chosen) 3.dp else 1.dp, if (chosen) ring else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        .clickable(role = Role.RadioButton) { onClick() }
+        .semantics { selected = chosen; contentDescription = if (color == null) tr("Eigene Farbe") else tr("Farbe") }
+        .testTag(tag), contentAlignment = Alignment.Center) {
+        if (color == null) AppIcon(R.drawable.ic_add, null, Modifier.size(18.dp), tint = Color.White)
     }
 }

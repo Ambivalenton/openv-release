@@ -31,12 +31,12 @@ import dev.ambivalenton.openv.data.model.reduceMotion
     // The material follows the host card's own corners (dashed frames and rules never cut across a rounded corner).
     if(ink.active) return languageInnerMaterial(shape ?: androidx.compose.ui.graphics.RectangleShape,ink)
     return drawWithCache {
-        val backdrop=buildFullThemeBackdrop(texture,size)
         val outline=shape?.let {host->{inset:Float->hostContour(host,size,inset,direction,this)}}
         onDrawBehind {if(theme?.isOperatingSystem==true)drawIntoCanvas{drawSystemPane(it.nativeCanvas,theme,size.width,size.height,palette,density,outline)}
             // Design languages light their material instead of printing a texture.
             else if(theme!=null && theme.themeLanguage!=dev.ambivalenton.openv.data.model.ThemeLanguage.STANDARD){if(!quiet)drawLanguagePanel(theme,primary,color)}
-            else if(!quiet && texture!=null)drawDecorativeThemeTexture(texture,color,backdrop,background)}
+            // Build 142: no texture motif on panels any more (motifs are a choice under "Hintergrund").
+        }
     }
 }
 

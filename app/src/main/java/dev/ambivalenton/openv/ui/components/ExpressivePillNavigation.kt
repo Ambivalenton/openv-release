@@ -268,7 +268,8 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
                 // The pages beneath, blurred; where the blur cannot be drawn this frame the pane closes as before.
                 val frosted=frost!=null && barOrigin.isSpecified &&
                     drawFrost(frost,barOrigin,outline,true,barFrost)
-                drawPath(outline,bg)
+                // Build 142: over the blur, a solid bar (Material, neon, chrome …) becomes satin glass in its own colour.
+                drawPath(outline,if(frosted && bg.alpha>.95f) bg.copy(alpha=SOLID_BAR_OVER_BLUR) else bg)
                 if(!frosted && pane<BAR_PANE_WITHOUT_BLUR) drawPath(outline,bg.copy(alpha=1f-(1f-BAR_PANE_WITHOUT_BLUR)/(1f-pane)))
                 clipPath(outline) {
                     // The shell swells beyond its box while it springs: the bar's fill reaches past it, its rules stay out.
@@ -297,8 +298,14 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
                             if(capsule==bg) drawPath(drop,capsuleInk.copy(alpha=.6f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                             drawLanguageSelection(language,drop,geometry.capsule,ink,accent,languageTheme?.dark==true)
                         }
-                        lang.language in setOf(DesignLanguage.NEON,DesignLanguage.OUTLINE,DesignLanguage.TERMINAL,DesignLanguage.EDITORIAL)->
+                        lang.language in setOf(DesignLanguage.NEON,DesignLanguage.OUTLINE,DesignLanguage.TERMINAL,DesignLanguage.EDITORIAL)->{
+                            // Build 142: the neon capsule glows like a tube (wide faint light, then the bright line).
+                            if(lang.language==DesignLanguage.NEON && !lang.quiet) {
+                                drawPath(drop,scheme.primary.copy(alpha=.10f),style=Stroke(9.dp.toPx(),join=StrokeJoin.Round))
+                                drawPath(drop,scheme.primary.copy(alpha=.22f),style=Stroke(4.dp.toPx(),join=StrokeJoin.Round))
+                            }
                             drawPath(drop,scheme.primary,style=Stroke(1.5.dp.toPx(),pathEffect=if(lang.spec.dashed)PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),3.dp.toPx())) else null))
+                        }
                         lang.language in setOf(DesignLanguage.BRUTAL,DesignLanguage.PIXEL)->drawPath(drop,scheme.onSurface,style=Stroke(2.dp.toPx()))
                         capsule==bg->drawPath(drop,capsuleInk.copy(alpha=.6f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                     }
@@ -429,6 +436,8 @@ private fun <S> androidx.compose.animation.AnimatedContentTransitionScope<S>.tab
         (androidx.compose.animation.fadeOut(spring(stiffness=900f))+androidx.compose.animation.slideOutVertically(spring(stiffness=700f)) {-it/3}) using
         androidx.compose.animation.SizeTransform(clip=false)
 
+/** Build 142: how much a solid bar covers once the blur lies beneath it. */
+private const val SOLID_BAR_OVER_BLUR=.84f
 /** Build 140: without the blur beneath, the bar stays as closed as in build 139. */
 private const val BAR_PANE_WITHOUT_BLUR=.84f
 /** The drop clears the frost: what lies beneath it is blurred much less than under the bar … */

@@ -99,8 +99,13 @@ val LocalFrostAbove=staticCompositionLocalOf {false}
 /** Designs whose cards are frosted glass over the blurred backdrop. */
 val AppTheme.frostedCards:Boolean get()=language==DesignLanguage.GLASS
 
-/** Designs whose floating surfaces blur the pages beneath them: every translucent one (glass, Aero and the like). */
-val AppTheme.frostedChrome:Boolean get()=glassOpacity<1f || language==DesignLanguage.GLASS
+/**
+ * Designs whose floating surfaces blur the pages beneath them: every translucent one (glass, Aero and the like) and,
+ * since build 142, the modern languages too (Material, light, neon and chrome): their navigation bar becomes satin glass
+ * in its own colour and dialogs lie on blurred pages. Print, paper, brutal and pixel languages keep solid surfaces.
+ */
+val AppTheme.frostedChrome:Boolean get()=glassOpacity<1f || language in setOf(DesignLanguage.GLASS,DesignLanguage.AURORA,DesignLanguage.NEON,
+    DesignLanguage.CHROME,DesignLanguage.MATERIAL)
 
 /** The blur is used here: supported by the device and not switched off by high text contrast. */
 @Composable fun frostActive(theme:AppTheme?=LocalAppVisuals.current.theme):FrostSource? {

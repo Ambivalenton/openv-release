@@ -2,6 +2,12 @@
 package dev.ambivalenton.openv.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -478,165 +484,114 @@ internal fun plannerDropIndex(order: List<Long>, id: Long, top: Float, height: (
     }
 }
 
-/** Build 137: how long a quick choice stays visible before the tray folds back by itself. */
-private const val STAY_TRAY_CLOSE_MILLIS = 650L
+/** Build 142: how long the opened stay capsule waits after the last change before it folds back by itself. */
+private const val STAY_CAPSULE_CLOSE_MILLIS = 2_400L
+
+/** Build 142: the steps of a stay – five minutes up to half an hour, then ten, then a quarter of an hour, up to two hours. */
+internal val plannerStaySteps = listOf(0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 105, 120)
+
+/** The step [by] steps away from [minutes] (a stay between steps moves to the neighbouring step first). */
+internal fun plannerStayStep(minutes: Float, by: Int): Int {
+    val value = normalizedWaypointStay(minutes)
+    if (by == 0) return plannerStaySteps.minByOrNull { abs(it - value) } ?: 0
+    val index = if (by > 0) plannerStaySteps.indexOfFirst { it > value + .01f }.let { if (it < 0) plannerStaySteps.lastIndex else it } + by - 1
+        else plannerStaySteps.indexOfLast { it < value - .01f }.let { if (it < 0) 0 else it } + by + 1
+    return plannerStaySteps[index.coerceIn(0, plannerStaySteps.lastIndex)]
+}
 
 /**
- * A stop's stay. Build 137: a small tab sits on the lower edge of the stop's field, in the stop's colour once a stay is
- * set ("15 Min Aufenthalt"). A tap pulls a tray out from under it: a track of quick choices whose bright thumb springs
- * from one to the next – tapped or swept along with the finger – and a minute field for any other stay up to two
- * hours. After a quick choice the tray folds back by itself. Half of the tab rests on the field, so the stop row grows
- * only a little.
+ * A stop's stay. Build 142: one capsule on the lower edge of the stop's field – "Aufenthalt" while there is none, the
+ * stay in the stop's colour once set. A tap opens it in place (it only grows sideways, so nothing below moves): − and +
+ * step through [plannerStaySteps], a sweep along the capsule scrubs through them with a tick each, the number rolls
+ * and the capsule fills like a gauge up to two hours. × takes the stay away. After a short rest, or another tap on the
+ * number, it folds back by itself.
  */
 @Composable private fun PlannerStayRow(entry: PlannerPlace, open: Boolean, index: Int, tone: PlannerRoleTone, onToggle: () -> Unit,
     onStay: (Float) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     val stay = normalizedWaypointStay(entry.stayMinutes)
     val quiet = plannerMotionCalm()
     val set = stay > 0f
     val latestOpen by rememberUpdatedState(open)
     val latestToggle by rememberUpdatedState(onToggle)
-    var picked by remember { mutableIntStateOf(0) }
-    LaunchedEffect(picked) { if (picked > 0) { kotlinx.coroutines.delay(STAY_TRAY_CLOSE_MILLIS); if (latestOpen) latestToggle() } }
+    val latestStay by rememberUpdatedState(stay)
+    val latestOnStay by rememberUpdatedState(onStay)
+    var touched by remember { mutableIntStateOf(0) }
+    LaunchedEffect(touched, open) { if (open) { kotlinx.coroutines.delay(STAY_CAPSULE_CLOSE_MILLIS); if (latestOpen) latestToggle() } }
+    fun step(by: Int) {
+        val next = plannerStayStep(latestStay, by)
+        if (next.toFloat() != latestStay) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); latestOnStay(next.toFloat()) }
+        touched++
+    }
+    val tint by animateColorAsStateCompat(if (set) tone.mark else scheme.surfaceContainerHighest)
+    val ink by animateColorAsStateCompat(if (set) tone.onMark else scheme.onSurfaceVariant)
+    val tick by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 300f), label = "stay-clock")
+    val gauge by animateFloatAsState((stay / 120f).coerceIn(0f, 1f), if (quiet) snap() else spring(dampingRatio = .6f, stiffness = 260f), label = "stay-gauge")
+    val longer = tr("Aufenthalt verlängern"); val shorter = tr("Aufenthalt verkürzen")
     Layout(content = {
-        // The tab on the field's lower edge.
-        val tint by animateColorAsStateCompat(if (set) tone.mark else scheme.surfaceContainerHighest)
-        val ink by animateColorAsStateCompat(if (set) tone.onMark else scheme.onSurfaceVariant)
-        val tick by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 300f), label = "stay-clock")
-        Surface(onToggle, Modifier.padding(start = 16.dp).testTag("planner-stay-$index").semantics {
-            stateDescription = if (set) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt") },
+        Surface(Modifier.padding(start = 16.dp).testTag("planner-stay-$index")
+            .animateContentSize(if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 420f))
+            .semantics {
+                stateDescription = if (set) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt")
+                customActions = listOf(CustomAccessibilityAction(longer) { step(1); true }, CustomAccessibilityAction(shorter) { step(-1); true })
+            },
             shape = CircleShape, color = tint, contentColor = ink, border = BorderStroke(2.5.dp, scheme.background)) {
-            Row(Modifier.heightIn(min = 28.dp).padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                AppIcon(R.drawable.ic_clock, null, Modifier.size(14.dp).graphicsLayer { rotationZ = 360f * tick })
-                Text(if (set) tr("%1\$s Aufenthalt", waypointMinutesLabel(stay)) else tr("Aufenthalt"), style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        // Opposite the tab, on the same edge: any other stay, typed in minutes.
-        AnimatedVisibility(open, Modifier.layoutId("minutes"),
-            enter = fadeIn() + androidx.compose.animation.scaleIn(if (quiet) snap() else spring(dampingRatio = .5f, stiffness = 420f), initialScale = .6f),
-            exit = fadeOut() + androidx.compose.animation.scaleOut(if (quiet) snap() else spring(stiffness = 600f), targetScale = .8f)) {
-            var typed by remember(stay) { mutableStateOf(if (stay.roundToInt() in plannerStayChoices) "" else stay.roundToInt().toString()) }
-            Surface(Modifier.padding(end = 16.dp), shape = CircleShape, color = scheme.surfaceContainerHighest,
-                border = BorderStroke(2.5.dp, scheme.background)) {
-                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicTextField(typed, { text ->
-                        typed = text.filter(Char::isDigit).take(3)
-                        typed.toIntOrNull()?.let { onStay(normalizedWaypointStay(it.toFloat())) }
-                    }, Modifier.width(30.dp).testTag("planner-stay-minutes-$index").semantics { contentDescription = tr("Aufenthalt in Minuten") },
-                        singleLine = true, textStyle = MaterialTheme.typography.labelLarge.copy(color = scheme.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End),
-                        cursorBrush = SolidColor(scheme.primary),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterEnd) {
-                            if (typed.isEmpty()) Text("…", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant); inner() } })
-                    Spacer(Modifier.width(4.dp))
-                    Text(tr("Min"), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                }
-            }
-        }
-        // The tray pulled out from under the tab: the quick choices.
-        AnimatedVisibility(open, Modifier.layoutId("tray"),
-            enter = expandVertically(if (quiet) snap() else spring(dampingRatio = .66f, stiffness = 380f), expandFrom = Alignment.Top) +
-                fadeIn() + androidx.compose.animation.scaleIn(if (quiet) snap() else spring(dampingRatio = .6f, stiffness = 420f), initialScale = .94f,
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.12f, 0f)),
-            exit = shrinkVertically(if (quiet) snap() else spring(dampingRatio = 1f, stiffness = 560f)) + fadeOut()) {
-            Surface(Modifier.fillMaxWidth().testTag("planner-stay-choices-$index"),
-                shape = dev.ambivalenton.openv.ui.theme.appCorner(22.dp),
-                color = androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHigh, tone.tint, .22f)) {
-                Box(Modifier.padding(6.dp)) {
-                    PlannerStayTrack(stay, index, tone, quiet) { minutes -> onStay(minutes.toFloat()); picked++ }
+            Box(Modifier.height(IntrinsicSize.Min)) {
+                // The gauge: how much of two hours the stay takes, as a lighter fill from the left.
+                if (open) Box(Modifier.matchParentSize().drawBehind {
+                    drawRect((if (set) tone.onMark else scheme.primary).copy(alpha = .14f), size = androidx.compose.ui.geometry.Size(size.width * gauge, size.height))
+                })
+                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = if (open) 4.dp else 11.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (open) StayButton(R.drawable.ic_remove, shorter, "planner-stay-less-$index", ink, enabled = stay > 0f) { step(-1) }
+                    // The value: a tap opens (or folds back), a sweep scrubs through the steps.
+                    Row(Modifier.clip(CircleShape)
+                        .pointerInput(index) {
+                            var carried = 0f
+                            val stride = 22.dp.toPx()
+                            detectHorizontalDragGestures(onDragStart = { carried = 0f; if (!latestOpen) latestToggle() }) { change, dx ->
+                                change.consume(); carried += dx
+                                while (carried >= stride) { carried -= stride; step(1) }
+                                while (carried <= -stride) { carried += stride; step(-1) }
+                            }
+                        }
+                        .clickable(role = Role.Button) { onToggle() }
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        AppIcon(R.drawable.ic_clock, null, Modifier.size(14.dp).graphicsLayer { rotationZ = 360f * tick })
+                        androidx.compose.animation.AnimatedContent(stay.roundToInt(), transitionSpec = {
+                            val up = targetState > initialState
+                            if (quiet) fadeIn(snap()) togetherWith fadeOut(snap())
+                            else (androidx.compose.animation.slideInVertically(spring(dampingRatio = .6f, stiffness = 520f)) { if (up) it else -it } + fadeIn()) togetherWith
+                                (androidx.compose.animation.slideOutVertically(spring(stiffness = 700f)) { if (up) -it else it } + fadeOut())
+                        }, label = "stay-value") { minutes ->
+                            Text(when {
+                                minutes > 0 && open -> waypointMinutesLabel(minutes.toFloat())
+                                minutes > 0 -> tr("%1\$s Aufenthalt", waypointMinutesLabel(minutes.toFloat()))
+                                else -> tr("Aufenthalt")
+                            }, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    if (open) StayButton(R.drawable.ic_add, longer, "planner-stay-more-$index", ink, enabled = stay < 120f) { step(1) }
+                    if (open && set) StayButton(R.drawable.ic_close, tr("Kein Aufenthalt"), "planner-stay-clear-$index", ink) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onStay(0f); touched++ }
                 }
             }
         }
     }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
-        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
-        val tab = measurables.first { it.layoutId == null }.measure(loose.copy(minWidth = 0))
-        // The minute field and the tray are only there while open (or folding).
-        val minutes = measurables.firstOrNull { it.layoutId == "minutes" }?.measure(loose.copy(minWidth = 0))
-        val tray = measurables.firstOrNull { it.layoutId == "tray" }?.measure(loose)
-        // Both chips rest with their middle on the field's lower edge; the tray starts right below the tab's face.
-        val lift = tab.height / 2
-        val face = 14.dp.roundToPx()
-        val trayTop = face + 6.dp.roundToPx()
-        val height = maxOf(tab.height - lift, if (tray != null) trayTop + tray.height else 0, (minutes?.height ?: 0) / 2)
-        layout(constraints.maxWidth, height.coerceAtLeast(0)) {
-            tray?.placeRelative(0, trayTop)
-            minutes?.placeRelative(constraints.maxWidth - minutes.width, -minutes.height / 2, zIndex = 1f)
-            tab.placeRelative(0, -lift, zIndex = 2f)
-        }
+        val chip = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
+        // The capsule rests with its middle on the field's lower edge; it only grows sideways.
+        val lift = chip.height / 2
+        layout(constraints.maxWidth, (chip.height - lift).coerceAtLeast(0)) { chip.placeRelative(0, -lift, zIndex = 2f) }
     }
 }
 
-/**
- * The quick stays side by side on one track; a bright thumb in the stop's colour springs to the chosen one. Tap a
- * value or sweep along the track – every value passed ticks. A stay typed by hand that is none of them leaves the
- * thumb away.
- */
-@Composable private fun PlannerStayTrack(stay: Float, index: Int, tone: PlannerRoleTone, quiet: Boolean, onPick: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
-    val chosenIndex = plannerStayChoices.indexOf(stay.roundToInt()).takeIf { stay % 1f == 0f }
-    val thumb = remember { Animatable((chosenIndex ?: 0).toFloat()) }
-    val shown by animateFloatAsState(if (chosenIndex != null) 1f else 0f, if (quiet) snap() else spring(stiffness = 500f), label = "stay-thumb")
-    LaunchedEffect(chosenIndex) {
-        chosenIndex?.let { if (quiet) thumb.snapTo(it.toFloat()) else thumb.animateTo(it.toFloat(), spring(dampingRatio = .52f, stiffness = 480f)) }
-    }
-    var sweeping by remember { mutableStateOf<Int?>(null) }
-    val latestPick by rememberUpdatedState(onPick)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(40.dp)) {
-        val count = plannerStayChoices.size
-        val cell = maxWidth / count
-        val cellPx = with(LocalDensity.current) { cell.toPx() }
-        // The track and the thumb.
-        Canvas(Modifier.matchParentSize()) {
-            val r = size.height / 2f
-            drawRoundRect(scheme.surfaceContainerHighest, cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
-            val at = (sweeping?.toFloat() ?: thumb.value) * cellPx
-            val inset = 2.dp.toPx()
-            drawRoundRect(tone.mark.copy(alpha = shown), Offset(at + inset, inset),
-                androidx.compose.ui.geometry.Size(cellPx - 2 * inset, size.height - 2 * inset),
-                androidx.compose.ui.geometry.CornerRadius(r - inset, r - inset))
-        }
-        Row(Modifier.matchParentSize().selectableGroup()
-            .pointerInput(count) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    fun cellAt(x: Float) = (x / cellPx).toInt().coerceIn(0, count - 1)
-                    var last = cellAt(down.position.x)
-                    var moved = false
-                    while (true) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        if (!moved && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) moved = true
-                        if (moved) {
-                            change.consume()
-                            val now = cellAt(change.position.x)
-                            if (now != last || sweeping == null) {
-                                if (now != last) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                last = now; sweeping = now
-                            }
-                        }
-                    }
-                    if (moved) { sweeping = null; latestPick(plannerStayChoices[last]) }
-                }
-            }) {
-            plannerStayChoices.forEachIndexed { i, minutes ->
-                val chosen = chosenIndex == i
-                val near = 1f - abs((sweeping?.toFloat() ?: thumb.value) - i).coerceAtMost(1f)
-                val label = if (minutes == 0) tr("Kein Aufenthalt") else waypointMinutesLabel(minutes.toFloat())
-                Box(Modifier.weight(1f).fillMaxHeight()
-                    .selectable(chosen, role = androidx.compose.ui.semantics.Role.RadioButton) {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); latestPick(minutes) }
-                    .semantics { contentDescription = label }
-                    .testTag("planner-stay-$index-$minutes"), contentAlignment = Alignment.Center) {
-                    Text(if (minutes == 0) "0" else minutes.toString(),
-                        Modifier.graphicsLayer { val s = 1f + .12f * near * shown; scaleX = s; scaleY = s },
-                        style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
-                        color = androidx.compose.ui.graphics.lerp(scheme.onSurface, tone.onMark, (near * shown).coerceIn(0f, 1f)))
-                }
-            }
-        }
+@Composable private fun StayButton(icon: Int, label: String, tag: String, ink: Color, enabled: Boolean = true, onClick: () -> Unit) {
+    val alpha by animateFloatAsState(if (enabled) 1f else .35f, label = "stay-button")
+    Box(Modifier.size(32.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = label) { onClick() }
+        .semantics { contentDescription = label }.testTag(tag), contentAlignment = Alignment.Center) {
+        AppIcon(icon, null, Modifier.size(16.dp).graphicsLayer { this.alpha = alpha }, tint = ink)
     }
 }
 

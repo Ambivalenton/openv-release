@@ -9,9 +9,10 @@ import dev.ambivalenton.openv.data.model.AppTheme
 import kotlin.math.*
 
 /** Small static vectors, also used inside adaptive departure boards. No assets or animation loop. */
-internal fun DrawScope.drawSeasonalThemeArtwork(theme:AppTheme,ink:Color):Boolean {
-    // Redesigned seasons, festivals and rainbows speak a design language instead of a wallpaper.
-    if(theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL)return false
+internal fun DrawScope.drawSeasonalThemeArtwork(theme:AppTheme,ink:Color,motif:Boolean=false):Boolean {
+    // Redesigned seasons, festivals and rainbows speak a design language instead of a wallpaper (build 142: the
+    // artwork is a motif under "Hintergrund", drawn for any design there).
+    if(!motif && theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL)return false
     val stripes=when(theme) {
         AppTheme.RAINBOW_CLASSIC->listOf(0xFFE40303,0xFFFF8C00,0xFFFFED00,0xFF008026,0xFF2446AD,0xFF732982)
         AppTheme.RAINBOW_SKY->listOf(0xFF5BCEFA,0xFFF5A9B8,0xFFFFFFFF,0xFFF5A9B8,0xFF5BCEFA)
