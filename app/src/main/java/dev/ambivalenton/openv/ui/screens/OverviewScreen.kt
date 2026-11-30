@@ -145,6 +145,8 @@ fun OverviewScreen(
     introVisible.targetState = showHeader || ui.loading
     val uri = LocalUriHandler.current
     val rowKeys=overviewRowKeys(ui.entries)
+    // Build 141: the sentence each favourite showed last, so its capsules sweep in only when it changed.
+    val overviewStorySeen=remember {mutableMapOf<String,String>()}
     val firstReadyIndex=ui.entries.indexOfFirst {it.trip!=null}
     // Build 116: a running pinned journey takes the whole page. The card grows out of its place
     // (shared bounds, a soft spring), everything else gives way; ending the companion brings the
@@ -227,6 +229,7 @@ fun OverviewScreen(
             }
         }
         fun journeysBlock() {
+        val storySeen = overviewStorySeen
         itemsIndexed(ui.entries, key = { index, _ -> rowKeys[index] }) { index, entry ->
             val trip = remember(entry.trip,walkingSettings.ignoreWalking,walkingSettings.walkingSpeed) {entry.trip?.let {if(walkingSettings.ignoreWalking)assembleTimeline(it,walkingSettings).trip else it}}
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -261,10 +264,12 @@ fun OverviewScreen(
                         }
 
                     val hasWeather = settings.showWeather && entry.weather?.covers(trip.endTime) == true
+                    // Build 141: the capsules sweep in for a new sentence or a changed time, not again on scrolling back.
+                    val fresh = remember(text.text) { val before = storySeen[entry.favorite.id]; storySeen[entry.favorite.id] = text.text; before != text.text }
                     Column(Modifier.fillMaxWidth()) {
-                        Text(
-                            text,
-                            Modifier.fillMaxWidth().pressScale(.985f)
+                        OverviewStoryText(
+                            text, parts,
+                            modifier = Modifier.fillMaxWidth().pressScale(.985f)
                                 .testTag("overview-${entry.favorite.id}")
                                 .then(if(index==firstReadyIndex) Modifier.tutorialTarget("overview-connection") else Modifier)
                                 .combinedClickable(
@@ -282,6 +287,7 @@ fun OverviewScreen(
                                     lineHeight = overviewLineHeight,
                                 ),
                             color = MaterialTheme.colorScheme.onSurface,
+                            sweep = fresh,
                         )
                         if (hasWeather)
                             Text(

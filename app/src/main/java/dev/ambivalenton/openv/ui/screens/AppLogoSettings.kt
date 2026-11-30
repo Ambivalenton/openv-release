@@ -77,7 +77,7 @@ import kotlinx.coroutines.withContext
         }
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth().semantics {contentDescription=tr("App-Logo wird gewechselt")})
     }
-    pending?.let{logo->AlertDialog(onDismissRequest={pending=null},title={Text(tr("App-Logo ändern?"))},
+    pending?.let{logo->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={pending=null},title={Text(tr("App-Logo ändern?"))},
         text={Text(tr("Der Launcher übernimmt dein neues Symbol. Auf manchen Geräten kann Android die App dabei kurz neu öffnen. Deine Auswahl und Einstellungen werden vorher gespeichert."))},
         confirmButton={TextButton({pending=null;busy=true;error=null;scope.launch{
             val result=onChange?.invoke(logo)?:withContext(Dispatchers.IO){icons.select(logo)}

@@ -121,6 +121,14 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                                 DayNightFrame(settings,vm::settings,
                                     ui.store.presence?.location?.takeIf {it.hasCoordinates} ?: settings.manualOrigin?.takeIf {it.hasCoordinates})
                             }
+                            // Build 141: the person's own picture, between "Tag & Nacht" and "Schrift & Lesbarkeit".
+                            val wallpaperFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
+                            LaunchedEffect(navigation.anchor) {
+                                if(navigation.anchor=="wallpaper") {kotlinx.coroutines.delay(260);runCatching {wallpaperFrame.bringIntoView()};navigation.anchor=null}
+                            }
+                            Box(Modifier.bringIntoViewRequester(wallpaperFrame)) {
+                                dev.ambivalenton.openv.ui.components.WallpaperFrame(settings,vm::settings)
+                            }
                             SettingsMenu(destination,navigation::open,setOf(SettingsPage.APP_THEME,SettingsPage.BOARD,SettingsPage.TIMELINE,SettingsPage.NETWORK_PLAN,SettingsPage.SENTENCES))
                         }
                         SettingsPage.APP_LOGO -> AppLogoSettings(onChange=vm::changeAppLogo)
@@ -164,12 +172,12 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
         }
     }
     PersonalThemeSaveDialog(personalThemeUi,ui.store){name->vm.savePersonalTheme(name,currentLogo)}
-    pendingPersonalTheme?.let{theme->AlertDialog(onDismissRequest={pendingPersonalTheme=null},title={Text(tr("Persönliches Theme anwenden?"))},
+    pendingPersonalTheme?.let{theme->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={pendingPersonalTheme=null},title={Text(tr("Persönliches Theme anwenden?"))},
         text={Text(tr("Übernimmt das gesamte gespeicherte Design einschließlich App-Logo. Android kann die App beim Aktualisieren des Symbols kurz neu öffnen."))},
         confirmButton={TextButton({pendingPersonalTheme=null;themeScope.launch{
             vm.applyPersonalTheme(theme.id).onFailure{themeFeedback=tr("Das Theme konnte nicht angewendet werden.")}
         }}){Text(tr("Anwenden"))}},dismissButton={TextButton({pendingPersonalTheme=null}){Text(tr("Verwerfen"))}})}
-    deletingPersonalTheme?.let{theme->AlertDialog(onDismissRequest={deletingPersonalTheme=null},title={Text(tr("Persönliches Theme löschen?"))},text={Text(theme.name)},
+    deletingPersonalTheme?.let{theme->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={deletingPersonalTheme=null},title={Text(tr("Persönliches Theme löschen?"))},text={Text(theme.name)},
         confirmButton={TextButton({vm.removePersonalTheme(theme.id);deletingPersonalTheme=null}){Text(tr("Löschen"))}},
         dismissButton={TextButton({deletingPersonalTheme=null}){Text(tr("Behalten"))}})}
     if(glossary) GlossarySheet {glossary=false}

@@ -59,6 +59,8 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("App-Design", SettingsPage.APP_THEME,
         listOf("design", "theme", "farbe", "farben", "dunkel", "hell", "nacht", "tag", "dark", "light", "color", "colour")),
     SettingsSearchEntry("Tag & Nacht", SettingsPage.DESIGN, listOf("tag", "nacht", "sonnenaufgang", "sonnenuntergang", "automatisch", "day", "night", "sunrise", "sunset"), anchor = "day-night"),
+    SettingsSearchEntry("Hintergrund", SettingsPage.DESIGN, listOf("hintergrund", "hintergrundbild", "bild", "foto", "farbe", "verlauf", "wallpaper", "background", "picture", "photo", "image", "gradient", "schleier"), anchor = "wallpaper"),
+    SettingsSearchEntry("Größe der Favoriten-Symbole", SettingsPage.FAVORITES, listOf("symbol", "symbole", "icon", "icons", "größe", "groß", "klein", "size", "favoriten")),
     SettingsSearchEntry("Anzeigetafel-Design", SettingsPage.BOARD, listOf("anzeigetafel", "tafel", "abfahrten", "board", "departures", "widget")),
     SettingsSearchEntry("Balkendiagramm-Design", SettingsPage.TIMELINE, listOf("balken", "balkendiagramm", "diagramm", "zeitstrahl", "timeline", "chart")),
     SettingsSearchEntry("Netzplan-Design", SettingsPage.NETWORK_PLAN, listOf("netzplan", "linien", "fahrzeuge", "vehicles", "network plan")),

@@ -65,7 +65,7 @@ import kotlin.math.ceil
 /** How strongly the design's backdrop is blurred behind glass cards. */
 internal val FrostBackdropRadius = 30.dp
 /** How strongly the pages are blurred behind the floating surfaces. */
-internal val FrostPagesRadius = 22.dp
+internal val FrostPagesRadius = 24.dp
 
 @Stable class FrostSource internal constructor(internal val owner:View,internal val backdrop:GraphicsLayer,internal val pages:GraphicsLayer,
     /**
@@ -193,5 +193,33 @@ private class FrostedGlassNode(var source:FrostSource,var shape:Shape,var above:
     override fun onDetach() {
         scratch?.let {requireGraphicsContext().releaseGraphicsLayer(it)}
         scratch=null
+    }
+}
+
+/** Build 141: how strongly a dialog blurs what lies behind it in translucent designs. */
+internal val FrostDialogRadius = 18.dp
+
+/** Dialogs of translucent designs lie on blurred pages: their glass must never show text sharply through text. */
+@Composable fun frostedDialogs():Boolean {
+    val visuals=LocalAppVisuals.current
+    return Build.VERSION.SDK_INT>=31 && visuals.theme?.frostedChrome==true &&
+        visuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
+}
+
+/**
+ * Build 141 · a platform dialog window of a translucent design blurs the window behind it (Android 12+, where the
+ * device offers cross-window blur; elsewhere the usual dim stays). Called inside the dialog's content.
+ */
+@Composable fun FrostedWindowEffect() {
+    val wanted=frostedDialogs()
+    val view=LocalView.current
+    val window=(view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    val radius=with(androidx.compose.ui.platform.LocalDensity.current) {FrostDialogRadius.roundToPx()}
+    androidx.compose.runtime.DisposableEffect(window,wanted,radius) {
+        if(window!=null && wanted && Build.VERSION.SDK_INT>=31) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes=window.attributes.apply {blurBehindRadius=radius}
+        }
+        onDispose {}
     }
 }

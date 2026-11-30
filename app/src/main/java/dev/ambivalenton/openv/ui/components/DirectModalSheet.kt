@@ -62,6 +62,8 @@ private class DirectSheetWindow {
 
 /** Standard palette dialogs keep their native scrim, and release it on disposal. */
 @Composable internal fun ReleaseDialogWindowOnDispose(ownsScrim:Boolean=false) {
+    // Build 141: translucent designs blur the window behind their dialogs.
+    dev.ambivalenton.openv.ui.theme.FrostedWindowEffect()
     val window=(LocalView.current.parent as? DialogWindowProvider)?.window
     val owner=remember {DirectSheetWindow()}
     DisposableEffect(window) {

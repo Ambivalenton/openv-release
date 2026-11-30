@@ -890,7 +890,7 @@ private fun OpenVNavigation(
     val arrivalChange=pinned.session?.takeIf {needsArrivalChangeNotice(it,comparisonNow) && alternativeSuggestionWindow(it,comparisonNow)}
     if(arrivalChange!=null && !alternativeComparison && pinned.status==PinnedTrackingStatus.RUNNING && isPinned) {
         fun acknowledge(){scope.launch {tracker.acknowledgeArrivalChange(arrivalChange.id)}}
-        AlertDialog(onDismissRequest=::acknowledge,title={Text(tr("Ankunft geändert"))},
+        dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest=::acknowledge,title={Text(tr("Ankunft geändert"))},
             text={Text(tr("Du erreichst dein Ziel voraussichtlich um %1\$s · %2\$s Minuten später. Dein Reiseplan wird laufend angepasst.",
                 clockTime(assistantFinalArrival(arrivalChange,comparisonNow)),arrivalChangeMinutes(arrivalChange,comparisonNow)))},
             confirmButton={TextButton(::acknowledge){Text(tr("Verstanden"))}})
@@ -911,7 +911,7 @@ private fun OpenVNavigation(
         pinTransition=pinAnimation,
     )
     pinBlocked?.let { blocked ->
-        AlertDialog(onDismissRequest={pinBlocked=null},modifier=Modifier.testTag("pin-blocked-dialog"),
+        dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={pinBlocked=null},modifier=Modifier.testTag("pin-blocked-dialog"),
             title={Text(blocked.reason.title())},
             text={Text(if(blocked.keepsActive) tr("Sie wird nicht angeheftet. Deine bisherige Reisebegleitung bleibt aktiv.")
                 else tr("Sie wird nicht angeheftet. Suche eine andere Fahrt zum selben Ziel."))},
@@ -924,14 +924,14 @@ private fun OpenVNavigation(
             dismissButton={TextButton({pinBlocked=null}) {Text(tr("Schließen"))}})
     }
     pendingPin?.let { request ->
-        AlertDialog(onDismissRequest={pendingPin=null},
+        dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={pendingPin=null},
             title={FittedText(tr("Verbindung im Reisebegleiter ersetzen?"))},
             text={Text(tr("Die laufende Fahrt bleibt bis zur Bestätigung im Reisebegleiter. Danach findest du sie im Suchverlauf, solange sie noch nutzbar ist."))},
             confirmButton={TextButton({pendingPin=null;animatePin(request)}) {Text(tr("Ersetzen"))}},
             dismissButton={TextButton({pendingPin=null}) {Text(tr("Behalten"))}})
     }
     removingPinnedId?.let { expected ->
-        AlertDialog(onDismissRequest={removingPinnedId=null},
+        dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={removingPinnedId=null},
             text={Text(tr("Möchtest du die angepinnte Verbindung wirklich entfernen?"))},
             confirmButton={TextButton({
                 removingPinnedId=null
@@ -1000,25 +1000,24 @@ private fun OpenVNavigation(
     // The drop of the search button falls onto the navigation pill in this layer.
     val liquidStage=remember {dev.ambivalenton.openv.ui.components.LiquidStage()}
     // Build 140 · Mattglas (ui/theme/FrostedGlass.kt): the blurred backdrop for glass cards and the pages for the
-    // surfaces above them. The shapes behind "Mattglas" follow the pages with a soft spring, only while they move.
-    val frostDrift=remember {androidx.compose.animation.core.Animatable(0f)}
-    val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift.asState())
+    // surfaces above them. Build 141: the shapes behind glass designs move with the pages while they are swiped
+    // (parallax, read while drawing) – no longer trailing behind on a spring after the page had changed.
     val frostVisuals=dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current
     val frostTheme=frostVisuals.theme
+    val drifting=!quiet && frostTheme?.language==dev.ambivalenton.openv.data.model.DesignLanguage.GLASS &&
+        frostTheme.glassField.drifts || ui.store.settings.wallpaper.hasImage && !quiet
+    val frostDrift=remember(homePager,drifting) {
+        if(drifting) derivedStateOf {homePager.currentPage+homePager.currentPageOffsetFraction} else mutableFloatStateOf(0f)
+    }
+    val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift)
     val frostChrome=frost.supported && frostTheme?.frostedChrome==true &&
         frostVisuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
-    val drifting=!quiet && frostTheme?.language==dev.ambivalenton.openv.data.model.DesignLanguage.GLASS &&
-        frostTheme.glassField.drifts
-    LaunchedEffect(drifting,homePager) {
-        if(!drifting) {frostDrift.snapTo(0f);return@LaunchedEffect}
-        snapshotFlow {homePager.currentPage+homePager.currentPageOffsetFraction}.collectLatest {target->
-            // Interrupted animations keep their speed: the shapes trail the pages and swing in softly.
-            frostDrift.animateTo(target,androidx.compose.animation.core.spring(dampingRatio=FROST_DRIFT_DAMPING,stiffness=FROST_DRIFT_STIFFNESS))
-        }
-    }
+    // Build 141: the background the person chose behind the main screen (a change spreads like a liquid).
+    val wallpaper=dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(ui.store.settings.wallpaper,quiet)
     CompositionLocalProvider(LocalNavigationClearance provides clearance,
         dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage,
-        dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost) {
+        dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost,
+        dev.ambivalenton.openv.ui.theme.LocalWallpaperStage provides wallpaper) {
     Box(Modifier.fillMaxSize().appThemeBackground().imePadding().testTag("floating-navigation-root")) {
     AppOverlayHost(overlays,Modifier.fillMaxSize().frostPagesCapture(frost.takeIf {frostChrome}),modalBottomPadding=modalClearance,
         foreground={
@@ -1341,12 +1340,10 @@ internal object HomePageBringIntoView : androidx.compose.foundation.relocation.B
 /** Build 139: how much the navigation bar covers in translucent designs (the rest of the glass lets the page through). */
 private const val NAVIGATION_PANE=.84f
 /** Build 140: the same with the real blur beneath – satin glass, the blurred pages glow through. */
-private const val NAVIGATION_FROST_PANE=.58f
+private const val NAVIGATION_FROST_PANE=.62f
 /** Build 140: the journey card above the pages with the blur beneath (more text, so more closed than the bar). */
 private const val CARD_FROST_PANE=.8f
-/** Build 140: the shapes behind "Mattglas" trail the pages and swing in with one soft overshoot. */
-private const val FROST_DRIFT_DAMPING=.55f
-private const val FROST_DRIFT_STIFFNESS=60f
+
 
 /** Build 106: the navigation pill coming back – a lively spring with one small swing above its place. */
 private const val PILL_RETURN_DAMPING=.58f

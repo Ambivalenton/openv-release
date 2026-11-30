@@ -33,7 +33,7 @@ import dev.ambivalenton.openv.ui.components.ToggleRow
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton({ confirm = true }, Modifier.testTag("learned-timetable-clear")) { Text(tr("Gemerkten Fahrplan löschen")) }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+    if (confirm) dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest = { confirm = false },
         title = { Text(tr("Gemerkten Fahrplan löschen?")) },
         text = { Text(tr("Alle gemerkten Abfahrten und Verbindungen werden entfernt. Ohne Internet zeigt Öpen-V dann nur noch den VRR-Sollfahrplan.")) },
         confirmButton = { TextButton({ confirm = false; onClear(); refresh++ }, Modifier.testTag("learned-timetable-clear-confirm")) {

@@ -25,8 +25,8 @@ class Build81DesignTest {
 
     @Test fun everyOldDesignSpeaksALanguageWithoutWallpaperAndWithBundledTypefaces() {
         // Build 135: eight more (five ornaments, Himmelsglanz, Alte Bibliothek, Bauhaus).
-        // Build 140: six more in "Mattglas".
-        assertEquals(134,redesigned.size)
+        // Build 140: six more in "Mattglas"; build 141: six in "Lichtspuren".
+        assertEquals(140,redesigned.size)
         val fontIds=appFonts.map {it.id}.toSet()
         redesigned.forEach {t->
             assertNotEquals(t.name,DesignLanguage.MATERIAL,t.language)
@@ -49,7 +49,7 @@ class Build81DesignTest {
         val groups=groupedAppThemes().filter {(g,_)->g !in catalog && g !in designLanguageThemeGroups}
         groups.forEach {(g,themes)->
             // Build 135: "Glas & Licht" is glass throughout and "Prunk & Ornament" ornate throughout, on purpose.
-            if(g !in setOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.ORNATE)) assertTrue("${g.name} mixes languages",themes.map {it.language}.distinct().size>=2)
+            if(g !in setOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.TRAILS,AppThemeGroup.ORNATE)) assertTrue("${g.name} mixes languages",themes.map {it.language}.distinct().size>=2)
             assertTrue("${g.name} light and dark",themes.any {it.dark} && themes.any {!it.dark} || g in setOf(AppThemeGroup.BOLD,AppThemeGroup.SOFT))
         }
         // Every language is spoken; "Naht & Stoff" (build 110) by the textile collection.

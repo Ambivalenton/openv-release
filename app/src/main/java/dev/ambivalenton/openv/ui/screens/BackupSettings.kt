@@ -78,7 +78,7 @@ import java.time.LocalDate
         if(busy)LinearProgressIndicator(Modifier.fillMaxWidth().semantics{contentDescription=tr("Sicherung wird verarbeitet")})
     }
     // M14: compare before replacing; the current data can be saved first, only "Daten ersetzen" replaces.
-    importer.preview?.let{preview->AlertDialog(onDismissRequest={importer.discard()},title={Text(tr("Sicherung wiederherstellen?"))},
+    importer.preview?.let{preview->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={importer.discard()},title={Text(tr("Sicherung wiederherstellen?"))},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
             BackupImportSummary(preview,current=importer.current)
             TextButton({exportStatus=null;export.launch("OepenV_Sicherung_vorher_${LocalDate.now()}.json")},

@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.*
@@ -127,13 +128,28 @@ fun appTypography(visuals: AppVisuals): Typography {
     val secondary=MaterialTheme.colorScheme.secondary
     val textureInk=if(theme?.texture in setOf(ThemeTexture.CIRCUITS,ThemeTexture.ROUTES)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
     val languageBackdrop=theme!=null && theme.language!=DesignLanguage.MATERIAL && !theme.isOperatingSystem && !quiet && !highContrast
-    val frost=if(capture && languageBackdrop && theme?.frostedCards==true) frostActive(theme) else null
-    val drift=LocalFrostSource.current?.drift?.takeIf {languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts}
+    // Build 141: the background the person chose replaces the design's backdrop on the main screen (not with high
+    // contrast); a change spreads like a liquid (Wallpaper.kt).
+    val stage=if(capture && !highContrast) LocalWallpaperStage.current else null
+    val chosen=stage?.current
+    val frost=if(capture && (languageBackdrop || chosen!=null) && theme?.frostedCards==true) frostActive(theme) else null
+    if(capture) {
+        // Nothing recorded any more (another background, high contrast): cards must not show the old picture.
+        val source=LocalFrostSource.current
+        SideEffect {if(frost==null && source?.backdropReady==true) source.backdropReady=false}
+    }
+    val drift=LocalFrostSource.current?.drift?.takeIf {
+        !quiet && (chosen is WallpaperLook.Picture || chosen==null && languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts)}
     return (if(frost!=null) onGloballyPositioned {frost.backdropOrigin=it.positionInRoot()} else this).drawWithCache {
         val backdrop=buildFullThemeBackdrop(theme?.texture,size)
         // Read here, so the drifting shapes are drawn (and blurred) again only while the pages move.
         val shift=drift?.value ?: 0f
-        fun DrawScope.paint() {
+        // The background on stage and, while a change spreads, the one before (read here: drawn again each frame of it).
+        val spread=stage?.progress?.value ?: 1f
+        val now=stage?.current
+        val before=stage?.previous
+        val from=stage?.spreadFrom
+        fun DrawScope.paintDesign() {
         drawRect(bg)
         if(theme?.isOperatingSystem==true){drawSystemWallpaper(theme,bg,primary,secondary);return}
         // Design languages get one quiet backdrop at most – never a wallpaper pattern.
@@ -170,6 +186,14 @@ fun appTypography(visuals: AppVisuals): Typography {
                 drawLine(Color.White.copy(alpha=.75f),Offset(1f,1f),Offset(size.width-1,1f),1f)}
             else->Unit
         }
+        }
+        fun DrawScope.paintLook(look:WallpaperLook?) {if(look==null) paintDesign() else drawWallpaperLook(look,bg,shift)}
+        fun DrawScope.paint() {
+            if(stage==null || spread>=1f || before?.key==now?.key) {paintLook(now);return}
+            paintLook(before)
+            val front=liquidFront(spread,from)
+            clipPath(front) {paintLook(now)}
+            drawLiquidMeniscus(front,spread,bg.luminance()<.3f)
         }
         // The blurred picture is made again only when the backdrop changes (this cache is rebuilt then).
         var pending=frost!=null

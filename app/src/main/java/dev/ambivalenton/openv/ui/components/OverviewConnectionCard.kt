@@ -35,7 +35,7 @@ import dev.ambivalenton.openv.ui.theme.appCorner
                 onLongClickLabel=tr("Weitere Verbindungen suchen"),onLongClick=onSearchConnections,onClick=onOpen)) {
         Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                FavoriteBadge(entry.favorite,size=42.dp,singleShape=true,shadow=true)
+                FavoriteBadge(entry.favorite,size=42.dp*dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.shownFavoriteIconScale,singleShape=true,shadow=true)
                 FittedText(fields.firstOrNull {it.id=="destination"}?.value?:tr("Verbindung"),Modifier.weight(1f),color=accent,style=MaterialTheme.typography.titleLarge)
             }
             if(trip==null)Text(tr(if(entry.loading)"Verbindung wird gesucht …" else "Keine Verbindung verfügbar."),style=MaterialTheme.typography.bodyMedium)

@@ -50,8 +50,8 @@ class Build140FrostCatalogTest {
         // Right after "Glas & Licht", in the modern area.
         val modern = DesignSection.MODERN.groups
         assertEquals(modern.indexOf(AppThemeGroup.GLASS) + 1, modern.indexOf(AppThemeGroup.FROST))
-        // The older glass keeps its soft lights (nothing drifts there).
-        assertFalse(AppTheme.NORDIC_ICE.glassField.drifts)
+        // The older glass keeps its soft lights (since build 141 they follow the pages too, see Build141LogicTest).
+        assertFalse(AppTheme.NORDIC_ICE.glassField.lit)
     }
 
     private fun contrast(a: Color, b: Color): Double {
@@ -150,7 +150,7 @@ class Build140FrostUiTest {
         }
     }
 
-    /** The shapes behind "Mattglas" stand elsewhere once the pages have moved; the older glass stays still. */
+    /** The shapes behind "Mattglas" stand elsewhere once the pages have moved (since build 141 the older glass too). */
     @Test fun theShapesFollowThePages() {
         fun draw(theme: AppTheme, drift: Float): android.graphics.Bitmap {
             val bitmap = androidx.compose.ui.graphics.ImageBitmap(360, 780)
@@ -166,6 +166,7 @@ class Build140FrostUiTest {
         }
         listOf(AppTheme.SATIN_DAWN, AppTheme.SATIN_GLACIER, AppTheme.SATIN_MEADOW, AppTheme.SATIN_NIGHT, AppTheme.SATIN_EMBER, AppTheme.SATIN_ABYSS)
             .forEach { assertTrue("${it.name} did not move", moved(it) > 200) }
-        assertEquals(0, moved(AppTheme.AURORA_VEIL))
+        // Build 141: the older glass follows the pages as well (parallax).
+        assertTrue(moved(AppTheme.AURORA_VEIL) > 200)
     }
 }

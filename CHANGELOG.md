@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.9] (141) · 2026-11-30
+
+- Neu: „Hintergrund“ in Design & Darstellung (zwischen „Tag & Nacht“ und „Schrift & Lesbarkeit“). Zur Wahl stehen der Hintergrund des Designs, eine schlichte Grundfarbe, Farben aus der Farbwelt des Designs oder eine eigene Farbe, acht Verläufe und eigene Fotos. Bis zu sechs Bilder bleiben gemerkt und lassen sich wechseln oder entfernen. Ein Schleier in der Grundfarbe hält Text lesbar. Ein Wechsel fließt wie eine Flüssigkeit vom angetippten Feld über den Bildschirm. Bilder werden einmal in Bildschirmgröße in der App gespeichert, ohne Berechtigung (System-Bildauswahl), und verlassen das Gerät nicht.
+- Neue Gruppe „Lichtspuren“ mit sechs Designs – Nachtverkehr, Tunnellichter, Scheinwerfer, Morgenpendel, Bahnhofshalle und Sonnenstreifen: Langzeitbelichtungen hinter Mattglas. Lichtbahnen, Tunnellampen und Lichtkegel ziehen beim Blättern vorbei; Karten und Leiste tragen eine farbige Lichtkante.
+- Parallaxe: Die Formen hinter Glas-Designs (jetzt auch „Glas & Licht“) und eigene Bilder bewegen sich mit der Seite, während gewischt wird – nicht mehr verzögert nach dem Seitenwechsel.
+- Übersicht: Farbige Textbausteine tragen eine Kontur in der Textfarbe (weiß bei weißem Text, schwarz bei schwarzem). Uhrzeiten liegen auf einer weichen Kapsel, die bei einem neuen Satz oder einer geänderten Zeit federnd einläuft. Auf unruhigen Hintergründen bekommen alle Wörter einen leisen Schein in der Grundfarbe.
+- Dialoge und Blätter: In durchscheinenden Designs liegt die Seite dahinter weichgezeichnet, und das Dialogglas ist milchig – Text liegt nicht mehr scharf auf Text (z. B. „App-Logo ändern?“). System-Dialogfenster zeichnen ihren Hintergrund ab Android 12 weich, wo das Gerät es unterstützt. Die Navigationsleiste ist eine Spur milchiger.
+- Neu in den Favoriten-Einstellungen (ganz unten): „Größe der Favoriten-Symbole“ in fünf Stufen für Netzplan, Streckenliste und Übersichtskarten, mit federnder Vorschau.
+- Glas-Designs: feiner Farbschimmer in den Glaskanten.
+
 ## [1.2.1.8] (140) · 2026-11-30
 
 - Neu: Mattglas – eine app-eigene, echte Unschärfe (ab Android 12). Glas-Designs zeigen ihren Hintergrund weichgezeichnet hinter den Karten; Navigationsleiste und schwebende Reisekarte zeichnen die Seiten darunter weich. So wirken sie milchig wie satiniertes Glas, und Schrift scheint nicht mehr scharf durch. Sparsam: Der Hintergrund wird einmal weichgezeichnet (neu nur, wenn er sich ändert), die Leiste zeichnet nur ihren eigenen Streifen. Ohne Unterstützung (älteres Android) bleibt das geschlossene Milchglas.

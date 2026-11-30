@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.ambivalenton.openv.ui.theme
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import dev.ambivalenton.openv.data.model.WallpaperKind
+import dev.ambivalenton.openv.data.model.WallpaperSettings
+import dev.ambivalenton.openv.data.model.isWallpaperName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/*
+ * Build 141 · the main screen's background (appThemeBackground(capture = true)) shows what the person chose under
+ * "Hintergrund": the design's own backdrop, its plain ground, a colour, a gradient or a picture. A change does not cut:
+ * the new background spreads like a liquid from the tile that was tapped – a wobbling, springy front with a light
+ * meniscus at its edge that settles as it fills the screen (one spring, read while drawing; reduced motion swaps at
+ * once). Pictures are decoded once at screen size and drawn filling the screen, a little wider for the parallax with
+ * the pages. Glass designs take every background into their blurred backdrop like their own shapes.
+ */
+
+/** What is shown instead of the design's own backdrop. Equal [key]s are the same background (a new veil is no change). */
+@Stable sealed class WallpaperLook(val veil: Float) {
+    abstract val key: String
+    class Plain : WallpaperLook(0f) { override val key get() = "plain" }
+    class Solid(val color: Color, veil: Float) : WallpaperLook(veil) { override val key get() = "color:${color.value}" }
+    class Gradient(val colors: List<Color>, veil: Float) : WallpaperLook(veil) { override val key get() = "gradient:${colors.map { it.value }}" }
+    class Picture(val name: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "picture:$name" }
+}
+
+/** The background on stage and, while a change spreads, the one it replaces. */
+@Stable class WallpaperStage {
+    /** null: the design's own backdrop. */
+    var current: WallpaperLook? by mutableStateOf(null); internal set
+    var previous: WallpaperLook? by mutableStateOf(null); internal set
+    /** 0 → 1 while the new background spreads; 1 at rest. */
+    val progress = Animatable(1f)
+    /** Where the next change starts (root coordinates), set by the tile that was tapped; else the bottom centre. */
+    var origin: Offset? = null
+    internal var spreadFrom: Offset? = null
+    internal var settledKey: String? = null
+}
+
+/** The background stage of the main screen; null elsewhere (onboarding, previews, other windows). */
+val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
+
+/** The settings' background resolved (pictures loaded off the main thread), changing with the liquid spread. */
+@Composable fun rememberWallpaperStage(settings: WallpaperSettings, quiet: Boolean): WallpaperStage {
+    val context = LocalContext.current.applicationContext
+    val stage = remember { WallpaperStage() }
+    val name = settings.image?.takeIf { settings.kind == WallpaperKind.PICTURE && isWallpaperName(it) }
+    val bitmap by produceState<Pair<String, ImageBitmap?>?>(null, name) {
+        value = if (name == null) null else name to withContext(Dispatchers.IO) { WallpaperFiles.load(context, name) }
+    }
+    val veil = settings.shownVeil
+    // null target: the design's own backdrop; a picture still loading keeps what is shown.
+    val loading = name != null && bitmap?.first != name
+    val target: WallpaperLook? = when (settings.kind) {
+        WallpaperKind.DESIGN -> null
+        WallpaperKind.PLAIN -> WallpaperLook.Plain()
+        WallpaperKind.COLOR -> settings.color?.let { WallpaperLook.Solid(Color(it), veil) }
+        WallpaperKind.GRADIENT -> settings.gradient.takeIf { it.size >= 2 }?.let { g -> WallpaperLook.Gradient(g.map { Color(it) }, veil) }
+        WallpaperKind.PICTURE -> bitmap?.takeIf { it.first == name }?.second?.let { WallpaperLook.Picture(name!!, it, veil) }
+    }
+    val targetKey = target?.key ?: "design"
+    LaunchedEffect(targetKey, veil, loading, quiet) {
+        if (loading) return@LaunchedEffect
+        if (targetKey == stage.settledKey) { stage.current = target; return@LaunchedEffect }
+        val first = stage.settledKey == null
+        stage.previous = stage.current
+        stage.current = target
+        stage.settledKey = targetKey
+        stage.spreadFrom = stage.origin; stage.origin = null
+        if (quiet || first) { stage.progress.snapTo(1f); stage.previous = null; return@LaunchedEffect }
+        stage.progress.snapTo(0f)
+        stage.progress.animateTo(1f, spring(dampingRatio = WALLPAPER_SPREAD_DAMPING, stiffness = WALLPAPER_SPREAD_STIFFNESS))
+        stage.previous = null
+    }
+    return stage
+}
+
+private const val WALLPAPER_SPREAD_DAMPING = .74f
+private const val WALLPAPER_SPREAD_STIFFNESS = 70f
+
+/** How far a picture follows the pages: a twentieth of the screen width per page. */
+internal const val WALLPAPER_PARALLAX = .05f
+
+/** One background (not the design's own) filling this scope, under the veil of [ground]. */
+internal fun DrawScope.drawWallpaperLook(look: WallpaperLook, ground: Color, drift: Float) {
+    drawRect(ground)
+    when (look) {
+        is WallpaperLook.Plain -> return
+        is WallpaperLook.Solid -> drawRect(look.color)
+        is WallpaperLook.Gradient -> drawRect(Brush.linearGradient(look.colors, Offset.Zero, Offset(size.width, size.height)))
+        is WallpaperLook.Picture -> drawPicture(look.bitmap, drift)
+    }
+    if (look.veil > 0f) drawRect(ground.copy(alpha = look.veil))
+}
+
+/** The picture filling the scope (cover), [drift] pages along (parallax: page 1 in the middle). */
+private fun DrawScope.drawPicture(bitmap: ImageBitmap, drift: Float) {
+    val w = size.width; val h = size.height
+    if (w <= 0f || h <= 0f || bitmap.width <= 0 || bitmap.height <= 0) return
+    // A little wider than the screen, so the parallax never shows an edge.
+    val scale = max(w * (1f + 4 * WALLPAPER_PARALLAX) / bitmap.width, h / bitmap.height)
+    val dw = bitmap.width * scale; val dh = bitmap.height * scale
+    val room = (dw - w) / 2f
+    val x = (w - dw) / 2f + ((1f - drift) * w * WALLPAPER_PARALLAX).coerceIn(-room, room)
+    val y = (h - dh) / 2f
+    drawImage(bitmap, IntOffset.Zero, IntSize(bitmap.width, bitmap.height), IntOffset(x.roundToInt(), y.roundToInt()),
+        IntSize(dw.roundToInt(), dh.roundToInt()), filterQuality = FilterQuality.Medium)
+}
+
+/**
+ * The front of a spreading background at [t] (0 → 1, a little beyond while the spring overshoots) from [from]: a
+ * circle whose edge wobbles in three waves that calm down as it fills the scope.
+ */
+internal fun DrawScope.liquidFront(t: Float, from: Offset?): Path {
+    val w = size.width; val h = size.height
+    val c = from ?: Offset(w / 2f, h)
+    val reach = maxOf(hypot(c.x, c.y), hypot(w - c.x, c.y), hypot(c.x, h - c.y), hypot(w - c.x, h - c.y))
+    val r = reach * 1.12f * t.coerceAtLeast(0f)
+    val calm = (1f - t).coerceIn(0f, 1f)
+    val path = Path()
+    val n = 180
+    for (i in 0..n) {
+        val a = (i.toFloat() / n) * 2f * PI.toFloat()
+        val wobble = calm * (.07f * sin(5 * a + 7 * t) + .04f * sin(9 * a - 11 * t) + .02f * sin(14 * a + 4 * t))
+        val rr = r * (1f + wobble)
+        val x = c.x + cos(a) * rr; val y = c.y + sin(a) * rr
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    path.close()
+    return path
+}
+
+/** The meniscus along the spreading front: brightest mid-way, gone when the screen is filled. */
+internal fun DrawScope.drawLiquidMeniscus(front: Path, t: Float, dark: Boolean) {
+    val glow = sin(PI.toFloat() * t.coerceIn(0f, 1f))
+    if (glow <= .01f) return
+    drawPath(front, Color.White.copy(alpha = (if (dark) .22f else .45f) * glow), style = Stroke(3.5f * density))
+    drawPath(front, Color.Black.copy(alpha = (if (dark) .22f else .08f) * glow), style = Stroke(9f * density))
+}
+
+/** The private copies of the chosen pictures, each with a small thumbnail for the chooser. */
+object WallpaperFiles {
+    private const val FOLDER = "wallpaper"
+    private const val THUMB_EDGE = 240
+
+    /** The file of [name], or null for anything but a name the app gave itself. */
+    fun file(context: Context, name: String): File? =
+        if (isWallpaperName(name)) File(File(context.filesDir, FOLDER), name) else null
+
+    private fun thumb(context: Context, name: String): File? = file(context, name)?.let { File(it.parentFile, it.name.removeSuffix(".jpg") + "-t.jpg") }
+
+    /**
+     * Decodes [uri] at most [maxEdge] pixels on its long side (turned upright where Android knows how) and keeps it as a
+     * private JPEG with a thumbnail. Returns the new name.
+     */
+    fun import(context: Context, uri: Uri, maxEdge: Int): String {
+        val bitmap = decode(context, uri, maxEdge.coerceIn(720, 3072))
+        try {
+            val folder = File(context.filesDir, FOLDER).apply { mkdirs() }
+            val name = "wall-${System.currentTimeMillis()}.jpg"
+            write(bitmap, File(folder, name))
+            val s = minOf(1f, THUMB_EDGE.toFloat() / max(bitmap.width, bitmap.height))
+            val small = Bitmap.createScaledBitmap(bitmap, (bitmap.width * s).roundToInt().coerceAtLeast(1), (bitmap.height * s).roundToInt().coerceAtLeast(1), true)
+            try { thumb(context, name)?.let { write(small, it) } } finally { if (small !== bitmap) small.recycle() }
+            return name
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun write(bitmap: Bitmap, target: File) {
+        val partial = File(target.parentFile, target.name + ".part")
+        partial.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) }
+        check(partial.renameTo(target))
+    }
+
+    private fun decode(context: Context, uri: Uri, maxEdge: Int): Bitmap {
+        if (Build.VERSION.SDK_INT >= 28) {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                val w = info.size.width; val h = info.size.height
+                val s = minOf(1f, maxEdge.toFloat() / max(w, h).coerceAtLeast(1))
+                decoder.setTargetSize((w * s).roundToInt().coerceAtLeast(1), (h * s).roundToInt().coerceAtLeast(1))
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxEdge) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: error("unreadable picture")
+        val s = minOf(1f, maxEdge.toFloat() / max(decoded.width, decoded.height))
+        if (s >= 1f) return decoded
+        return Bitmap.createScaledBitmap(decoded, (decoded.width * s).roundToInt(), (decoded.height * s).roundToInt(), true)
+            .also { if (it !== decoded) decoded.recycle() }
+    }
+
+    fun load(context: Context, name: String): ImageBitmap? = runCatching {
+        file(context, name)?.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+    }.getOrNull()
+
+    /** The small picture for the chooser (the full one, sampled down, where an older copy has none). */
+    fun loadThumbnail(context: Context, name: String): ImageBitmap? = runCatching {
+        thumb(context, name)?.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+            ?: file(context, name)?.takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = 8 })?.asImageBitmap() }
+    }.getOrNull()
+
+    fun delete(context: Context, name: String?) {
+        if (name == null) return
+        file(context, name)?.delete()
+        thumb(context, name)?.delete()
+    }
+}

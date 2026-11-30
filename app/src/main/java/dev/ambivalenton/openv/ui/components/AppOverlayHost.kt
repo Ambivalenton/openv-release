@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import dev.ambivalenton.openv.localization.tr
+import dev.ambivalenton.openv.ui.theme.frosted
 import dev.ambivalenton.openv.ui.tutorial.LocalTutorialState
 import dev.ambivalenton.openv.ui.tutorial.LocalTutorialSurfaceActive
 
@@ -72,8 +73,16 @@ val LocalAppOverlay=staticCompositionLocalOf<AppOverlayState?> {null}
 }
 @Composable fun AppOverlayHost(state:AppOverlayState,modifier:Modifier=Modifier,modalBottomPadding:Dp,
     foreground:@Composable BoxScope.()->Unit,content:@Composable ()->Unit) {
+    // Build 141: in translucent designs the pages behind a dialog or sheet are blurred (as far as its scrim shows),
+    // and its glass is milky: text never lies sharply on text. Elsewhere dialogs stay as they were.
+    val frosted=dev.ambivalenton.openv.ui.theme.frostedDialogs()
+    val blur=with(LocalDensity.current) {dev.ambivalenton.openv.ui.theme.FrostDialogRadius.toPx()}
     Box(modifier.clipToBounds().testTag("app-overlay-host")) {
-        Box(Modifier.fillMaxSize().then(if(state.entries.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if(frosted) Modifier.graphicsLayer {
+                val top=state.entries.lastOrNull {it.drawScrim}
+                val amount=(top?.scrimVisibility?.invoke() ?: 0f).coerceIn(0f,1f)
+                renderEffect=if(amount>.01f) androidx.compose.ui.graphics.BlurEffect(blur*amount,blur*amount,androidx.compose.ui.graphics.TileMode.Clamp) else null
+            } else Modifier).then(if(state.entries.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier)) {
             CompositionLocalProvider(LocalTutorialSurfaceActive provides state.entries.isEmpty()) {content()}
         }
         state.entries.toList().forEachIndexed {index,entry->
@@ -100,12 +109,23 @@ val LocalAppOverlay=staticCompositionLocalOf<AppOverlayState?> {null}
     }
 }
 
+/** Build 141: dialogs over blurred pages are milky glass that still lets a little colour through. */
+private const val DIALOG_FROST_PANE=.9f
+
+/** A dialog's or sheet's colour, milky over blurred pages (translucent designs only). */
+@Composable private fun dialogGlass(color:Color):Color=
+    if(dev.ambivalenton.openv.ui.theme.frostedDialogs()) color.frosted(MaterialTheme.colorScheme.background,DIALOG_FROST_PANE) else color
+
+@Composable private fun FrostedDialogGlass(frosted:Boolean,content:@Composable ()->Unit) {
+    if(frosted) dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=DIALOG_FROST_PANE,content=content) else content()
+}
+
 /** Captured locals retain nested themes, view-model owners and accessibility typography. */
 @Composable fun AppDialog(onDismissRequest:()->Unit,properties:DialogProperties=DialogProperties(),
     onTabDismiss:(()->Unit)?=null,behindNavigation:Boolean=false,drawScrim:Boolean=true,
     scrimVisibility:(()->Float)?=null,content:@Composable ()->Unit) {
     val state=LocalAppOverlay.current
-    if(state==null) {androidx.compose.ui.window.Dialog(onDismissRequest,properties=properties) {dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();content()};return}
+    if(state==null) {androidx.compose.ui.window.Dialog(onDismissRequest,properties=properties) {dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();dev.ambivalenton.openv.ui.theme.FrostedWindowEffect();content()};return}
     val owner=remember {Any()}
     val currentContent by rememberUpdatedState(content)
     val dismiss by rememberUpdatedState(onDismissRequest)
@@ -114,15 +134,20 @@ val LocalAppOverlay=staticCompositionLocalOf<AppOverlayState?> {null}
     val currentProperties by rememberUpdatedState(properties)
     val scrim by rememberUpdatedState(scrimVisibility)
     val tutorials=LocalTutorialState.current
+    val frosted by rememberUpdatedState(dev.ambivalenton.openv.ui.theme.frostedDialogs())
     DisposableEffect(state,owner) {
         tutorials?.acquireModal(owner)
         state.show(AppOverlay(owner,{dismiss()},{tabDismiss()},properties,behindNavigation,drawScrim,{scrim?.invoke() ?: 1f}) {
             CompositionLocalProvider(locals) {
+            // Build 141: over blurred pages, the dialog's own glass is milky (after the captured locals, which carry
+            // the colour scheme of the call site).
+            FrostedDialogGlass(frosted) {
             CompositionLocalProvider(LocalTutorialSurfaceActive provides (state.entries.lastOrNull()?.owner===owner)) {
                 Box((if(currentProperties.usePlatformDefaultWidth) Modifier.fillMaxWidth(.92f).widthIn(max=560.dp) else Modifier)
                     .pointerInput(Unit) {awaitPointerEventScope {while(true) awaitPointerEvent()}},contentAlignment=Alignment.Center) {
                     currentContent()
                 }
+            }
             }
             }
         })
@@ -140,7 +165,7 @@ val LocalAppOverlay=staticCompositionLocalOf<AppOverlayState?> {null}
     if(LocalAppOverlay.current==null) {
         ModalBottomSheet(onDismissRequest,modifier,sheetState ?: rememberModalBottomSheetState(),
             shape=shape,containerColor=containerColor,contentColor=contentColor,tonalElevation=tonalElevation,
-            dragHandle=dragHandle,content={dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();content()})
+            dragHandle=dragHandle,content={dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();dev.ambivalenton.openv.ui.theme.FrostedWindowEffect();content()})
         return
     }
     val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
@@ -165,11 +190,12 @@ val LocalAppOverlay=staticCompositionLocalOf<AppOverlayState?> {null}
             return Velocity.Zero
         }
     }}
+    val glass=dialogGlass(containerColor)
     AppDialog(onDismissRequest,DialogProperties(usePlatformDefaultWidth=false),scrimVisibility=sheet::scrimVisibility) {
         BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned(sheet::measureContainer),contentAlignment=Alignment.BottomCenter) {
             Surface(modifier.fillMaxWidth().heightIn(max=maxHeight*.96f).onSizeChanged {sheet.sheetHeight=it.height.toFloat()}
                 .graphicsLayer {translationY=sheet.offset;alpha=if(sheet.closed) 0f else 1f}
-                .nestedScroll(nested),shape=shape,color=containerColor,
+                .nestedScroll(nested),shape=shape,color=glass,
                 contentColor=contentColor,tonalElevation=tonalElevation) {
                 Column {Box(Modifier.fillMaxWidth().heightIn(min=32.dp).testTag("app-bottom-sheet-drag-handle")
                     .pointerInput(threshold,sheet){detectVerticalDragGestures(onDragEnd={sheet.release(threshold,0f) {dismiss()}},
@@ -259,12 +285,13 @@ internal const val HOSTED_SHEET_REOPEN_MILLIS=400L
     shape:Shape=MaterialTheme.shapes.extraLarge,containerColor:Color=MaterialTheme.colorScheme.surfaceContainerHigh,
     tonalElevation:Dp=0.dp,properties:DialogProperties=DialogProperties()) {
     if(LocalAppOverlay.current==null) {
-        AlertDialog(onDismissRequest,{dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();confirmButton()},modifier,dismissButton,icon,title,text,
+        AlertDialog(onDismissRequest,{dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();dev.ambivalenton.openv.ui.theme.FrostedWindowEffect();confirmButton()},modifier,dismissButton,icon,title,text,
             shape=shape,containerColor=containerColor,tonalElevation=tonalElevation,properties=properties)
         return
     }
+    val glass=dialogGlass(containerColor)
     AppDialog(onDismissRequest,properties) {
-        Surface(modifier,shape=shape,color=containerColor,tonalElevation=tonalElevation) {
+        Surface(modifier,shape=shape,color=glass,tonalElevation=tonalElevation) {
             Column(Modifier.padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 icon?.invoke()
                 title?.let {ProvideTextStyle(MaterialTheme.typography.headlineSmall,it)}
@@ -282,10 +309,11 @@ internal const val HOSTED_SHEET_REOPEN_MILLIS=400L
     modifier:Modifier=Modifier,dismissButton:(@Composable ()->Unit)?=null,
     content:@Composable ColumnScope.()->Unit) {
     if(LocalAppOverlay.current==null) {
-        DatePickerDialog(onDismissRequest,confirmButton,modifier,dismissButton=dismissButton,content={dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();content()});return
+        DatePickerDialog(onDismissRequest,confirmButton,modifier,dismissButton=dismissButton,content={dev.ambivalenton.openv.ui.theme.MonochromeWindowEffect();dev.ambivalenton.openv.ui.theme.FrostedWindowEffect();content()});return
     }
+    val glass=dialogGlass(MaterialTheme.colorScheme.surfaceContainerHigh)
     AppDialog(onDismissRequest) {
-        Surface(modifier,shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(modifier,shape=MaterialTheme.shapes.extraLarge,color=glass) {
             Column {content();Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.End) {
                 dismissButton?.invoke();confirmButton()
             }}

@@ -291,8 +291,10 @@ fun NetworkPlan(
         val pitch = geometry.pitch
         val widthPx = geometry.width; val heightPx = geometry.height
         // Most of a field; dense grids (12 × 12 on a phone) keep about 34 dp as long as it fits.
-        val nodePx = max(pitch * NODE_FIELD_FRACTION, kotlin.math.min(pitch * .95f, with(density) { 34.dp.toPx() }))
-            .coerceAtMost(with(density) { 68.dp.toPx() })
+        // Build 141: the person's symbol size ("Größe der Favoriten-Symbole"); larger never more than a field and a bit.
+        val iconScale = settings.shownFavoriteIconScale
+        val nodePx = (max(pitch * NODE_FIELD_FRACTION, kotlin.math.min(pitch * .95f, with(density) { 34.dp.toPx() })) * iconScale)
+            .coerceAtMost(with(density) { (68 * iconScale).dp.toPx() }).let { if (iconScale > 1f) it.coerceAtMost(pitch * 1.08f) else it }
         val touch = with(density) { 24.dp.toPx() }
         val baseLineWidth = max(with(density) { 3.dp.toPx() }, pitch * .16f).coerceAtMost(with(density) { 8.dp.toPx() })
         val lineWidth = baseLineWidth * look.weight

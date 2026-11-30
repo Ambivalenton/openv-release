@@ -128,6 +128,11 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     AppTheme.SATIN_MEADOW->DesignColorFamily.MEADOW
     AppTheme.SATIN_NIGHT->DesignColorFamily.NEON
     AppTheme.SATIN_EMBER->DesignColorFamily.AMBER
+    // Build 141: "Lichtspuren".
+    AppTheme.TRAIL_NIGHT,AppTheme.TRAIL_STAGE->DesignColorFamily.NEON
+    AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_SUN->DesignColorFamily.AMBER
+    AppTheme.TRAIL_MORNING->DesignColorFamily.EARTH
+    AppTheme.TRAIL_HALL->DesignColorFamily.ICE
 }
 
 fun boardColorFamily(design:BoardDesign,app:AppTheme?):DesignColorFamily=when(design) {

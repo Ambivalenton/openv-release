@@ -34,7 +34,9 @@ import kotlin.math.min
     /** Build 137: the surface floats above content (see [FrostedLayer]); its fill becomes milky and opaque. */
     val floating:Boolean=false,
     /** Build 139: how much of a floating pane covers (1 = closed milky glass; the navigation bar lets a little through). */
-    val pane:Float=1f) {
+    val pane:Float=1f,
+    /** Build 141 · "Lichtspuren": glass edges catch the coloured light behind them. */
+    val edgeLight:Boolean=false) {
     val spec get()=language.spec
     val active get()=language!=DesignLanguage.MATERIAL
     /** Hard offset shadows: black ink on light designs, the accent on dark ones (expressionist colour shadow). */
@@ -45,10 +47,11 @@ import kotlin.math.min
     val visuals=LocalAppVisuals.current;val scheme=MaterialTheme.colorScheme
     val quiet=LocalAppSettings.current.reduceMotion || visuals.readability.contrast==AppContrast.HIGH
     val pane=LocalFloatingSurface.current
-    return scheme.languageInk(visuals.language,quiet,pane!=null,pane ?: 1f)
+    val lit=visuals.theme?.let {it.language==DesignLanguage.GLASS && it.glassField.lit}==true
+    return scheme.languageInk(visuals.language,quiet,pane!=null,pane ?: 1f,lit)
 }
-fun ColorScheme.languageInk(language:DesignLanguage,quiet:Boolean=false,floating:Boolean=false,pane:Float=1f)=LanguageInk(language,background.luminance()<.3f,
-    background,surface,primary,secondary,tertiary,onSurface,outline,outlineVariant,quiet,floating,pane)
+fun ColorScheme.languageInk(language:DesignLanguage,quiet:Boolean=false,floating:Boolean=false,pane:Float=1f,edgeLight:Boolean=false)=LanguageInk(language,background.luminance()<.3f,
+    background,surface,primary,secondary,tertiary,onSurface,outline,outlineVariant,quiet,floating,pane,edgeLight)
 
 /**
  * Build 137 · true inside a surface that floats above other content: the pinned journey card (it stays on top while
@@ -99,8 +102,11 @@ fun LanguageInk.border():BorderStroke?=when(language) {
     DesignLanguage.ORNATE->BorderStroke(spec.border.dp,ornateGilt(ornateMetal(primary,secondary)))
     DesignLanguage.MATERIAL,DesignLanguage.FLAT,DesignLanguage.SOFT,DesignLanguage.CLAY,DesignLanguage.SWISS,
     DesignLanguage.PAPER,DesignLanguage.EDITORIAL,DesignLanguage.TERMINAL,DesignLanguage.STITCH->null
-    DesignLanguage.GLASS->BorderStroke(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark).30f else .9f),
-        Color.White.copy(alpha=if(dark).06f else .25f),onSurface.copy(alpha=.10f))))
+    // Build 141: the light behind "Lichtspuren" catches in the edge; the other glass shows a faint prismatic tint.
+    DesignLanguage.GLASS->if(edgeLight && !quiet) BorderStroke(1.3.dp,Brush.linearGradient(listOf(primary.copy(alpha=.95f),
+        secondary.copy(alpha=.45f),primary.copy(alpha=.10f),secondary.copy(alpha=.75f))))
+    else BorderStroke(1.dp,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark).30f else .9f),
+        lerp(Color.White,primary,.35f).copy(alpha=if(dark).14f else .42f),Color.White.copy(alpha=if(dark).06f else .25f),onSurface.copy(alpha=.10f))))
     DesignLanguage.AURORA->BorderStroke(spec.border.dp,Brush.linearGradient(listOf(primary,secondary,tertiary)))
     DesignLanguage.NEON->BorderStroke(spec.border.dp,primary.copy(alpha=.9f))
     DesignLanguage.CHROME->BorderStroke(1.dp,Brush.verticalGradient(listOf(Color.White.copy(alpha=.95f),
@@ -329,14 +335,20 @@ internal fun DrawScope.drawGlassField(bg:Color,primary:Color,secondary:Color,dar
 /** Build 135 · what lies behind a glass design: soft lights, or one motif of its own. */
 internal fun DrawScope.drawGlassField(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean,drift:Float=0f) {
     when(field) {
-        GlassField.LIGHTS->Unit
         GlassField.ORBS,GlassField.RIBBONS,GlassField.SHARDS->{drawSatinScene(field,bg,primary,secondary,dark,drift);return}
-        GlassField.AURORA->{drawLights(bg,primary,secondary,dark,.55f);drawAuroraCurtains(bg,primary,secondary,dark);return}
-        GlassField.PRISM->{drawLights(bg,primary,secondary,dark,.6f);drawPrismBeams(bg,dark);return}
-        GlassField.PLUMAGE->{drawLights(bg,primary,secondary,dark,.5f);drawPeacockEye(bg,primary,secondary,dark);return}
-        GlassField.SKY->{drawAeroSky(bg,primary,secondary);return}
+        GlassField.TRAILS,GlassField.TUNNEL,GlassField.BEAMS->{drawTrailScene(field,bg,primary,secondary,dark,drift);return}
+        else->Unit
     }
-    drawLights(bg,primary,secondary,dark,1f)
+    // Build 141: the lights behind the older glass follow the pages too, a little (parallax), the motif a little more.
+    translate(-drift*size.width*.04f,0f) {
+        when(field) {
+            GlassField.AURORA->{drawLights(bg,primary,secondary,dark,.55f);translate(-drift*size.width*.03f,0f) {drawAuroraCurtains(bg,primary,secondary,dark)}}
+            GlassField.PRISM->{drawLights(bg,primary,secondary,dark,.6f);translate(-drift*size.width*.03f,0f) {drawPrismBeams(bg,dark)}}
+            GlassField.PLUMAGE->{drawLights(bg,primary,secondary,dark,.5f);translate(-drift*size.width*.03f,0f) {drawPeacockEye(bg,primary,secondary,dark)}}
+            GlassField.SKY->drawAeroSky(bg,primary,secondary)
+            else->drawLights(bg,primary,secondary,dark,1f)
+        }
+    }
 }
 
 private fun DrawScope.drawLights(bg:Color,primary:Color,secondary:Color,dark:Boolean,share:Float) {
@@ -352,9 +364,11 @@ private fun DrawScope.drawLights(bg:Color,primary:Color,secondary:Color,dark:Boo
 
 
 /** Build 135 · the light behind a glass design. Build 140: ORBS, RIBBONS and SHARDS stand behind "Mattglas". */
-enum class GlassField { LIGHTS, AURORA, PRISM, PLUMAGE, SKY, ORBS, RIBBONS, SHARDS;
-    /** The shapes drift with the pages (and are drawn sharp enough for the blur to show). */
-    val drifts get()=this==ORBS || this==RIBBONS || this==SHARDS
+enum class GlassField { LIGHTS, AURORA, PRISM, PLUMAGE, SKY, ORBS, RIBBONS, SHARDS, TRAILS, TUNNEL, BEAMS;
+    /** Build 141: every glass backdrop follows the pages while they are swiped (parallax). */
+    val drifts get()=true
+    /** Build 141 · "Lichtspuren": light behind the glass; the cards carry a coloured edge of light. */
+    val lit get()=this==TRAILS || this==TUNNEL || this==BEAMS
 }
 
 /** Each member of "Glas & Licht" lies in front of a light of its own; other glass designs keep the soft lights. */
@@ -366,6 +380,9 @@ val AppTheme.glassField:GlassField get()=when(this) {
     AppTheme.SATIN_DAWN,AppTheme.SATIN_NIGHT->GlassField.ORBS
     AppTheme.SATIN_MEADOW,AppTheme.SATIN_EMBER->GlassField.RIBBONS
     AppTheme.SATIN_GLACIER,AppTheme.SATIN_ABYSS->GlassField.SHARDS
+    AppTheme.TRAIL_NIGHT,AppTheme.TRAIL_MORNING->GlassField.TRAILS
+    AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_HALL->GlassField.TUNNEL
+    AppTheme.TRAIL_STAGE,AppTheme.TRAIL_SUN->GlassField.BEAMS
     else->GlassField.LIGHTS
 }
 
@@ -589,6 +606,101 @@ private fun DrawScope.drawSatinScene(field:GlassField,bg:Color,primary:Color,sec
                     val rect=Rect(c.x-side/2,c.y-side/2,c.x+side/2,c.y+side/2)
                     drawRoundRect(body(colors[d.color],c,side*.6f),rect.topLeft,rect.size,CornerRadius(side*.16f))
                 }
+            }
+        }
+        else->Unit
+    }
+}
+
+/*
+ * Build 141 · the scenes behind "Lichtspuren": long exposures. Where "Mattglas" shows filled shapes, these are made of
+ * light – thin bright cores in soft glows – that the frosted panes turn into luminous bands. [drift] (the pages'
+ * position, read while drawing) moves them only while the pages are swiped: the trails slide past at different depths,
+ * the tunnel lamps run outwards as if driving through it, the beams swing like searchlights.
+ */
+internal fun trailColors(bg:Color,primary:Color,secondary:Color,dark:Boolean):List<Color> {
+    val a=hct(primary);val b=hct(secondary)
+    // Lights on a dark ground are bright; on a light ground they are deep and saturated, thin enough to read beside.
+    val tone=if(dark) 74.0 else 52.0
+    fun light(hue:Double,chroma:Double,lift:Double=0.0)=Color(dev.ambivalenton.openv.color.utilities.Hct.from((hue+360)%360,
+        chroma.coerceIn(48.0,90.0),(tone+lift).coerceIn(30.0,92.0)).toInt())
+    return listOf(light(a.hue,a.chroma*1.2),light(b.hue,b.chroma*1.2,if(dark) 6.0 else -4.0),light((a.hue+b.hue)/2+if(kotlin.math.abs(a.hue-b.hue)>180) 180.0 else 0.0,
+        (a.chroma+b.chroma)/2),light(a.hue-24,a.chroma,if(dark) -8.0 else 4.0))
+}
+
+/** One line of light: a wide faint glow, a brighter halo, the coloured core and (on dark grounds) a white-hot centre. */
+private fun DrawScope.drawLightLine(path:Path,color:Color,core:Float,dark:Boolean,brush:Brush?=null) {
+    val glowAlpha=if(dark) 1f else .7f
+    drawPath(path,color.copy(alpha=.07f*glowAlpha),style=Stroke(core*9f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    drawPath(path,color.copy(alpha=.16f*glowAlpha),style=Stroke(core*4.2f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    if(brush!=null) drawPath(path,brush,style=Stroke(core,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    else drawPath(path,color.copy(alpha=.95f),style=Stroke(core,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    if(dark) drawPath(path,Color.White.copy(alpha=.55f),style=Stroke(core*.34f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+}
+
+private fun DrawScope.drawTrailScene(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean,drift:Float) {
+    val w=size.width;val h=size.height;val u=minOf(w,h)
+    val colors=trailColors(bg,primary,secondary,dark)
+    // A faint sky of the lights' colour, darker (or lighter) towards the edges.
+    drawRect(Brush.radialGradient(listOf(lerp(bg,colors[0],if(dark) .10f else .06f),bg),Offset(w*.6f,h*.45f),maxOf(w,h)*.8f))
+    when(field) {
+        GlassField.TRAILS->{
+            // Two bundles of lanes: one sweeping up from the lower left, one gliding down from the upper left.
+            data class Bundle(val y0:Float,val y1:Float,val bend:Float,val lanes:Int,val color:Int,val depth:Float)
+            listOf(Bundle(.92f,.30f,-.18f,4,0,.9f),Bundle(.18f,.62f,.14f,3,1,.6f),Bundle(.55f,.78f,-.08f,3,2,.4f)).forEach {b->
+                val shift=-drift*w*.16f*b.depth
+                for(lane in 0 until b.lanes) {
+                    val gap=u*.035f*(1f+lane*.15f)
+                    val y0=h*b.y0+lane*gap;val y1=h*b.y1+lane*gap*.55f
+                    val path=Path().apply {
+                        moveTo(-w*.3f+shift,y0)
+                        cubicTo(w*.25f+shift,y0+h*b.bend,w*.7f+shift,y1-h*b.bend*.6f,w*1.3f+shift,y1)
+                    }
+                    val c=colors[(b.color+lane)%colors.size]
+                    drawLightLine(path,c,u*(.006f+.002f*(lane%2)),dark,Brush.horizontalGradient(listOf(c.copy(alpha=.15f),c,c.copy(alpha=.85f)),-w*.3f+shift,w*1.3f+shift))
+                }
+            }
+        }
+        GlassField.TUNNEL->{
+            // Lamps along lines that run out of one point: closer together far away, they race outwards as the pages move.
+            val vp=Offset(w*.5f,h*.40f)
+            val rays=14
+            val reach=maxOf(w,h)*1.25f
+            for(i in 0 until rays) {
+                val angle=(i.toFloat()/rays)*2f*kotlin.math.PI.toFloat()+.12f
+                val dir=Offset(kotlin.math.cos(angle),kotlin.math.sin(angle))
+                val c=colors[i%colors.size]
+                // A faint guiding line (the tunnel's ribs, or the hall's struts on a light ground).
+                drawLine(c.copy(alpha=if(dark) .10f else .16f),vp+dir*(u*.06f),vp+dir*reach,u*.004f)
+                val phase=((drift*.9f+i*.137f)%1f+1f)%1f
+                for(k in 0 until 9) {
+                    val t=((k+phase)/9f)
+                    val near=t*t
+                    val start=vp+dir*(u*.08f+reach*near)
+                    val length=u*(.012f+.09f*near)
+                    val lamp=Path().apply {moveTo(start.x,start.y);val e=start+dir*length;lineTo(e.x,e.y)}
+                    drawLightLine(lamp,c,u*(.003f+.009f*near),dark)
+                }
+            }
+            // The bright mouth of the tunnel (or the hall's skylight).
+            drawCircle(Brush.radialGradient(listOf(colors[1].copy(alpha=if(dark) .35f else .25f),Color.Transparent),vp,u*.32f),u*.32f,vp)
+        }
+        GlassField.BEAMS->{
+            // Cones of light from beyond the edges; they swing a little with the pages.
+            data class Beam(val x:Float,val y:Float,val angle:Float,val spread:Float,val length:Float,val color:Int,val depth:Float)
+            listOf(Beam(-.05f,1.05f,-58f,16f,1.5f,0,.8f),Beam(1.05f,1.02f,-122f,14f,1.45f,1,.6f),Beam(.5f,-.08f,90f,20f,1.2f,2,.4f),
+                Beam(-.08f,.2f,12f,11f,1.3f,3,.9f),Beam(1.08f,.45f,195f,12f,1.25f,0,.5f)).forEach {b->
+                val origin=Offset(w*b.x,h*b.y)
+                val turn=b.angle+drift*6f*b.depth
+                val len=maxOf(w,h)*b.length
+                fun point(deg:Float)=origin+Offset(kotlin.math.cos(Math.toRadians(deg.toDouble()).toFloat()),kotlin.math.sin(Math.toRadians(deg.toDouble()).toFloat()))*len
+                val left=point(turn-b.spread/2);val right=point(turn+b.spread/2);val tip=point(turn)
+                val cone=Path().apply {moveTo(origin.x,origin.y);lineTo(left.x,left.y);lineTo(right.x,right.y);close()}
+                val c=colors[b.color]
+                drawPath(cone,Brush.linearGradient(listOf(c.copy(alpha=if(dark) .55f else .42f),c.copy(alpha=if(dark) .16f else .12f),Color.Transparent),origin,tip))
+                // The bright axis of the beam.
+                val axis=Path().apply {moveTo(origin.x,origin.y);lineTo(tip.x,tip.y)}
+                drawPath(axis,Brush.linearGradient(listOf(c.copy(alpha=.8f),Color.Transparent),origin,origin+(tip-origin)*.6f),style=Stroke(u*.006f,cap=StrokeCap.Round))
             }
         }
         else->Unit

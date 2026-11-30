@@ -86,13 +86,13 @@ fun NetworkRouteList(store: StoredState, onRoute: (NetworkRouteRow) -> Unit, onF
                             onClickLabel = tr("Verbindung von %1\$s nach %2\$s suchen", route.from.label, route.to.label)) { onRoute(route) }
                             .padding(horizontal = 16.dp, vertical = 10.dp).testTag("network-route-${route.key}"),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AppIcon(route.from.icon.resource(), null, Modifier.size(22.dp), tint = nameColor(route.from))
+                            AppIcon(route.from.icon.resource(), null, Modifier.size(22.dp * dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.shownFavoriteIconScale), tint = nameColor(route.from))
                             Text(androidx.compose.ui.text.buildAnnotatedString {
                                 withStyle(androidx.compose.ui.text.SpanStyle(color = nameColor(route.from))) { append(route.from.label) }
                                 append("  →  ")
                                 withStyle(androidx.compose.ui.text.SpanStyle(color = nameColor(route.to))) { append(route.to.label) }
                             }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            AppIcon(route.to.icon.resource(), null, Modifier.size(22.dp), tint = nameColor(route.to))
+                            AppIcon(route.to.icon.resource(), null, Modifier.size(22.dp * dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.shownFavoriteIconScale), tint = nameColor(route.to))
                         }
                     }
                 }
@@ -108,7 +108,7 @@ fun NetworkRouteList(store: StoredState, onRoute: (NetworkRouteRow) -> Unit, onF
                         onClickLabel = tr("Verbindung nach %1\$s suchen", favorite.label)) { onFavorite(favorite) }
                         .padding(horizontal = 16.dp, vertical = 10.dp).testTag("network-list-favorite-${favorite.id}"),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AppIcon(favorite.icon.resource(), null, Modifier.size(22.dp), tint = nameColor(favorite))
+                        AppIcon(favorite.icon.resource(), null, Modifier.size(22.dp * dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.shownFavoriteIconScale), tint = nameColor(favorite))
                         Text(favorite.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = nameColor(favorite))
                     }
                 }
