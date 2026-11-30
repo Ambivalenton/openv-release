@@ -1004,16 +1004,17 @@ private fun OpenVNavigation(
     // (parallax, read while drawing) – no longer trailing behind on a spring after the page had changed.
     val frostVisuals=dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current
     val frostTheme=frostVisuals.theme
-    val drifting=!quiet && frostTheme?.language==dev.ambivalenton.openv.data.model.DesignLanguage.GLASS &&
-        frostTheme.glassField.drifts || (ui.store.settings.wallpaper.hasImage || ui.store.settings.wallpaper.kind==dev.ambivalenton.openv.data.model.WallpaperKind.MOTIF) && !quiet
-    val frostDrift=remember(homePager,drifting) {
-        if(drifting) derivedStateOf {homePager.currentPage+homePager.currentPageOffsetFraction} else mutableFloatStateOf(0f)
+    val wallpaperQuiet = quiet || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val motifPageCenter = (homeTabs.size - 1).coerceAtLeast(0) / 2f
+    val frostDrift = remember(homePager, wallpaperQuiet, motifPageCenter) {
+        if (wallpaperQuiet) mutableFloatStateOf(motifPageCenter)
+        else derivedStateOf { homePager.currentPage + homePager.currentPageOffsetFraction }
     }
     val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift)
     val frostChrome=frost.supported && frostTheme?.frostedChrome==true &&
         frostVisuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
     // Build 141: the background the person chose behind the main screen (a change spreads like a liquid).
-    val wallpaper=dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(ui.store.settings.wallpaper,quiet)
+    val wallpaper=dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(ui.store.settings.wallpaper,wallpaperQuiet)
     CompositionLocalProvider(LocalNavigationClearance provides clearance,
         dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage,
         dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost,
@@ -1028,7 +1029,7 @@ private fun OpenVNavigation(
     FirstUseTutorialHost(tutorialPath,Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets=WindowInsets(0,0,0,0),
-        modifier=Modifier.appThemeBackground(capture=true),
+        modifier=Modifier.appThemeBackground(capture=true, motifPageCenter=motifPageCenter),
         containerColor=androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             if(route=="settings") SettingsAppBar(settingsNavigation,{nav.popBackStack()},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,

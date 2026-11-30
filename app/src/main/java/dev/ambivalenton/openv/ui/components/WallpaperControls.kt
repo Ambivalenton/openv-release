@@ -40,15 +40,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,8 +82,7 @@ import kotlin.math.roundToInt
  *  - Farben: the person's own colour field. In the studio, spots of colour are set on a grid like the network plan's
  *    (tap an empty point), moved (drag), mixed (drag onto another) and removed (tap); "Übernehmen" lets them spread
  *    evenly over the grid and melt into one another – how far, the softness slider decides.
- *  - Motiv: the motifs the designs used to carry (scenes of light, shapes, patterns, festive artwork, screen eras), drawn
- *    in the colours of the design in use.
+ *  - Motiv: wallpaper illustrations organised by the app's design sections.
  *  - Foto: the person's pictures (up to six), sharp or softened.
  * A veil in the design's ground colour keeps text readable. The new background spreads like a liquid from the place
  * that was tapped (Wallpaper.kt).
@@ -148,10 +145,18 @@ private fun WallpaperSettings.tab() = when (kind) {
                     BackgroundTab.COLORS -> FieldPreview(paper, applied = paper.tab() == BackgroundTab.COLORS, onOpen = { studio = true },
                         onUse = { origin -> choose(origin) { it.showingField(it.field.ifEmpty { suggestedField(scheme) }, it.softness) } })
                     BackgroundTab.MOTIF -> TileRow {
-                        val featured = remember(paper.motif) { (listOfNotNull(wallpaperMotif(paper.motif)) + featuredMotifs).distinctBy { it.id } }
+                        val group = LocalAppVisuals.current.theme?.let(::appThemeGroup) ?: AppThemeGroup.CLEAN
+                        val chosen = wallpaperMotif(paper.motif).takeIf { paper.kind == WallpaperKind.MOTIF }
+                        val featured = remember(chosen, group) {
+                            (listOfNotNull(chosen) + featuredWallpaperMotifs(group)).distinctBy { it.id }.take(4)
+                        }
                         featured.forEach { motif ->
-                            WindowTile(tr(motif.titleKey), paper.kind == WallpaperKind.MOTIF && paper.motif == motif.id, "wallpaper-motif-${motif.id}",
-                                onClick = { o -> choose(o) { it.showingMotif(motif.id) } }) { MotifThumb(motif.id, Modifier.fillMaxSize()) }
+                            key(motif.id) {
+                                WindowTile(tr(motif.titleKey), chosen == motif, "wallpaper-motif-${motif.id}",
+                                    onClick = { origin -> choose(origin) { it.showingMotif(motif.id) } }) {
+                                    MotifThumb(motif, paper.shownVeil, Modifier.fillMaxSize())
+                                }
+                            }
                         }
                         WindowTile(tr("Alle Motive"), false, "wallpaper-motifs-all", onClick = { allMotifs = true }) {
                             Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
@@ -211,7 +216,8 @@ private fun WallpaperSettings.tab() = when (kind) {
         studio = false
         choose(origin) { it.showingField(spots, softness) }
     }
-    if (allMotifs) MotifSheet(paper.motif.takeIf { paper.kind == WallpaperKind.MOTIF }, onDismiss = { allMotifs = false }) { id, origin ->
+    if (allMotifs) MotifSheet(wallpaperMotif(paper.motif)?.id.takeIf { paper.kind == WallpaperKind.MOTIF }, paper.shownVeil,
+        onDismiss = { allMotifs = false }) { id, origin ->
         allMotifs = false
         choose(origin) { it.showingMotif(id) }
     }
@@ -258,7 +264,7 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
             val squeeze = size.height * .06f * stretch
             val left = from * cellPx + inset; val right = (to + 1f) * cellPx - inset
             val top = inset + squeeze; val bottom = size.height - inset - squeeze
-            drawRoundRect(scheme.primary, Offset(left, top), Size(right - left, bottom - top),
+            drawRoundRect(scheme.primary, Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top),
                 androidx.compose.ui.geometry.CornerRadius((bottom - top) / 2f))
         }
         Row(Modifier.fillMaxSize().pointerInput(count, cellPx) {
@@ -356,36 +362,34 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
         .testTag(tag), content = content)
 }
 
-/** A motif in miniature: drawn as on a whole screen, then made small (so it looks like the real background). */
-@Composable internal fun MotifThumb(id: String, modifier: Modifier) {
+/** The same artwork, palette and veil as the applied background. */
+@Composable private fun MotifThumb(motif: WallpaperMotif, veil: Float, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Canvas(modifier) {
-        val zoom = 4f
-        drawRect(scheme.background)
-        drawIntoCanvas { canvas ->
-            canvas.save(); canvas.scale(1f / zoom, 1f / zoom)
-            CanvasDrawScope().draw(this, layoutDirection, canvas, Size(size.width * zoom, size.height * zoom)) {
-                drawWallpaperMotif(id, scheme.background, scheme.primary, scheme.secondary)
-            }
-            canvas.restore()
+    val ground = scheme.background
+    val foreground = scheme.onBackground
+    Spacer(modifier.drawWithCache {
+        val artwork = createWallpaperMotifArtwork(motif, size, ground, foreground)
+        onDrawBehind {
+            artwork.draw(this, pageOffset = 0f)
+            if (veil > 0f) drawRect(ground.copy(alpha = veil))
         }
-    }
+    })
 }
 
-/** Every motif, family by family, in a sheet. */
+/** The gallery follows the order of the app-design picker. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun MotifSheet(chosen: String?, onDismiss: () -> Unit, onChoose: (String, Offset?) -> Unit) {
+@Composable private fun MotifSheet(chosen: String?, veil: Float, onDismiss: () -> Unit, onChoose: (String, Offset?) -> Unit) {
     AppModalBottomSheet(onDismiss, Modifier.testTag("wallpaper-motif-sheet")) {
         Text(tr("Motive"), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
-        LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxWidth().heightIn(max = 620.dp),
-            contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MotifFamily.entries.forEach { family ->
-                val members = wallpaperMotifs.filter { it.family == family }
-                if (members.isEmpty()) return@forEach
-                item(span = { GridItemSpan(maxLineSpan) }, key = "family-${family.name}") {
-                    Text(tr(family.titleKey), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyVerticalGrid(GridCells.Adaptive(94.dp), Modifier.fillMaxWidth().heightIn(max = 620.dp),
+            contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            DesignSection.entries.forEach { section ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "section-${section.name}") {
+                    Text(section.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                items(members, key = { it.id }) { motif ->
+                items(wallpaperMotifsBySection.getValue(section), key = { it.id }) { motif ->
                     var center by remember { mutableStateOf<Offset?>(null) }
                     val shape = appCorner(14.dp)
                     val on = motif.id == chosen
@@ -393,10 +397,10 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
                         .clickable(role = Role.RadioButton) { onChoose(motif.id, center) }
                         .semantics { selected = on }.testTag("motif-${motif.id}"),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        MotifThumb(motif.id, Modifier.fillMaxWidth().aspectRatio(.62f).clip(shape)
+                        MotifThumb(motif, veil, Modifier.fillMaxWidth().aspectRatio(.64f).clip(shape)
                             .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape))
-                        Text(tr(motif.titleKey), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center)
+                        Text(tr(motif.titleKey), style = MaterialTheme.typography.labelSmall, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
             }

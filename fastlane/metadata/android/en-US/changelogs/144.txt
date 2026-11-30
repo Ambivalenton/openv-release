@@ -1,0 +1,1 @@
+Fixed: softening the background photo takes effect at once, without moving the veil. The frame of a chosen photo is no longer cut off. The background switch now moves elastically like the navigation bar and can be dragged.

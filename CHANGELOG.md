@@ -4,11 +4,17 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
-## [1.2.2.1] (143) · 2026-11-30
+## [1.2.2.2] (144) · 2026-11-30
 
 - Behoben: Eine neue Weichzeichnung des Hintergrundfotos wurde erst übernommen, nachdem der Schleier bewegt worden war. Sie erscheint jetzt sofort.
 - Behoben: Der Rahmen eines ausgewählten Fotos (und anderer Kacheln) wurde am Rand abgeschnitten.
 - Hintergrund: Der Umschalter (Design · Farben · Motiv · Foto) bewegt sich jetzt wie die Navigationsleiste – die Kapsel dehnt sich auf dem Weg, zieht sich federnd zusammen und lässt sich auch mit dem Finger ziehen; die Beschriftungen nehmen ihre Farbe an, sobald sie darunter liegen.
+
+## [1.2.2.1] (143) · 2026-11-30
+
+- „Hintergrund → Motiv“ hat 49 neue Motive aus den sieben Bereichen der App-Designs. Die Schnellauswahl zeigt passende Motive zum aktiven Design. In „Alle Motive“ findest du größere, beschriftete Vorschauen.
+- Beim Wischen und Antippen der Haupttabs bewegen sich Licht, Formen und Details mit unterschiedlicher Geschwindigkeit. Im Ruhemodus und bei deaktivierten Systemanimationen bleibt das Motiv stehen.
+- Gespeicherte Motive aus früheren Versionen öffnen ein passendes Motiv der neuen Sammlung.
 
 ## [1.2.2.0] (142) · 2026-11-30
 
