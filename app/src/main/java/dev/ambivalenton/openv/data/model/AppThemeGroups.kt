@@ -28,6 +28,8 @@ enum class AppThemeGroup(private val titleKey:String,private val descriptionKey:
     TILES("Kacheln & große Schrift","Kräftige, eckige Farbkacheln und leichte, große Schrift – flach, plakativ und ohne jeden Schatten."),
     SOFT("Weich & taktil","Soft UI und Clay: erhabene Flächen, weiche Schatten und griffige runde Formen."),
     GLASS("Glas & Licht","Milch- und Klarglas über farbigem Licht: Morgeneis, Seeglas, Polarlicht, Prisma und Pfauenauge."),
+    // Build 140: the app's own blur, used throughout.
+    FROST("Mattglas","Satiniertes Glas mit echter Unschärfe: Farben und Formen dahinter schimmern weich durch und ziehen beim Blättern federnd mit."),
     BOLD("Raster & Grundform","Bauhaus, Swiss Style und Industrie: Grundformen, strenge Raster, Signalfarben und schwere Grotesk."),
     NATURE("Natur & Weite","Organische Blattformen, Leuchtkanten und ein weiter Horizont in Naturfarben."),
     PAPER("Papier & Satz","Editorial-Satz, feine Regeln, Tinte und geschichtete Papierlagen."),
@@ -74,6 +76,8 @@ internal val languageGroupMembers:Map<AppThemeGroup,List<AppTheme>> = mapOf(
     // Build 135: every member is real glass, each over its own light (GlassField).
     AppThemeGroup.GLASS to listOf(AppTheme.NORDIC_ICE,AppTheme.SEA_GLASS,AppTheme.PRISM_STUDIO,AppTheme.SMOKED_GLASS,AppTheme.BLUE_HOUR,
         AppTheme.AURORA_VEIL,AppTheme.PEACOCK),
+    AppThemeGroup.FROST to listOf(AppTheme.SATIN_DAWN,AppTheme.SATIN_GLACIER,AppTheme.SATIN_MEADOW,AppTheme.SATIN_NIGHT,AppTheme.SATIN_EMBER,
+        AppTheme.SATIN_ABYSS),
     AppThemeGroup.BOLD to listOf(AppTheme.BAUHAUS,AppTheme.SWISS_METRO,AppTheme.TERRACOTTA,AppTheme.INDUSTRIAL),
     AppThemeGroup.NATURE to listOf(AppTheme.FOREST,AppTheme.BOTANICAL,AppTheme.CLAY_MOSAIC,AppTheme.SUNSET_POSTCARD,AppTheme.FIREFLY_NIGHT),
     AppThemeGroup.PAPER to listOf(AppTheme.PARCHMENT,AppTheme.PAPER_CUT,AppTheme.KRAFT_STUDIO,AppTheme.INK_WASH,AppTheme.NEWSPRINT,
@@ -118,7 +122,7 @@ enum class DesignSection(private val titleKey:String,private val descriptionKey:
     QUIET("Schlicht & klar","Ruhige Flächen, viel Luft und nichts, was ablenkt.",
         listOf(AppThemeGroup.CLEAN,AppThemeGroup.TONAL,AppThemeGroup.OUTLINE,AppThemeGroup.JAPANDI,AppThemeGroup.BENTO)),
     MODERN("Modern & Material","Glas, Licht, Relief und weiche Formen von heute.",
-        listOf(AppThemeGroup.GLASS,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
+        listOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
     BOLD("Kräftig & grafisch","Harte Kanten, starke Kontraste und große Gesten.",
         listOf(AppThemeGroup.NEO_BRUTAL,AppThemeGroup.COLOR_BLOCK,AppThemeGroup.BOLD,AppThemeGroup.PRINT,AppThemeGroup.ARCHITECTURE,AppThemeGroup.CITY)),
     PLAYFUL("Verspielt & fröhlich","Knete, Spielzeug, Tiere und viel Farbe.",

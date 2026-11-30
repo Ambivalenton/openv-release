@@ -122,6 +122,12 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     AppTheme.GAME_WINTER_LEVEL,AppTheme.PET_DOG_HUSKY,AppTheme.PET_BUDGIE,AppTheme.PET_GOLDFISH->DesignColorFamily.ICE
     AppTheme.PET_DOG_DALMATIAN->DesignColorFamily.INK
     AppTheme.PET_RABBIT,AppTheme.PET_PARROT->DesignColorFamily.CITRUS
+    // Build 140: "Mattglas".
+    AppTheme.SATIN_DAWN->DesignColorFamily.CANDY
+    AppTheme.SATIN_GLACIER,AppTheme.SATIN_ABYSS->DesignColorFamily.ICE
+    AppTheme.SATIN_MEADOW->DesignColorFamily.MEADOW
+    AppTheme.SATIN_NIGHT->DesignColorFamily.NEON
+    AppTheme.SATIN_EMBER->DesignColorFamily.AMBER
 }
 
 fun boardColorFamily(design:BoardDesign,app:AppTheme?):DesignColorFamily=when(design) {

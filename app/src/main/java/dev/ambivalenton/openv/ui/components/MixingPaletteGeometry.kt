@@ -9,37 +9,71 @@ import kotlin.random.Random
 
 internal data class PaletteSpot(val x:Float,val y:Float,val radius:Float)
 internal data class MixingPalettePlacement(val bounds:Rect,val anchor:Offset,val wide:Boolean)
-internal fun mixingPaletteAspect(count:Int,wide:Boolean=false)=if(wide){if(count<=4).70f else .60f}else when{count>=7->1.45f;count>=6->1.30f;count>=4->1.25f;else->1.15f}
 internal fun mixingPaletteHole(count:Int,wide:Boolean=false)=Offset(if(wide).93f else .90f,if(wide).86f else .91f)
 
-/** Bounded, stable scatter. The last place is the reset colour well, kept near the grip. */
-internal fun mixingPaletteSpots(count:Int,seed:Int,wide:Boolean=false):List<PaletteSpot>{
-    require(count in 1..10)
-    val points=if(wide&&count>=7){
-        listOf(PaletteSpot(.15f,.30f,.073f),PaletteSpot(.33f,.21f,.073f),PaletteSpot(.51f,.30f,.073f),
-            PaletteSpot(.69f,.20f,.073f),PaletteSpot(.87f,.37f,.073f),PaletteSpot(.12f,.67f,.073f),
-            PaletteSpot(.30f,.77f,.073f),PaletteSpot(.48f,.61f,.073f),PaletteSpot(.66f,.76f,.073f),PaletteSpot(.84f,.65f,.073f)).take(count)
-    }else if(wide){
-        when(count){
-            1->listOf(PaletteSpot(.45f,.44f,.22f))
-            2->listOf(PaletteSpot(.29f,.40f,.19f),PaletteSpot(.69f,.45f,.19f))
-            3->listOf(PaletteSpot(.20f,.35f,.14f),PaletteSpot(.49f,.55f,.14f),PaletteSpot(.78f,.34f,.14f))
-            4->listOf(PaletteSpot(.18f,.35f,.12f),PaletteSpot(.43f,.29f,.12f),PaletteSpot(.69f,.33f,.12f),PaletteSpot(.55f,.73f,.12f))
-            else->listOf(PaletteSpot(.16f,.30f,.095f),PaletteSpot(.39f,.25f,.095f),PaletteSpot(.63f,.31f,.095f),PaletteSpot(.84f,.30f,.095f),PaletteSpot(.25f,.73f,.095f),PaletteSpot(.59f,.73f,.095f)).take(count)
-        }
-    }else when(count){
-        1->listOf(PaletteSpot(.46f,.45f,.32f))
-        2->listOf(PaletteSpot(.35f,.28f,.25f),PaletteSpot(.58f,.70f,.25f))
-        3->listOf(PaletteSpot(.34f,.23f,.22f),PaletteSpot(.73f,.46f,.205f),PaletteSpot(.38f,.76f,.23f))
-        4->listOf(PaletteSpot(.32f,.23f,.20f),PaletteSpot(.73f,.39f,.19f),PaletteSpot(.26f,.65f,.195f),PaletteSpot(.66f,.80f,.18f))
-        5->listOf(PaletteSpot(.32f,.19f,.175f),PaletteSpot(.72f,.32f,.17f),PaletteSpot(.26f,.52f,.18f),PaletteSpot(.70f,.65f,.18f),PaletteSpot(.34f,.82f,.165f))
-        6->listOf(PaletteSpot(.30f,.18f,.145f),PaletteSpot(.68f,.23f,.155f),PaletteSpot(.22f,.48f,.15f),PaletteSpot(.62f,.52f,.155f),PaletteSpot(.30f,.79f,.155f),PaletteSpot(.69f,.78f,.15f))
-        else->listOf(PaletteSpot(.30f,.14f,.106f),PaletteSpot(.63f,.16f,.11f),PaletteSpot(.19f,.37f,.104f),PaletteSpot(.49f,.37f,.107f),PaletteSpot(.80f,.40f,.104f),PaletteSpot(.28f,.59f,.108f),PaletteSpot(.62f,.61f,.109f),PaletteSpot(.20f,.81f,.102f),PaletteSpot(.50f,.84f,.108f),PaletteSpot(.78f,.78f,.101f)).take(count)
-    }
+/*
+ * Build 140 · the wells fill the whole palette in a gentle honeycomb – however many colours a design has (the timeline
+ * has nine line colours) – and the two special wells, "Farben zurücksetzen" and the larger "Überall", have a row of
+ * their own along the lower edge (portrait) or a column at the side (landscape), clear of the thumb hole. All colour
+ * wells share one size, so their labels can share one size and one distance from the rim.
+ */
+private data class PaletteGrid(val cols:Int,val rows:Int)
+private fun paletteGrid(fields:Int,wide:Boolean):PaletteGrid {
+    val n=fields.coerceAtLeast(1)
+    val cols=if(wide) when{n<=3->n;n<=8->(n+1)/2;else->(n+2)/3} else when{n<=2->n;n<=4->2;n<=9->3;else->4}
+    return PaletteGrid(cols,(n+cols-1)/cols)
+}
+private const val FIELD_TOP=.09f
+private const val FIELD_BOTTOM=.67f
+private const val WIDE_FIELD_RIGHT=.75f
+
+/** Height / width of the palette for [fields] colour wells: the honeycomb cells come out nearly round. */
+internal fun mixingPaletteAspect(fields:Int,wide:Boolean=false):Float {
+    val grid=paletteGrid(fields,wide)
+    return if(wide) (.62f+.05f*(grid.rows-1)).coerceIn(.58f,.74f)
+        else (grid.rows*(.78f/grid.cols)/(FIELD_BOTTOM-FIELD_TOP)*.92f).coerceIn(1.12f,1.55f)
+}
+
+/**
+ * Spots in palette units (x and the radius as parts of the width, y as part of the height): first the [fields] colour
+ * wells in their order, then the reset well, then – with [spread] – the "Überall" well.
+ */
+internal fun mixingPaletteLayout(fields:Int,spread:Boolean,seed:Int,wide:Boolean=false):List<PaletteSpot> {
+    val aspect=mixingPaletteAspect(fields,wide)
+    val grid=paletteGrid(fields,wide)
     val random=Random(seed)
-    val jitter=if(wide).003f else .004f
-    val scattered=points.map{it.copy(x=it.x+(random.nextFloat()*2-1)*jitter,y=it.y+(random.nextFloat()*2-1)*jitter)}
-    return scattered.dropLast(1).shuffled(random)+scattered.last()
+    fun jitter()=(random.nextFloat()*2-1)*.005f
+    val spots=mutableListOf<PaletteSpot>()
+    if(!wide) {
+        val cellW=.78f/grid.cols
+        val cellH=(FIELD_BOTTOM-FIELD_TOP)*aspect/grid.rows
+        val radius=(minOf(cellW,cellH)*.43f).coerceAtMost(.17f)
+        for(i in 0 until fields) {
+            val row=i/grid.cols;val inRow=minOf(grid.cols,fields-row*grid.cols);val col=i%grid.cols
+            // A full row of an odd number sits a little to the side: the honeycomb.
+            val shift=if(inRow==grid.cols && grid.rows>1 && row%2==1) cellW*.12f else if(inRow==grid.cols && grid.rows>1) -cellW*.06f else 0f
+            val x=.5f-inRow*cellW/2+cellW*(col+.5f)+shift+jitter()
+            val y=FIELD_TOP+(FIELD_BOTTOM-FIELD_TOP)*(row+.5f)/grid.rows+jitter()
+            spots+=PaletteSpot(x,y,radius)
+        }
+        val special=(radius*1.02f).coerceIn(.11f,.125f)
+        spots+=PaletteSpot(.30f,.80f,special)
+        if(spread) spots+=PaletteSpot(.63f,.80f,(special*1.16f).coerceAtMost(.145f))
+    } else {
+        val cellW=(WIDE_FIELD_RIGHT-.06f)/grid.cols
+        val cellH=.72f*aspect/grid.rows
+        val radius=(minOf(cellW,cellH)*.42f).coerceAtMost(.12f)
+        for(i in 0 until fields) {
+            val row=i/grid.cols;val inRow=minOf(grid.cols,fields-row*grid.cols);val col=i%grid.cols
+            val x=.06f+(WIDE_FIELD_RIGHT-.06f)/2-inRow*cellW/2+cellW*(col+.5f)+jitter()
+            val y=.14f+.72f*(row+.5f)/grid.rows+jitter()
+            spots+=PaletteSpot(x,y,radius)
+        }
+        val special=radius.coerceIn(.07f,.085f)
+        if(spread) spots+=PaletteSpot(.865f,.27f,(special*1.16f).coerceAtMost(.10f))
+        spots.add(fields,PaletteSpot(.865f,if(spread).64f else .40f,special))
+    }
+    return spots
 }
 
 /** The grip, rather than the centre of the overlay, is anchored to the actual FAB. */

@@ -50,7 +50,12 @@ private enum class CardKind {FILLED,ELEVATED,OUTLINED}
     val ink=languageInk()
     val (s,c,b)=languageCardParts(kind,shape,colors,border)
     val e=if(ink.active) CardDefaults.cardElevation(0.dp,0.dp,0.dp,0.dp,0.dp,0.dp) else elevation
-    val m=if(ink.active) modifier.languageShadow(s,ink) else modifier
+    // Build 140: glass cards lie in front of the blurred backdrop; cards floating above the pages blur the pages.
+    val frost=frostActive()
+    val above=LocalFrostAbove.current
+    val theme=LocalAppVisuals.current.theme
+    val frosted=frost!=null && ink.active && (if(above) theme?.frostedChrome==true else theme?.frostedCards==true && !ink.quiet)
+    val m=(if(ink.active) modifier.languageShadow(s,ink) else modifier).let {if(frosted) it.frostedGlass(frost,s,above,theme) else it}
     if(onClick==null) Card(m,s,c,e,b) {LanguageCardBody(s,content)}
     else Card(onClick,m,enabled,s,c,e,b,interactionSource) {LanguageCardBody(s,content)}
 }

@@ -7,6 +7,13 @@ import android.graphics.Path as NativePath
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -102,6 +109,11 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
         // Build 139: the "Überall" well shimmers in the palette's own colours, ringed by small rays.
         val spreadColors=remember(values){values.values.map{it.toInt()}.distinct().ifEmpty{listOf(defaults.first())}}
         val spreadInk=remember(spreadColors){paletteLabelColor(spreadColors.maxByOrNull{Hct.fromInt(it).chroma}?:spreadColors.first())}
+        // Build 140: the "Überall" jewel turns its colours slowly and breathes a soft halo (still in calm mode).
+        val motion=rememberInfiniteTransition(label="palette-spread")
+        val shimmer=if(calm||!spreadWell)remember{mutableFloatStateOf(0f)}else motion.animateFloat(0f,360f,infiniteRepeatable(tween(14_000,easing=LinearEasing)),label="spread-turn")
+        val breath=if(calm||!spreadWell)remember{mutableFloatStateOf(.5f)}else motion.animateFloat(0f,1f,infiniteRepeatable(tween(2_600,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="spread-breath")
+        val tapScope=rememberCoroutineScope()
         val type=MaterialTheme.typography.labelMedium
         val face=LocalFontFamilyResolver.current.resolve(type.fontFamily,type.fontWeight?:FontWeight.Medium,FontStyle.Normal,FontSynthesis.All).value as Typeface
         val labelSize=with(density){type.fontSize.toPx()}
@@ -112,9 +124,12 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
             val totalW=with(density){maxWidth.toPx()};val totalH=with(density){maxHeight.toPx()}
             val clearance=with(density){LocalNavigationClearance.current.toPx()}
             val start=origin?.screenBounds?.translate(-screenOffset.x,-screenOffset.y)?:Rect(totalW-80*density.density,totalH-clearance-76*density.density,totalW-24*density.density,totalH-clearance-20*density.density)
-            val placement=mixingPalettePlacement(totalW,totalH,start,count,clearance,density.density)
+            val placement=mixingPalettePlacement(totalW,totalH,start,fields.size,clearance,density.density)
             val target=placement.bounds;val w=target.width;val h=target.height;val wide=placement.wide
-            val spots=remember(count,seed,wide){mixingPaletteSpots(count,seed,wide)}
+            val spots=remember(count,seed,wide){mixingPaletteLayout(fields.size,spreadWell,seed,wide)}
+            // Build 140: one label size and one distance from the rim for every well.
+            val labelGap=4.5f*density.density
+            val labelText=remember(w,spots,labelSize){minOf(labelSize,spots.take(fields.size).minOfOrNull{it.radius*w*.27f}?:labelSize)}
             val px=grow.value.coerceAtLeast(0f);val py=rise.value.coerceAtLeast(0f)
             val p=((px+py)/2f).coerceIn(0f,1f);val q=mixingPaletteHole(count,wide)
             val width=interpolate(start.width,w,px);val height=interpolate(start.height,h,py)
@@ -157,8 +172,8 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
                         val reset=index==fields.size
                         val spread=index==fields.size+1
                         if(spread){
-                            drawSpreadWell(native,paint,center,radius,spreadColors,alpha,density.density)
-                            drawPaletteWellLabel(native,paint,spreadLabel,center,radius,spreadInk,alpha,face,labelSize,true)
+                            drawSpreadWell(native,paint,center,radius,spreadColors,alpha,density.density,shimmer.value,breath.value)
+                            drawPaletteWellLabel(native,paint,spreadLabel,center,radius,spreadInk,alpha,face,labelText,labelGap,halo=true)
                             native.restoreToCount(wellSaved);return@forEachIndexed
                         }
                         val color=if(reset)defaults.first()else values.getValue(fields[index].key).toInt()
@@ -169,7 +184,7 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
                         paint.setShadowLayer(3*density.density,0f,2*density.density,0x44000000);native.drawCircle(center.x,center.y,radius,paint);paint.clearShadowLayer();paint.shader=null;paint.alpha=255
                         val textColor=if(reset)paletteLabelColor(defaults.first())else labelColors.getValue(fields[index].key)
                         paint.style=Paint.Style.STROKE;paint.strokeWidth=density.density;paint.color=Color(textColor).copy(alpha=.2f*alpha).toArgb();native.drawCircle(center.x,center.y,radius-.5f*density.density,paint);paint.style=Paint.Style.FILL
-                        drawPaletteWellLabel(native,paint,if(reset)resetLabel else fields[index].title,center,radius,textColor,alpha,face,labelSize,reset)
+                        drawPaletteWellLabel(native,paint,if(reset)resetLabel else fields[index].title,center,radius,textColor,alpha,face,labelText,labelGap,halo=reset,twoLines=reset)
                         native.restoreToCount(wellSaved)
                     }
                     native.restoreToCount(saved)
@@ -182,6 +197,8 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
                 Box(Modifier.offset{IntOffset((target.left+spot.x*w-radius).roundToInt(),(target.top+spot.y*h-radius).roundToInt())}
                     .size(with(density){(radius*2).toDp()}).testTag(if(spread)"palette-spread" else if(reset)"palette-reset"else "palette-field-${fields[index].key}")
                     .clickable(enabled=active,role=Role.Button,interactionSource=remember{MutableInteractionSource()},indication=null){
+                        // Build 140: every well gives a little springy press before it acts.
+                        if(!calm)tapScope.launch{val pop=pops[index];pop.animateTo(.86f,spring(1f,1600f));pop.animateTo(1f,spring(.36f,520f))}
                         if(spread)onSpread?.invoke() else if(reset)onReset()else onEdit(fields[index].key)}
                     .semantics{contentDescription=if(spread)spreadDescription else if(reset)resetLabel else fields[index].title})
             }
@@ -203,54 +220,76 @@ internal const val PALETTE_WELL_DELAY=130L
 internal const val PALETTE_WELL_STAGGER=36L
 internal const val PALETTE_CLOSE_STIFFNESS=620f
 
-private fun drawPaletteWellLabel(canvas:android.graphics.Canvas,paint:Paint,title:String,center:Offset,radius:Float,color:Int,alpha:Float,face:Typeface,labelSize:Float,reset:Boolean){
-    paint.color=Color(color).copy(alpha=alpha).toArgb();paint.typeface=face
-    if(reset){
-        val words=title.split(' ');val lines=if(words.size>1)listOf(words.first(),words.drop(1).joinToString(" "))else listOf(title)
-        val arcRadius=radius*.73f
-        lines.forEachIndexed{i,line->
-            val arc=NativePath().apply{addArc(RectF(center.x-arcRadius,center.y-arcRadius,center.x+arcRadius,center.y+arcRadius),if(i==0)207f else 153f,if(i==0)126f else -126f)}
-            val length=arcRadius*126f*PI.toFloat()/180
-            paint.textSize=min(labelSize,radius*.32f)
-            if(paint.measureText(line)>length*.94f)paint.textSize*=length*.94f/paint.measureText(line)
-            val offset=(length-paint.measureText(line))/2
-            val halo=if(ColorUtils.calculateLuminance(color)>.4)0xff17202b.toInt()else 0xfff5f8fc.toInt()
-            paint.style=Paint.Style.STROKE;paint.strokeWidth=maxOf(1.5f,paint.textSize*.15f);paint.color=Color(halo).copy(alpha=.8f*alpha).toArgb();canvas.drawTextOnPath(line,arc,offset,0f,paint)
-            paint.style=Paint.Style.FILL;paint.color=Color(color).copy(alpha=alpha).toArgb();canvas.drawTextOnPath(line,arc,offset,0f,paint)
-        }
-    }else{
-        val arcRadius=radius*.74f;val arc=NativePath().apply{addArc(RectF(center.x-arcRadius,center.y-arcRadius,center.x+arcRadius,center.y+arcRadius),207f,126f)}
-        val length=arcRadius*126f*PI.toFloat()/180;paint.textSize=min(labelSize,radius*.31f)
-        val measured=paint.measureText(title);if(measured>length*.93f)paint.textSize*=length*.93f/measured
-        canvas.drawTextOnPath(title,arc,(length-paint.measureText(title))/2,0f,paint)
+/**
+ * Build 140 · a well's name along the upper rim, the tops of its capitals always [gap] inside the rim; [twoLines]
+ * puts a second word along the lower rim (its descenders [gap] inside). All wells share [size]; only a name too long
+ * for its arc is set smaller there, and keeps the same distance. [halo]: a thin contrasting outline for multicolour wells.
+ */
+private fun drawPaletteWellLabel(canvas:android.graphics.Canvas,paint:Paint,title:String,center:Offset,radius:Float,color:Int,alpha:Float,
+    face:Typeface,size:Float,gap:Float,halo:Boolean=false,twoLines:Boolean=false){
+    paint.typeface=face
+    val words=title.split(' ')
+    val lines=if(twoLines&&words.size>1)listOf(words.first(),words.drop(1).joinToString(" "))else listOf(title)
+    val haloColor=if(ColorUtils.calculateLuminance(color)>.4)0xff17202b.toInt()else 0xfff5f8fc.toInt()
+    val bounds=android.graphics.Rect()
+    lines.forEachIndexed{i,line->
+        val top=i==0
+        paint.textSize=size
+        fun metrics():Float{paint.getTextBounds("HÄ",0,2,bounds);return if(top)bounds.height().toFloat()*.86f else paint.fontMetrics.descent}
+        var arcRadius=radius-gap-metrics()
+        val sweep=136f
+        var length=arcRadius*sweep*PI.toFloat()/180
+        val measured=paint.measureText(line)
+        if(measured>length*.92f){paint.textSize*=length*.92f/measured;arcRadius=radius-gap-metrics();length=arcRadius*sweep*PI.toFloat()/180}
+        val arc=NativePath().apply{addArc(RectF(center.x-arcRadius,center.y-arcRadius,center.x+arcRadius,center.y+arcRadius),
+            if(top)270f-sweep/2 else 90f+sweep/2,if(top)sweep else -sweep)}
+        val offset=(length-paint.measureText(line))/2
+        if(halo){paint.style=Paint.Style.STROKE;paint.strokeWidth=maxOf(1.5f,paint.textSize*.16f);paint.strokeJoin=Paint.Join.ROUND
+            paint.color=Color(haloColor).copy(alpha=.8f*alpha).toArgb();canvas.drawTextOnPath(line,arc,offset,0f,paint);paint.style=Paint.Style.FILL}
+        paint.color=Color(color).copy(alpha=alpha).toArgb();canvas.drawTextOnPath(line,arc,offset,0f,paint)
     }
 }
 
 /**
- * Build 139 · the "Überall" well: a sweep through the palette's own colours with a soft white sheen, a bright double
- * rim and a ring of short rays – the colours going out to everything. Set apart from the colour wells (one colour)
- * and the reset swirl (the design's defaults, stirred).
+ * Build 140 · the "Überall" jewel: larger than the colour wells, a slowly turning shimmer through the palette's own
+ * colours ([turn] degrees), a soft halo that breathes ([breath] 0..1), a glossy highlight, a bright rim and a sparkle
+ * in its middle – unmistakably something else than a colour (one tone) or the reset swirl (stirred defaults).
  */
-private fun drawSpreadWell(canvas:android.graphics.Canvas,paint:Paint,center:Offset,radius:Float,colors:List<Int>,alpha:Float,density:Float) {
-    val ring=(colors+colors.first()).toIntArray()
-    paint.shader=android.graphics.SweepGradient(center.x,center.y,ring,null)
+private fun drawSpreadWell(canvas:android.graphics.Canvas,paint:Paint,center:Offset,radius:Float,colors:List<Int>,alpha:Float,density:Float,
+    turn:Float,breath:Float) {
+    val vivid=colors.maxByOrNull{Hct.fromInt(it).chroma}?:colors.first()
+    // The halo.
+    val glow=radius*(1.28f+.10f*breath)
+    paint.shader=android.graphics.RadialGradient(center.x,center.y,glow,intArrayOf(Color(vivid).copy(alpha=(.42f+.18f*breath)*alpha).toArgb(),
+        Color(vivid).copy(alpha=0f).toArgb()),floatArrayOf(radius/glow*.92f,1f),android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawCircle(center.x,center.y,glow,paint)
+    // The turning shimmer, every colour twice around the circle for a jewel-like play.
+    val ring=(colors+colors+colors.first()).toIntArray()
+    paint.shader=android.graphics.SweepGradient(center.x,center.y,ring,null).apply{setLocalMatrix(android.graphics.Matrix().apply{setRotate(turn,center.x,center.y)})}
     paint.alpha=(255*alpha).roundToInt()
-    paint.setShadowLayer(3*density,0f,2*density,0x44000000);canvas.drawCircle(center.x,center.y,radius,paint);paint.clearShadowLayer()
-    paint.shader=android.graphics.RadialGradient(center.x-radius*.3f,center.y-radius*.35f,radius*1.1f,
-        intArrayOf(Color.White.copy(alpha=.55f*alpha).toArgb(),Color.White.copy(alpha=0f).toArgb()),null,android.graphics.Shader.TileMode.CLAMP)
+    paint.setShadowLayer(4*density,0f,2.5f*density,0x55000000);canvas.drawCircle(center.x,center.y,radius,paint);paint.clearShadowLayer()
+    // Depth: darker towards the rim, glossy towards the upper left.
+    paint.shader=android.graphics.RadialGradient(center.x,center.y,radius,intArrayOf(0x00000000,0x00000000,Color.Black.copy(alpha=.22f*alpha).toArgb()),
+        floatArrayOf(0f,.62f,1f),android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawCircle(center.x,center.y,radius,paint)
+    paint.shader=android.graphics.RadialGradient(center.x-radius*.32f,center.y-radius*.38f,radius*.95f,
+        intArrayOf(Color.White.copy(alpha=.62f*alpha).toArgb(),Color.White.copy(alpha=0f).toArgb()),null,android.graphics.Shader.TileMode.CLAMP)
     canvas.drawCircle(center.x,center.y,radius,paint)
     paint.shader=null;paint.alpha=255
     paint.style=Paint.Style.STROKE
-    paint.color=Color.White.copy(alpha=.9f*alpha).toArgb();paint.strokeWidth=2.2f*density;canvas.drawCircle(center.x,center.y,radius-1.1f*density,paint)
-    paint.color=Color.Black.copy(alpha=.18f*alpha).toArgb();paint.strokeWidth=density;canvas.drawCircle(center.x,center.y,radius-3.2f*density,paint)
-    paint.strokeCap=Paint.Cap.ROUND;paint.strokeWidth=2f*density
-    for(i in 0 until 12){
-        val a=Math.toRadians(i*30.0+15.0)
-        val c=colors[i%colors.size]
-        paint.color=Color(c).copy(alpha=.9f*alpha).toArgb()
-        val r1=radius+3f*density;val r2=radius+(if(i%2==0)8f else 6f)*density
-        canvas.drawLine(center.x+(kotlin.math.cos(a)*r1).toFloat(),center.y+(kotlin.math.sin(a)*r1).toFloat(),
-            center.x+(kotlin.math.cos(a)*r2).toFloat(),center.y+(kotlin.math.sin(a)*r2).toFloat(),paint)
+    paint.color=Color.White.copy(alpha=.95f*alpha).toArgb();paint.strokeWidth=2.6f*density;canvas.drawCircle(center.x,center.y,radius-1.3f*density,paint)
+    paint.color=Color.Black.copy(alpha=.16f*alpha).toArgb();paint.strokeWidth=density;canvas.drawCircle(center.x,center.y,radius-3.4f*density,paint)
+    paint.style=Paint.Style.FILL
+    // The sparkle: a four-pointed star with a small companion, a little below the middle (the name runs above).
+    fun star(cx:Float,cy:Float,r:Float){
+        val p=NativePath();val w=r*.28f
+        p.moveTo(cx,cy-r);p.quadTo(cx+w*.35f,cy-w*.35f,cx+r,cy);p.quadTo(cx+w*.35f,cy+w*.35f,cx,cy+r);p.quadTo(cx-w*.35f,cy+w*.35f,cx-r,cy);p.quadTo(cx-w*.35f,cy-w*.35f,cx,cy-r);p.close()
+        canvas.drawPath(p,paint)
     }
-    paint.strokeCap=Paint.Cap.BUTT;paint.style=Paint.Style.FILL
+    val s=radius*(.30f+.04f*breath)
+    paint.color=Color.White.copy(alpha=alpha).toArgb()
+    paint.setShadowLayer(3*density,0f,1*density,0x66000000)
+    star(center.x,center.y+radius*.16f,s)
+    star(center.x+radius*.30f,center.y-radius*.08f,s*.42f)
+    paint.clearShadowLayer()
 }

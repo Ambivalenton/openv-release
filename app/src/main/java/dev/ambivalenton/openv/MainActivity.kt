@@ -6,6 +6,7 @@ package dev.ambivalenton.openv
 
 import dev.ambivalenton.openv.ui.hints.gestureHint
 
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 import kotlinx.coroutines.flow.drop
@@ -73,6 +74,9 @@ import dev.ambivalenton.openv.ui.screens.*
 import dev.ambivalenton.openv.ui.tutorial.*
 import dev.ambivalenton.openv.ui.onboarding.FirstLaunchOnboarding
 import dev.ambivalenton.openv.ui.theme.appThemeBackground
+import dev.ambivalenton.openv.ui.theme.frostPagesCapture
+import dev.ambivalenton.openv.ui.theme.frostedChrome
+import dev.ambivalenton.openv.ui.theme.glassField
 import dev.ambivalenton.openv.ui.theme.appSystemHeader
 import dev.ambivalenton.openv.ui.theme.appTopBarColors
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
@@ -995,10 +999,28 @@ private fun OpenVNavigation(
     var titleBottom by remember {mutableFloatStateOf(-1f)}
     // The drop of the search button falls onto the navigation pill in this layer.
     val liquidStage=remember {dev.ambivalenton.openv.ui.components.LiquidStage()}
+    // Build 140 · Mattglas (ui/theme/FrostedGlass.kt): the blurred backdrop for glass cards and the pages for the
+    // surfaces above them. The shapes behind "Mattglas" follow the pages with a soft spring, only while they move.
+    val frostDrift=remember {androidx.compose.animation.core.Animatable(0f)}
+    val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift.asState())
+    val frostVisuals=dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current
+    val frostTheme=frostVisuals.theme
+    val frostChrome=frost.supported && frostTheme?.frostedChrome==true &&
+        frostVisuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
+    val drifting=!quiet && frostTheme?.language==dev.ambivalenton.openv.data.model.DesignLanguage.GLASS &&
+        frostTheme.glassField.drifts
+    LaunchedEffect(drifting,homePager) {
+        if(!drifting) {frostDrift.snapTo(0f);return@LaunchedEffect}
+        snapshotFlow {homePager.currentPage+homePager.currentPageOffsetFraction}.collectLatest {target->
+            // Interrupted animations keep their speed: the shapes trail the pages and swing in softly.
+            frostDrift.animateTo(target,androidx.compose.animation.core.spring(dampingRatio=FROST_DRIFT_DAMPING,stiffness=FROST_DRIFT_STIFFNESS))
+        }
+    }
     CompositionLocalProvider(LocalNavigationClearance provides clearance,
-        dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage) {
+        dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage,
+        dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost) {
     Box(Modifier.fillMaxSize().appThemeBackground().imePadding().testTag("floating-navigation-root")) {
-    AppOverlayHost(overlays,Modifier.fillMaxSize(),modalBottomPadding=modalClearance,
+    AppOverlayHost(overlays,Modifier.fillMaxSize().frostPagesCapture(frost.takeIf {frostChrome}),modalBottomPadding=modalClearance,
         foreground={
             SnackbarHost(snackbar,Modifier.align(Alignment.BottomCenter).padding(bottom=clearance+8.dp)) {data->
                 Snackbar(data,Modifier.testTag("app-snackbar-message"))
@@ -1007,7 +1029,7 @@ private fun OpenVNavigation(
     FirstUseTutorialHost(tutorialPath,Modifier.fillMaxSize()) {
     Scaffold(
         contentWindowInsets=WindowInsets(0,0,0,0),
-        modifier=Modifier.appThemeBackground(),
+        modifier=Modifier.appThemeBackground(capture=true),
         containerColor=androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             if(route=="settings") SettingsAppBar(settingsNavigation,{nav.popBackStack()},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
@@ -1252,7 +1274,9 @@ private fun OpenVNavigation(
         val searchPage=pageOf(HomeTab.SEARCH)
         // Build 137: the bar floats above the pages – milky glass in translucent designs. Build 139: the bar itself lets a
         // little through again (84 %): it holds only short labels; a resting card on it gets its own closed pane.
-        dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=NAVIGATION_PANE) {
+        // Build 140: with the real blur (Mattglas) the bar is milky satin glass that lets the blurred pages through.
+        CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalFrostAbove provides true) {
+        dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=if(frostChrome) NAVIGATION_FROST_PANE else NAVIGATION_PANE) {
         Column {
         // Build 137: with the overview hidden, the pinned journey rests on the pill, as high as the pill, and floats
         // with it (same spring in and out, same jelly); the measured height includes it, so pages keep clear of both.
@@ -1263,7 +1287,7 @@ private fun OpenVNavigation(
                     initialScale=.9f,transformOrigin=androidx.compose.ui.graphics.TransformOrigin(.5f,1f)),
             exit=if(quiet) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically(
                 androidx.compose.animation.core.spring(stiffness=520f),shrinkTowards=Alignment.Bottom)+androidx.compose.animation.fadeOut()) {
-            dev.ambivalenton.openv.ui.theme.FrostedLayer {
+            dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=if(frostChrome) CARD_FROST_PANE else 1f) {
             dev.ambivalenton.openv.ui.components.PinnedHoverCard(pinned,
                 onOpen={navigationHiddenPin=null;scope.launch {tracker.setMinimized(false);startTracking();tracker.requestRefresh()}},
                 onRemove={removingPinnedId=pinned.session?.id},docked=true,modifier=Modifier.testTag("pinned-docked-card"))
@@ -1279,16 +1303,19 @@ private fun OpenVNavigation(
             },if(route=="results") searchPage else null,tabTarget,::selectHomeTab)
         }
         }
+        }
     }
     androidx.compose.animation.AnimatedVisibility(hoverCard,Modifier.align(Alignment.BottomCenter),
         enter=if(quiet) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.slideInVertically(
             androidx.compose.animation.core.spring(dampingRatio=.72f,stiffness=420f)) {it}+androidx.compose.animation.fadeIn(),
         exit=if(quiet) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.slideOutVertically {it}+androidx.compose.animation.fadeOut()) {
         Box(Modifier.onSizeChanged {navHeight=with(navDensity) {it.height.toDp()}}) {
-            dev.ambivalenton.openv.ui.theme.FrostedLayer {
+            CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalFrostAbove provides true) {
+            dev.ambivalenton.openv.ui.theme.FrostedLayer(pane=if(frostChrome) CARD_FROST_PANE else 1f) {
             dev.ambivalenton.openv.ui.components.PinnedHoverCard(pinned,
                 onOpen={navigationHiddenPin=null;scope.launch {tracker.setMinimized(false);startTracking();tracker.requestRefresh()}},
                 onRemove={removingPinnedId=pinned.session?.id})
+            }
             }
         }
     }
@@ -1313,6 +1340,13 @@ internal object HomePageBringIntoView : androidx.compose.foundation.relocation.B
 
 /** Build 139: how much the navigation bar covers in translucent designs (the rest of the glass lets the page through). */
 private const val NAVIGATION_PANE=.84f
+/** Build 140: the same with the real blur beneath – satin glass, the blurred pages glow through. */
+private const val NAVIGATION_FROST_PANE=.58f
+/** Build 140: the journey card above the pages with the blur beneath (more text, so more closed than the bar). */
+private const val CARD_FROST_PANE=.8f
+/** Build 140: the shapes behind "Mattglas" trail the pages and swing in with one soft overshoot. */
+private const val FROST_DRIFT_DAMPING=.55f
+private const val FROST_DRIFT_STIFFNESS=60f
 
 /** Build 106: the navigation pill coming back – a lively spring with one small swing above its place. */
 private const val PILL_RETURN_DAMPING=.58f

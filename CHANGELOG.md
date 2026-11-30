@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.1.8] (140) · 2026-11-30
+
+- Neu: Mattglas – eine app-eigene, echte Unschärfe (ab Android 12). Glas-Designs zeigen ihren Hintergrund weichgezeichnet hinter den Karten; Navigationsleiste und schwebende Reisekarte zeichnen die Seiten darunter weich. So wirken sie milchig wie satiniertes Glas, und Schrift scheint nicht mehr scharf durch. Sparsam: Der Hintergrund wird einmal weichgezeichnet (neu nur, wenn er sich ändert), die Leiste zeichnet nur ihren eigenen Streifen. Ohne Unterstützung (älteres Android) bleibt das geschlossene Milchglas.
+- Neue Gruppe „Mattglas“ mit sechs Designs – Morgenschimmer, Gletscherscherben, Frühlingsbänder, Nachtfenster, Glutbänder und Tiefseeglas: klare Kugeln, Bänder und Splitter hinter satiniertem Glas, die beim Blättern federnd mit den Seiten mitziehen und stillstehen, sobald die Seiten ruhen.
+- Navigationsleiste: In Glas-Designs ist die Kapsel ein Flüssigtropfen. Er klärt das Mattglas wie Wasser und vergrößert, was darunter liegt; dazu ein dunklerer Rand, eine helle Lichtkante, ein Glanzlicht, das beim Wandern vorausläuft, gebündeltes Licht am unteren Rand und ein weicher Schatten.
+- Kapselfarben: eine harmonische Familie je Design. Übersicht behält den Akzent, Suchen und Abfahrten nehmen benachbarte Farben des Designs (sonst den Akzent leicht gedreht), je einen Ton heller und dunkler – keine weiten Farbsprünge mehr.
+- Mischpalette neu gestaltet: Die Farbkleckse füllen die Palette bei jeder Anzahl (Wabenraster), sind gleich groß und überlappen nie; die Beschriftungen halten immer denselben Abstand zum Rand; „Überall“ ist ein funkelndes Juwel mit drehendem Farbkranz; Antippen federt.
+- Behoben: Die Palette des Zeitstrahls öffnete sich in 1.2.1.7 nicht (Absturz bei elf Farbklecksen).
+- Glas-Designs: Karten etwas milchiger.
 - App-Logo: Zehn weitere ÖV-Stile stehen zur Auswahl, darunter Bauplan, Prisma und Relief.
 
 ## [1.2.1.7] (139) · 2026-11-30

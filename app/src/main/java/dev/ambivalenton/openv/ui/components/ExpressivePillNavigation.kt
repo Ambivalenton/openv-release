@@ -10,6 +10,8 @@ import dev.ambivalenton.openv.data.model.LanguageShadow
 import dev.ambivalenton.openv.ui.theme.fill
 import dev.ambivalenton.openv.ui.theme.border
 import dev.ambivalenton.openv.ui.theme.languageInk
+import dev.ambivalenton.openv.ui.theme.drawFrost
+import dev.ambivalenton.openv.ui.theme.frostedChrome
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Brush
 import dev.ambivalenton.openv.data.model.reduceMotion
@@ -205,6 +207,15 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
     val ink=MaterialTheme.colorScheme.outline
     val accent=MaterialTheme.colorScheme.primary
     val secondaryInk=MaterialTheme.colorScheme.secondary
+    // Build 140 · Mattglas: above the pages, translucent designs blur them beneath the bar; glass designs carry their
+    // selection as a drop of liquid that clears the frost like water on satin glass and magnifies what lies beneath.
+    val frost=dev.ambivalenton.openv.ui.theme.frostActive()
+        ?.takeIf {dev.ambivalenton.openv.ui.theme.LocalFrostAbove.current && visuals.theme?.frostedChrome==true}
+    val pane=dev.ambivalenton.openv.ui.theme.LocalFloatingSurface.current ?: 1f
+    val liquid=lang.language==DesignLanguage.GLASS && !lang.quiet
+    val barFrost=androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val dropFrost=androidx.compose.ui.graphics.rememberGraphicsLayer()
+    var barOrigin by remember {mutableStateOf(Offset.Unspecified)}
     // The liquid layer above the bar needs the bar's outline, and the bar answers an impact.
     val stage=LocalLiquidStage.current
     if(stage!=null) {
@@ -223,7 +234,7 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
             .testTag("expressive-pill-navigation").selectableGroup()
             // Build 115: the pages can be swiped – a dot glides across the pill in the first hours of use.
             .gestureHint(dev.ambivalenton.openv.data.model.GestureHintKeys.PAGES,dev.ambivalenton.openv.ui.hints.HintKind.SWIPE,5200L)) {
-            Canvas(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize().then(if(frost!=null) Modifier.onGloballyPositioned {barOrigin=it.positionInRoot()} else Modifier)) {
                 val inset=7.dp.toPx();val slot=(size.width-2*inset)/tabs.size
                 val geometry=pillVisualGeometry(size.width,size.height,tabs.size,inset,
                     if(reduced || quiet) destination else head,if(reduced || quiet) destination else tail,if(reduced || quiet) 0f else shell.landing.value)
@@ -254,7 +265,11 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
                         withTransform({translate(mx,my)}) {drawPath(outline,androidx.compose.ui.graphics.lerp(scheme.background,scheme.primary,.18f))}
                     }
                 }
+                // The pages beneath, blurred; where the blur cannot be drawn this frame the pane closes as before.
+                val frosted=frost!=null && barOrigin.isSpecified &&
+                    drawFrost(frost,barOrigin,outline,true,barFrost)
                 drawPath(outline,bg)
+                if(!frosted && pane<BAR_PANE_WITHOUT_BLUR) drawPath(outline,bg.copy(alpha=1f-(1f-BAR_PANE_WITHOUT_BLUR)/(1f-pane)))
                 clipPath(outline) {
                     // The shell swells beyond its box while it springs: the bar's fill reaches past it, its rules stay out.
                     if(os!=null)drawIntoCanvas{drawSystemHeader(it.nativeCanvas,os,size.width,size.height,surfacePalette,density.density,
@@ -271,7 +286,12 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
                         else->Unit
                     }}
                     val drop=themedPillPath(selectionShape,geometry.capsule,density,direction,strain=if(reduced||quiet)0f else head-tail,roundness=roundness)
-                    drawPath(drop,tones?.at(if(reduced||quiet) destination else (head+tail)/2)?.fill ?: capsule)
+                    val dropTint=tones?.at(if(reduced||quiet) destination else (head+tail)/2)?.fill ?: capsule
+                    if(liquid) {
+                        // Water on satin glass: the drop clears the frost (a lighter blur) and magnifies what lies beneath.
+                        val lensed=frosted && drawFrost(frost!!,barOrigin,drop,true,dropFrost,DROP_LENS_BLUR.dp.toPx(),DROP_LENS_MAGNIFICATION)
+                        drawLiquidDrop(drop,geometry.capsule,dropTint,lang.dark,if(reduced||quiet) 0f else head-tail,lensed)
+                    } else drawPath(drop,dropTint)
                     when {
                         language!=ThemeLanguage.STANDARD->{
                             if(capsule==bg) drawPath(drop,capsuleInk.copy(alpha=.6f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
@@ -408,3 +428,54 @@ private fun <S> androidx.compose.animation.AnimatedContentTransitionScope<S>.tab
         androidx.compose.animation.slideInVertically(spring(dampingRatio=.7f,stiffness=420f)) {it/3}) togetherWith
         (androidx.compose.animation.fadeOut(spring(stiffness=900f))+androidx.compose.animation.slideOutVertically(spring(stiffness=700f)) {-it/3}) using
         androidx.compose.animation.SizeTransform(clip=false)
+
+/** Build 140: without the blur beneath, the bar stays as closed as in build 139. */
+private const val BAR_PANE_WITHOUT_BLUR=.84f
+/** The drop clears the frost: what lies beneath it is blurred much less than under the bar … */
+private const val DROP_LENS_BLUR=11f
+/** … and magnified, as through a lens of water. */
+private const val DROP_LENS_MAGNIFICATION=1.14f
+
+/**
+ * Build 140 · the selection of glass designs as a drop of liquid lying on the glass. A thin body in the capsule's
+ * colour (thinner where the lens shows the pages through it), darker towards its rim where the light runs a longer way
+ * through it, a bright Fresnel rim facing the light, the window's light as a soft highlight in its upper half that runs
+ * ahead while the drop travels ([strain]), a small sharp glint, and the light it focuses gathering along its lower
+ * edge. Everything is vector paint in the drop's own outline, so it stretches with the elastic capsule.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLiquidDrop(drop:Path,r:Rect,tint:Color,dark:Boolean,strain:Float,lensed:Boolean) {
+    val w=r.width;val h=r.height
+    if(w<=0f || h<=0f) return
+    val c=r.center
+    val px=density
+    // It lies on the glass: a soft contact shadow just below it, outside its own outline.
+    clipPath(drop,androidx.compose.ui.graphics.ClipOp.Difference) {
+        withTransform({translate(0f,2.2f*px)}) {
+            for(layer in 4 downTo 1) drawPath(drop,Color.Black.copy(alpha=if(dark) .05f else .022f),style=Stroke(layer*1.6f*px))
+            drawPath(drop,Color.Black.copy(alpha=if(dark) .14f else .06f))
+        }
+    }
+    drawPath(drop,tint.copy(alpha=if(lensed) (if(dark) .58f else .60f) else (if(dark) .84f else .88f)))
+    clipPath(drop) {
+        // Thickness towards the rim.
+        val reach=h*.5f*1.18f
+        withTransform({scale(w/h,1f,c)}) {
+            drawRect(Brush.radialGradient(0f to Color.Transparent,.68f to Color.Transparent,
+                1f to androidx.compose.ui.graphics.lerp(tint,Color.Black,.4f).copy(alpha=if(dark) .42f else .24f),center=c,radius=reach),
+                Offset(c.x-reach,c.y-reach),Size(reach*2,reach*2))
+        }
+        // The focused light along the lower edge.
+        drawRect(Brush.verticalGradient(.52f to Color.Transparent,1f to Color.White.copy(alpha=if(dark) .20f else .46f),startY=r.top,endY=r.bottom),
+            r.topLeft,r.size)
+        // The window's light, running ahead of the travelling drop.
+        val lead=strain.coerceIn(-1f,1f)*w*.14f
+        val shine=Rect(r.left+w*.15f+lead,r.top+h*.07f,r.right-w*.15f+lead,r.top+h*.46f)
+        drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha=if(dark) .26f else .58f),Color.White.copy(alpha=0f)),shine.top,shine.bottom),
+            shine.topLeft,shine.size)
+        // The sharp glint of the light source, a little inside the rim.
+        drawOval(Color.White.copy(alpha=if(dark) .6f else .9f),Offset(r.left+w*.16f+lead*1.4f,r.top+h*.17f),Size(h*.15f,h*.06f))
+    }
+    // The Fresnel rim: bright where it faces the light, faint below, picking up again at the lower right.
+    drawPath(drop,Brush.linearGradient(listOf(Color.White.copy(alpha=if(dark) .55f else .95f),Color.White.copy(alpha=if(dark) .07f else .18f),
+        Color.White.copy(alpha=if(dark) .32f else .62f)),r.topLeft,r.bottomRight),style=Stroke(1.3f*density))
+}

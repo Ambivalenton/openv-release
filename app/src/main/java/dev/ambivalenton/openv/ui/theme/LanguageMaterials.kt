@@ -88,7 +88,8 @@ fun LanguageInk.fill(base:Color):Color=when(spec.fill) {
     LanguageFill.BACKGROUND->background
     LanguageFill.SURFACE->if(dark) lerp(surface,onSurface,.04f) else lerp(surface,Color.White,.6f)
     // Build 135: milkier and more translucent – the coloured light behind stays visible through every pane.
-    LanguageFill.GLASS->(if(dark) lerp(surface,onSurface,.06f) else lerp(surface,Color.White,.5f)).copy(alpha=if(dark).62f else .55f)
+    // Build 140: milkier again – the light behind now arrives blurred (FrostedGlass.kt), as through satin glass.
+    LanguageFill.GLASS->(if(dark) lerp(surface,onSurface,.08f) else lerp(surface,Color.White,.6f)).copy(alpha=if(dark).68f else .64f)
     LanguageFill.TINTED->lerp(base,primary,if(dark).12f else .09f)
 }.let {if(language==DesignLanguage.MATERIAL) base else it}.let {if(floating) it.frosted(background,pane) else it}
 
@@ -195,14 +196,14 @@ fun Modifier.languageInnerMaterial(shape:Shape,ink:LanguageInk):Modifier {
 }
 
 /** The design's single backdrop accent. Plain is plain; none of these repeat as a pattern. */
-internal fun DrawScope.drawLanguageBackdrop(theme:AppTheme,bg:Color,primary:Color,secondary:Color) {
+internal fun DrawScope.drawLanguageBackdrop(theme:AppTheme,bg:Color,primary:Color,secondary:Color,drift:Float=0f) {
     val w=size.width;val h=size.height;val dark=bg.luminance()<.3f
     when(theme.backdrop ?: theme.language.spec.backdrop) {
         LanguageBackdrop.PLAIN->Unit
         LanguageBackdrop.TINT->drawRect(Brush.verticalGradient(listOf(bg,lerp(bg,secondary,if(dark).06f else .05f))))
         // Build 111: glass designs float over a field of coloured light – four large soft lights in the
         // design's own hues, kept near the ground's brightness so every text on it stays readable.
-        LanguageBackdrop.GLOW->if(theme.language==DesignLanguage.GLASS) drawGlassField(theme.glassField,bg,primary,secondary,dark) else {
+        LanguageBackdrop.GLOW->if(theme.language==DesignLanguage.GLASS) drawGlassField(theme.glassField,bg,primary,secondary,dark,drift) else {
             val r1=maxOf(w,h)*.62f;val c1=Offset(w*.08f,h*.12f)
             drawCircle(Brush.radialGradient(listOf(primary.copy(alpha=if(dark).20f else .16f),Color.Transparent),c1,r1),r1,c1)
             val r2=maxOf(w,h)*.7f;val c2=Offset(w*.98f,h*.78f)
@@ -326,9 +327,10 @@ internal fun glassFieldStrength(dark:Boolean)=if(dark) .9f else .85f
 internal fun DrawScope.drawGlassField(bg:Color,primary:Color,secondary:Color,dark:Boolean)=drawGlassField(GlassField.LIGHTS,bg,primary,secondary,dark)
 
 /** Build 135 · what lies behind a glass design: soft lights, or one motif of its own. */
-internal fun DrawScope.drawGlassField(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean) {
+internal fun DrawScope.drawGlassField(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean,drift:Float=0f) {
     when(field) {
         GlassField.LIGHTS->Unit
+        GlassField.ORBS,GlassField.RIBBONS,GlassField.SHARDS->{drawSatinScene(field,bg,primary,secondary,dark,drift);return}
         GlassField.AURORA->{drawLights(bg,primary,secondary,dark,.55f);drawAuroraCurtains(bg,primary,secondary,dark);return}
         GlassField.PRISM->{drawLights(bg,primary,secondary,dark,.6f);drawPrismBeams(bg,dark);return}
         GlassField.PLUMAGE->{drawLights(bg,primary,secondary,dark,.5f);drawPeacockEye(bg,primary,secondary,dark);return}
@@ -349,8 +351,11 @@ private fun DrawScope.drawLights(bg:Color,primary:Color,secondary:Color,dark:Boo
 }
 
 
-/** Build 135 · the light behind a glass design. */
-enum class GlassField { LIGHTS, AURORA, PRISM, PLUMAGE, SKY }
+/** Build 135 · the light behind a glass design. Build 140: ORBS, RIBBONS and SHARDS stand behind "Mattglas". */
+enum class GlassField { LIGHTS, AURORA, PRISM, PLUMAGE, SKY, ORBS, RIBBONS, SHARDS;
+    /** The shapes drift with the pages (and are drawn sharp enough for the blur to show). */
+    val drifts get()=this==ORBS || this==RIBBONS || this==SHARDS
+}
 
 /** Each member of "Glas & Licht" lies in front of a light of its own; other glass designs keep the soft lights. */
 val AppTheme.glassField:GlassField get()=when(this) {
@@ -358,6 +363,9 @@ val AppTheme.glassField:GlassField get()=when(this) {
     AppTheme.PRISM_STUDIO->GlassField.PRISM
     AppTheme.PEACOCK->GlassField.PLUMAGE
     AppTheme.AERO_SKY->GlassField.SKY
+    AppTheme.SATIN_DAWN,AppTheme.SATIN_NIGHT->GlassField.ORBS
+    AppTheme.SATIN_MEADOW,AppTheme.SATIN_EMBER->GlassField.RIBBONS
+    AppTheme.SATIN_GLACIER,AppTheme.SATIN_ABYSS->GlassField.SHARDS
     else->GlassField.LIGHTS
 }
 
@@ -514,4 +522,75 @@ private fun DrawScope.drawBauhausShapes(bg:Color,primary:Color,secondary:Color,d
     drawRect(secondary.copy(alpha=a*.9f),Offset(-m*.08f,h*.62f),Size(m*.42f,m*.42f))
     val yellow=hctColor(90.0,70.0,if(dark) 70.0 else 82.0).copy(alpha=a*1.5f)
     drawPath(Path().apply {moveTo(w*.62f,h*.98f);lineTo(w*.92f,h*.98f);lineTo(w*.77f,h*.98f-m*.3f);close()},yellow)
+}
+
+/*
+ * Build 140 · the scenes behind "Mattglas". Large clear-cut shapes in the design's colours – the frosted panes in front
+ * blur them into soft glowing colour, so the blur is what one sees. Their tone stays close to the ground's (HCT), so
+ * text lying directly on the backdrop keeps its contrast. [drift] is the pages' position followed by a soft spring:
+ * the shapes slide at different depths (parallax), the ribbons sway and the shards turn a little – only while the pages
+ * move, never on their own.
+ */
+internal fun satinColors(bg:Color,primary:Color,secondary:Color,dark:Boolean):List<Color> {
+    val ground=hct(bg);val a=hct(primary);val b=hct(secondary)
+    // Dark grounds: lit shapes (glowing, not muddy) that light text still reads on; light grounds: soft pastel shapes.
+    val tone=if(dark) (ground.tone+30).coerceIn(32.0,43.0) else (ground.tone-14).coerceIn(74.0,88.0)
+    fun shape(hue:Double,chroma:Double,lift:Double=0.0)=Color(dev.ambivalenton.openv.color.utilities.Hct.from((hue+360)%360,
+        chroma.coerceIn(40.0,if(dark) 80.0 else 64.0),(tone+lift).coerceIn(18.0,92.0)).toInt())
+    val mid=((a.hue+b.hue)/2+if(kotlin.math.abs(a.hue-b.hue)>180) 180 else 0)%360
+    // The accent, the second colour, the hue between them and two neighbours of the accent: one family, no stray hue.
+    return listOf(shape(a.hue,a.chroma*1.15),shape(b.hue,b.chroma*1.1,if(dark) 2.0 else -3.0),shape(mid,(a.chroma+b.chroma)/2),
+        shape(a.hue-28,a.chroma,if(dark) -3.0 else 3.0),shape(a.hue-50,a.chroma*.95))
+}
+
+private fun DrawScope.drawSatinScene(field:GlassField,bg:Color,primary:Color,secondary:Color,dark:Boolean,drift:Float) {
+    val w=size.width;val h=size.height;val u=minOf(w,h)
+    val colors=satinColors(bg,primary,secondary,dark)
+    // The pages run from left to right; the shapes behind slide the other way, the near ones further.
+    fun slide(depth:Float)=-drift*w*.13f*depth
+    // A faint wash between the shapes, so the gaps are not flat.
+    drawRect(Brush.linearGradient(listOf(lerp(bg,colors[1],.10f),bg,lerp(bg,colors[0],.10f)),Offset.Zero,Offset(w,h)))
+    // A little body for every shape: lighter towards the light (top left), its own colour towards the edge.
+    fun body(c:Color,center:Offset,r:Float)=Brush.radialGradient(listOf(lerp(c,if(dark) Color.White else Color.White,if(dark) .10f else .22f),c),
+        center+Offset(-r*.35f,-r*.4f),r*1.5f)
+    when(field) {
+        GlassField.ORBS->{
+            data class Orb(val x:Float,val y:Float,val r:Float,val depth:Float,val color:Int)
+            listOf(Orb(.14f,.13f,.42f,.35f,0),Orb(1.02f,.30f,.38f,.75f,1),Orb(.30f,.55f,.30f,.55f,2),Orb(1.18f,.66f,.36f,.95f,3),
+                Orb(.08f,.86f,.40f,.45f,4),Orb(.74f,.96f,.30f,.8f,0)).forEach {o->
+                val c=Offset(w*o.x+slide(o.depth),h*o.y+kotlin.math.sin(drift*1.6f+o.x*3f)*u*.025f*o.depth);val r=u*o.r
+                drawCircle(body(colors[o.color],c,r),r,c)
+            }
+        }
+        GlassField.RIBBONS->{
+            for(i in 0 until 4) {
+                val depth=.4f+i*.18f
+                val y=h*(.16f+i*.25f);val band=u*(.30f-i*.02f)
+                val sway=kotlin.math.sin(drift*1.4f+i*1.1f)*u*.08f
+                val x0=slide(depth)-w*.2f;val x1=w*1.6f+slide(depth)
+                val path=Path().apply {
+                    moveTo(x0,y)
+                    cubicTo(x0+(x1-x0)*.3f,y-u*.32f+sway,x0+(x1-x0)*.62f,y+u*.30f-sway,x1,y-u*.05f)
+                    lineTo(x1,y-u*.05f+band)
+                    cubicTo(x0+(x1-x0)*.62f,y+u*.30f-sway+band*.8f,x0+(x1-x0)*.3f,y-u*.32f+sway+band*1.15f,x0,y+band)
+                    close()
+                }
+                val a=colors[i%colors.size];val b=colors[(i+2)%colors.size]
+                // Slightly translucent: where two ribbons cross, their colours mix.
+                drawPath(path,Brush.linearGradient(listOf(a,lerp(a,b,.5f),b),Offset(x0,y),Offset(x1,y+band)),alpha=.9f)
+            }
+        }
+        GlassField.SHARDS->{
+            data class Shard(val x:Float,val y:Float,val s:Float,val turn:Float,val depth:Float,val color:Int)
+            listOf(Shard(.10f,.10f,.58f,18f,.4f,0),Shard(.95f,.32f,.52f,-24f,.75f,1),Shard(.35f,.52f,.40f,38f,.55f,2),
+                Shard(1.15f,.70f,.50f,12f,.9f,3),Shard(.05f,.84f,.56f,-30f,.5f,4),Shard(.70f,1.02f,.44f,26f,.8f,0)).forEach {d->
+                val c=Offset(w*d.x+slide(d.depth),h*d.y);val side=u*d.s
+                rotate(d.turn+drift*7f*d.depth,c) {
+                    val rect=Rect(c.x-side/2,c.y-side/2,c.x+side/2,c.y+side/2)
+                    drawRoundRect(body(colors[d.color],c,side*.6f),rect.topLeft,rect.size,CornerRadius(side*.16f))
+                }
+            }
+        }
+        else->Unit
+    }
 }

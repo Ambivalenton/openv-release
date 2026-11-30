@@ -170,8 +170,9 @@ internal fun destinationTones(count: Int, base: Color, language: DesignLanguage,
         val fill = lerp(base, if (dark) Color.White else Color.Black, .14f + .13f * i)
         CapsuleTone(fill, readable(if (dark) Color.White else Color.Black, fill))
     }
-    // Build 101: Übersicht keeps the accent; Suchen and Abfahrten get clearly different hues of the theme.
-    val hues = vividCapsuleHues(accents.first(), accents.drop(1) + swatches, count)
+    // Build 140: one harmonious family instead of far-apart hues – Übersicht keeps the accent, Suchen and Abfahrten take
+    // the theme's own neighbouring colours (or the accent turned a little) one tone step lighter and darker.
+    val hues = harmoniousCapsuleHues(accents.first(), accents.drop(1) + swatches, count)
     return hues.mapIndexed { i, hue ->
         val fill = when (language) {
             DesignLanguage.BRUTAL, DesignLanguage.PIXEL, DesignLanguage.SWISS -> hue
@@ -190,6 +191,26 @@ internal fun destinationTones(count: Int, base: Color, language: DesignLanguage,
     }
 }
 
+
+/**
+ * Build 140 · [count] capsule hues that belong together: the accent first, then the theme's own colours that lie close
+ * to it on the colour wheel (12–55°), otherwise the accent turned 16° one way and 14° the other. The page change reads
+ * as a gentle shift within the design's colour world – the tone steps of [tonalCapsule] do the rest.
+ */
+internal fun harmoniousCapsuleHues(accent: Color, candidates: List<Color>, count: Int): List<Color> {
+    val source = Hct.fromInt(accent.toArgb())
+    val chroma = source.chroma.coerceAtLeast(20.0)
+    val near = candidates.map { Hct.fromInt(it.toArgb()) }
+        .filter { it.chroma >= 12 && hueDistance(it.hue, source.hue) in 12.0..55.0 }
+        .distinctBy { (it.hue / 8).toInt() }
+        .sortedBy { hueDistance(it.hue, source.hue) }
+    val turns = listOf(16.0, -14.0, 28.0, -26.0)
+    return List(count) { i ->
+        if (i == 0) accent
+        else near.getOrNull(i - 1)?.let { Color(Hct.from(it.hue, chroma, source.tone).toInt()) }
+            ?: Color(Hct.from((source.hue + turns[(i - 1) % turns.size] + 360) % 360, chroma, source.tone).toInt())
+    }
+}
 
 /** A capsule in [hue]'s colour, 15 tone steps away from the bar, moderately saturated. */
 internal fun tonalCapsule(base: Color, hue: Color, dark: Boolean, index: Int): Color {

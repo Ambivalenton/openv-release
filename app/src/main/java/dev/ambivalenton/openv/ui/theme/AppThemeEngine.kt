@@ -11,6 +11,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
@@ -110,8 +113,12 @@ fun appTypography(visuals: AppVisuals): Typography {
         labelLarge=t.labelLarge.label(),labelMedium=t.labelMedium.label(),labelSmall=t.labelSmall.label())
 }
 
-/** Deterministic paint, no image downloads, blur dependency, timers or random texture flicker. */
-@Composable fun Modifier.appThemeBackground(): Modifier {
+/**
+ * Deterministic paint, no image downloads, timers or random texture flicker. Build 140: with [capture] (the main
+ * screen's background), glass designs also keep the backdrop as a blurred picture for their cards (FrostedGlass.kt),
+ * and the shapes behind "Mattglas" follow the pages ([FrostSource.drift]).
+ */
+@Composable fun Modifier.appThemeBackground(capture:Boolean=false): Modifier {
     val theme=LocalAppVisuals.current.theme
     val highContrast=LocalAppVisuals.current.readability.contrast==AppContrast.HIGH
     val quiet=LocalAppSettings.current.reduceMotion
@@ -119,28 +126,33 @@ fun appTypography(visuals: AppVisuals): Typography {
     val primary=MaterialTheme.colorScheme.primary
     val secondary=MaterialTheme.colorScheme.secondary
     val textureInk=if(theme?.texture in setOf(ThemeTexture.CIRCUITS,ThemeTexture.ROUTES)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-    return drawWithCache {
+    val languageBackdrop=theme!=null && theme.language!=DesignLanguage.MATERIAL && !theme.isOperatingSystem && !quiet && !highContrast
+    val frost=if(capture && languageBackdrop && theme?.frostedCards==true) frostActive(theme) else null
+    val drift=LocalFrostSource.current?.drift?.takeIf {languageBackdrop && theme?.language==DesignLanguage.GLASS && theme.glassField.drifts}
+    return (if(frost!=null) onGloballyPositioned {frost.backdropOrigin=it.positionInRoot()} else this).drawWithCache {
         val backdrop=buildFullThemeBackdrop(theme?.texture,size)
-        onDrawBehind {
+        // Read here, so the drifting shapes are drawn (and blurred) again only while the pages move.
+        val shift=drift?.value ?: 0f
+        fun DrawScope.paint() {
         drawRect(bg)
-        if(theme?.isOperatingSystem==true){drawSystemWallpaper(theme,bg,primary,secondary);return@onDrawBehind}
+        if(theme?.isOperatingSystem==true){drawSystemWallpaper(theme,bg,primary,secondary);return}
         // Design languages get one quiet backdrop at most – never a wallpaper pattern.
         if(theme!=null && theme.language!=DesignLanguage.MATERIAL) {
             if(!quiet && !highContrast) {
                 // Build 110: the collections keep their motif under the language's light (stars behind glass, plaid under seams).
                 if(theme.texture.name.startsWith("CATALOG_")) drawDecorativeThemeTexture(theme.texture,textureInk,backdrop,bg)
-                drawLanguageBackdrop(theme,bg,primary,secondary)
+                drawLanguageBackdrop(theme,bg,primary,secondary,shift)
             }
-            return@onDrawBehind
+            return
         }
         // With "Hoher Textkontrast" no motif or texture runs behind text.
-        if(quiet || highContrast) return@onDrawBehind
-        if(theme!=null && drawSeasonalThemeArtwork(theme,textureInk))return@onDrawBehind
+        if(quiet || highContrast) return
+        if(theme!=null && drawSeasonalThemeArtwork(theme,textureInk))return
         // Design languages carry one quiet signature (or none) instead of a wallpaper.
-        if(theme!=null && theme.themeLanguage!=ThemeLanguage.STANDARD){drawThemeLanguageBackdrop(theme,bg,primary,secondary);return@onDrawBehind}
+        if(theme!=null && theme.themeLanguage!=ThemeLanguage.STANDARD){drawThemeLanguageBackdrop(theme,bg,primary,secondary);return}
         if(theme!=null && theme.texture.ordinal>ThemeTexture.CONCRETE.ordinal) {
             drawDecorativeThemeTexture(theme.texture,textureInk,backdrop,bg)
-            return@onDrawBehind
+            return
         }
         when(theme?.texture) {
             ThemeTexture.GRID->{
@@ -158,6 +170,19 @@ fun appTypography(visuals: AppVisuals): Typography {
                 drawLine(Color.White.copy(alpha=.75f),Offset(1f,1f),Offset(size.width-1,1f),1f)}
             else->Unit
         }
-    }
+        }
+        // The blurred picture is made again only when the backdrop changes (this cache is rebuilt then).
+        var pending=frost!=null
+        onDrawBehind {
+            paint()
+            if(pending && frost!=null && size.width>=1f && size.height>=1f && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                pending=false
+                val radius=FrostBackdropRadius.toPx()
+                frost.backdrop.record(this,layoutDirection,IntSize(kotlin.math.ceil(size.width).toInt(),kotlin.math.ceil(size.height).toInt())) {paint()}
+                frost.backdrop.renderEffect=androidx.compose.ui.graphics.BlurEffect(radius,radius,androidx.compose.ui.graphics.TileMode.Clamp)
+                frost.backdropTheme=theme
+                if(!frost.backdropReady) frost.backdropReady=true
+            }
+        }
     }
 }

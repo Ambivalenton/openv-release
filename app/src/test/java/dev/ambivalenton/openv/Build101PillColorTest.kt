@@ -34,39 +34,35 @@ class Build101PillColorTest {
         val scheme = appThemeScheme(theme)
         val base = scheme.surfaceContainerHigh.compositeOver(scheme.background)
         return if (colorfulCapsuleTheme(theme)) capsuleHues(theme, scheme.primary, 3, listOf(scheme.secondary, scheme.tertiary))
-        else vividCapsuleHues(scheme.primary, listOf(scheme.tertiary, scheme.secondary) + themeSwatches(theme), 3).also {
-            assertEquals(3, destinationTones(3, base, theme.language, false, listOf(scheme.primary, scheme.tertiary, scheme.secondary),
-                listOf(scheme.primaryContainer, scheme.tertiaryContainer, scheme.secondaryContainer), themeSwatches(theme)).size)
-        }
+        else destinationTones(3, base, theme.language, false, listOf(scheme.primary, scheme.tertiary, scheme.secondary),
+            listOf(scheme.primaryContainer, scheme.tertiaryContainer, scheme.secondaryContainer), themeSwatches(theme)).map { it.fill }
     }
 
-    @Test fun everyColourfulThemeChangesColourClearlyFromPageToPage() {
+    /** Build 140: every theme's capsules stay in its own colour family, start from its accent and stay apart. */
+    @Test fun everyThemesCapsulesBelongToItsColourFamily() {
         val weak = mutableListOf<String>()
         var checked = 0
         for (theme in AppTheme.entries) {
             val scheme = appThemeScheme(theme)
-            // Monochrome themes keep their grey steps.
             if (appColorFamily(theme) == DesignColorFamily.INK && !theme.isOperatingSystem) continue
-            if (hct(scheme.primary).chroma < 10) continue
+            if (hct(scheme.primary).chroma < 10 || colorfulCapsuleTheme(theme)) continue
             checked++
-            val hues = capsuleColors(theme).map { hct(it).hue }
-            hues.zipWithNext().forEachIndexed { i, (a, b) ->
-                if (distance(a, b) < CAPSULE_HUE_STEP - 1) weak += "${theme.name} ${i}→${i + 1}: ${a.toInt()}° → ${b.toInt()}°"
-            }
-            // Übersicht keeps the theme's accent.
+            val colors = capsuleColors(theme)
+            if (colors.distinct().size < 3) weak += "${theme.name}: capsules alike"
+            val hues = harmoniousCapsuleHues(scheme.primary, listOf(scheme.tertiary, scheme.secondary) + themeSwatches(theme), 3).map { hct(it).hue }
             if (distance(hues[0], hct(scheme.primary).hue) > 1) weak += "${theme.name}: accent moved"
+            hues.forEach { if (distance(it, hct(scheme.primary).hue) > 56) weak += "${theme.name}: ${it.toInt()}° leaves the family" }
         }
         assertTrue("themes checked: $checked", checked > 40)
         assertTrue(weak.joinToString("\n"), weak.isEmpty())
     }
 
-    @Test fun aRedThemeNoLongerGoesFromRedToRed() {
-        // Roles that are the same colour (secondary = tertiary), as in most app themes.
+    @Test fun aRedThemeStaysWarmButStillChanges() {
         val red = Color(0xFFC62828)
         val tones = destinationTones(3, Color(0xFFF6F1EE), DesignLanguage.MATERIAL, false, listOf(red, red, red), listOf(red, red, red))
         val hues = tones.map { hct(it.fill).hue }
-        assertTrue("Suchen → Abfahrten: ${hues[1]} → ${hues[2]}", distance(hues[1], hues[2]) >= 60.0)
-        assertTrue("Übersicht → Suchen: ${hues[0]} → ${hues[1]}", distance(hues[0], hues[1]) >= 60.0)
+        hues.forEach { assertTrue("$it stays near red", distance(it, hct(red).hue) <= 40.0) }
+        assertEquals(3, tones.map { it.fill }.distinct().size)
     }
 
     @Test fun theTravellingCapsuleStaysColourfulHalfway() {
