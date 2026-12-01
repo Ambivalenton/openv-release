@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.1] (153) · 2026-12-01
+
+- Neue Designgruppe „Nachtadel“ ganz unten unter „Prunk & Feste“: zehn Häuser einer ewigen Nacht, darunter Rose auf Marmor, Rosensalon, Kronsaal, Blutsiegel, Spiegelsplitter, Unterstadt, Barrikade, Wolfsmond, Abgrund und Asyl. Jedes Haus hat eigene Bauweise, Schrift und Farben. Dazu kommen die Motive „Rosenmarmor“ und „Blutmond“ unter „Hintergrund“.
+- Hintergrund: Der Umschalter für Tag und Nacht entfällt. Bearbeitet wird immer der Hintergrund des gerade gezeigten Designs. Tag und Nacht behalten ihre Hintergründe unabhängig voneinander, und ein gespeichertes Theme nimmt beide mit. Fotos, die ein gespeichertes Theme zeigt, bleiben erhalten.
+- Tag & Nacht: Eine Wischgeste, die auf „Tag ab“ oder „Nacht ab“ beginnt, scrollt die Seite. Folgen die Zeiten der Sonne, sind beide Knöpfe nur noch ausgegraut und blockieren nichts mehr.
+- Farbfeld: Die Farbkreise sind am Rand und im gewählten Zustand nicht mehr abgeschnitten.
+- Projektseite: README und Projektseite sind neu gestaltet, mit aktuellen Bildern, und Notizen für KI-Werkzeuge bleiben außerhalb des öffentlichen Repositorys.
+
 ## [1.2.3.0] (152) · 2026-12-01
 
 - Unterwegs: Haltestelle, Fahrt und Uhrzeit bilden einen gemeinsamen Lesebereich. Lange Namen und der Anschluss bekommen mehr Breite, auch bei größerer Schrift. Der nächste Halt steht direkt am Reisefortschritt.

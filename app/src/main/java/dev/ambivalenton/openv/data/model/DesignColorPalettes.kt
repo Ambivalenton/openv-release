@@ -136,6 +136,15 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     // Build 142: "Neon".
     AppTheme.TUBE_RAIN,AppTheme.TUBE_ACID,AppTheme.TUBE_DUSK,AppTheme.TUBE_ICE,AppTheme.TUBE_BAR->DesignColorFamily.NEON
     AppTheme.TUBE_MARKER->DesignColorFamily.CANDY
+    // Build 153: "Nachtadel".
+    AppTheme.NOCTURNE_ROSE,AppTheme.NOCTURNE_SIGIL->DesignColorFamily.COPPER
+    AppTheme.NOCTURNE_SALON->DesignColorFamily.CANDY
+    AppTheme.NOCTURNE_CROWN->DesignColorFamily.AMBER
+    AppTheme.NOCTURNE_MIRROR,AppTheme.NOCTURNE_ABYSS->DesignColorFamily.ORBIT
+    AppTheme.NOCTURNE_UNDERCITY->DesignColorFamily.MINT
+    AppTheme.NOCTURNE_BARRICADE->DesignColorFamily.PRIMARY
+    AppTheme.NOCTURNE_WOLF->DesignColorFamily.EARTH
+    AppTheme.NOCTURNE_ASYLUM->DesignColorFamily.NEON
 }
 
 fun boardColorFamily(design:BoardDesign,app:AppTheme?):DesignColorFamily=when(design) {

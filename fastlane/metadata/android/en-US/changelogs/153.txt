@@ -1,0 +1,4 @@
+• New design collection “Night Nobility”: ten houses of one endless night, with two new motifs.
+• Separate day and night backgrounds without a switch, both kept in saved themes.
+• “Day from” and “Night from” no longer block scrolling.
+• Colour drops in the colour field are no longer cut off.

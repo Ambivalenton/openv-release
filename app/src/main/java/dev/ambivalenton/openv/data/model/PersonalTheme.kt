@@ -27,11 +27,20 @@ fun validPersonalThemeName(value:String)=value.length in 1..48&&value.none{it.is
 fun AppSettings.personalDesign(logo:AppLogo)=PersonalDesign(appearanceProfile(),fontId,
     overview.copy(bufferMinutes=0f,routingPreferences=OverviewRoutingPreferences()),
     board.copy(selectedStop=null),timelineShowWalking,logo.currentReplacement(),networkPlanDesign,
-    dayNight.copy(lastAutoNight=null,dayWallpaper=null,nightWallpaper=null))
+    // Build 153: a theme keeps the day and the night background, each on its own.
+    dayNight.copy(lastAutoNight=null,dayWallpaper=wallpaperFor(false),nightWallpaper=wallpaperFor(true)))
 
-/** 2.10: whether [design] is the design shown now (older themes without day/night compare without it). */
-fun PersonalDesign.matches(current:PersonalDesign)=
-    if(dayNight==null) current.copy(dayNight=null)==this else current==this
+/** 2.10: whether [design] is the design shown now (older themes without day/night or backgrounds compare without them). */
+fun PersonalDesign.matches(current:PersonalDesign)=when {
+    dayNight==null -> current.copy(dayNight=null)==this
+    dayNight.dayWallpaper==null && dayNight.nightWallpaper==null ->
+        current.copy(dayNight=current.dayNight?.copy(dayWallpaper=null,nightWallpaper=null))==this
+    else -> current==this
+}
+
+/** Build 153: the pictures a saved theme still shows (they are kept on the device while the theme exists). */
+fun PersonalDesign.wallpaperPictureNames():Set<String> =
+    listOfNotNull(dayNight?.dayWallpaper,dayNight?.nightWallpaper).flatMap {it.gallery+listOfNotNull(it.image)}.filter(::isWallpaperName).toSet()
 
 /** Design only: a personal theme never replaces a route, location, favourite or navigation policy. */
 fun AppSettings.withPersonalDesign(d:PersonalDesign):AppSettings {
@@ -42,8 +51,10 @@ fun AppSettings.withPersonalDesign(d:PersonalDesign):AppSettings {
         timelinePalettes=p.timelinePalettes,timelineLineColors=p.timelineLineColors,timelineShowWalking=d.timelineShowWalking,
         overview=d.overview.copy(bufferMinutes=overview.bufferMinutes,routingPreferences=overview.routingPreferences),
         board=d.board.copy(selectedStop=board.selectedStop),networkPlanDesign=d.networkPlan ?: networkPlanDesign,
+        // Build 153: the theme's own day and night backgrounds; themes saved before keep the current ones.
         dayNight=d.dayNight?.copy(lastAutoNight=dayNight.lastAutoNight,
-            dayWallpaper=dayNight.dayWallpaper,nightWallpaper=dayNight.nightWallpaper) ?: dayNight)
+            dayWallpaper=d.dayNight.dayWallpaper ?: dayNight.dayWallpaper,
+            nightWallpaper=d.dayNight.nightWallpaper ?: dayNight.nightWallpaper) ?: dayNight)
     // Quiet mode owns a separate restrained appearance. Preserve the chosen normal profile.
     return if(!quietMode)next else next.copy(quietMode=false).withQuietMode(true)
 }

@@ -165,7 +165,7 @@ class DesignGalleryTest {
         compose.onNodeWithTag("day-night-toggle").performTouchInput { click() }
         compose.waitUntil(5_000) { savedSettings().dayNight.night }
 
-        compose.onNodeWithTag("wallpaper-phase-night", useUnmergedTree = true).performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("wallpaper-phase", useUnmergedTree = true).performScrollTo().assertTextEquals("Nacht-Design")
         compose.onNodeWithTag("wallpaper-switch", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
         val motifTab = compose.onNodeWithTag("wallpaper-tab-motif", useUnmergedTree = true)
         val pill = compose.onNodeWithTag("expressive-pill-navigation").fetchSemanticsNode().boundsInRoot
@@ -187,21 +187,22 @@ class DesignGalleryTest {
         motifTile.performTouchInput { click() }
         compose.waitUntil(5_000) { savedSettings().wallpaperFor(true).motif == nightMotif }
 
-        compose.onNodeWithTag("wallpaper-phase-day").performScrollTo().performClick()
+        // Build 153: the day background is edited while the day is shown.
+        compose.onNodeWithTag("day-night-toggle").performClick()
+        compose.waitUntil(5_000) { !savedSettings().dayNight.night }
+        settle()
+        compose.onNodeWithTag("wallpaper-phase", useUnmergedTree = true).performScrollTo().assertTextEquals("Tag-Design")
         compose.onNodeWithTag("wallpaper-tab-colors").performScrollTo().performClick()
         settle()
         compose.onNodeWithTag("wallpaper-field-use").performScrollTo().performClick()
         compose.waitUntil(5_000) { savedSettings().wallpaperFor(false).kind == WallpaperKind.COLOR }
-
-        org.junit.Assert.assertTrue(savedSettings().dayNight.night)
         org.junit.Assert.assertEquals(nightMotif, savedSettings().wallpaperFor(true).motif)
-        compose.onNodeWithTag("day-night-toggle").performClick()
-        compose.waitUntil(5_000) { !savedSettings().dayNight.night }
-        compose.onNodeWithTag("wallpaper-tab-colors").assertIsSelected()
         compose.onNodeWithTag("day-night-toggle").performClick()
         compose.waitUntil(5_000) { savedSettings().dayNight.night }
-        compose.onNodeWithTag("wallpaper-phase-night").performScrollTo().assertIsSelected()
+        settle()
+        compose.onNodeWithTag("wallpaper-phase", useUnmergedTree = true).performScrollTo().assertTextEquals("Nacht-Design")
         org.junit.Assert.assertEquals(nightMotif, savedSettings().wallpaperFor(true).motif)
+        org.junit.Assert.assertEquals(WallpaperKind.COLOR, savedSettings().wallpaperFor(false).kind)
     }
 
     /**

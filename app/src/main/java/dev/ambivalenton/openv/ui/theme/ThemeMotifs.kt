@@ -89,6 +89,9 @@ internal val wallpaperMotifs = listOf(
     motif("summer-movement", "Sommersatz", SEASONS, MotifForm.HAZE, 0xFFF8DDB6, 0xFFE08661, 0xFFF3C26E, .80f, .37f, -.18f, 1.24f),
     motif("lantern-silk", "Laternenseide", FESTIVALS, MotifForm.LENS, 0xFF482831, 0xFFE77B83, 0xFFF1C168, .65f, .45f, .77f, 1.31f),
     motif("festive-light-fan", "Festlicher Lichtfächer", FESTIVALS, MotifForm.FAN, 0xFF2E2251, 0xFFB699F4, 0xFFFF9E87, .22f, .82f, -.11f, 1.40f),
+    // Build 153 · "Nachtadel".
+    motif("rose-marble", "Rosenmarmor", NOCTURNE, MotifForm.FOLD, 0xFF0F241A, 0xFFB52A43, 0xFFC9A55A, .70f, .40f, .58f, 1.22f),
+    motif("blood-moon", "Blutmond", NOCTURNE, MotifForm.ORBITS, 0xFF150A10, 0xFFA3233A, 0xFFD9C6B0, .74f, .28f, -.30f, 1.18f),
 )
 
 internal val wallpaperMotifsBySection = wallpaperMotifs.groupBy { it.group.section }

@@ -108,7 +108,9 @@ fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) 
     val systemDark = isSystemInDarkTheme()
     val activeNight = settings.dayNightIsNight(systemDark)
     val currentActiveNight by rememberUpdatedState(activeNight)
-    var night by rememberSaveable(activeNight) { mutableStateOf(activeNight) }
+    // Build 153: no own day/night switch any more – the frame edits the background of the half shown now
+    // (sun or moon at the top). Day and night keep their backgrounds independently.
+    val night = activeNight
     val paper = settings.wallpaperFor(night)
     val otherSettings = remember(settings, night, activeNight, systemDark) {
         if (night == activeNight) null else settings.withDayNight(night, systemDark)
@@ -152,19 +154,12 @@ fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) 
     }
     SettingsCard(Modifier.testTag("wallpaper-frame")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                for (index in 0..1) {
-                    val choiceNight = index == 1
-                    SegmentedButton(
-                        selected = night == choiceNight,
-                        onClick = { night = choiceNight },
-                        shape = SegmentedButtonDefaults.itemShape(index, count = 2),
-                        icon = { SunMoonGlyph(index.toFloat(), scheme.primary, Modifier.size(20.dp)) },
-                        modifier = Modifier.testTag(if (choiceNight) "wallpaper-phase-night" else "wallpaper-phase-day"),
-                        label = { Text(if (choiceNight) tr("Nacht") else tr("Tag")) },
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FittedText(tr("Hintergrund"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                // Which half this background belongs to – a quiet note, not a switch.
+                SunMoonGlyph(if (night) 1f else 0f, scheme.primary, Modifier.size(18.dp))
+                Text(if (night) tr("Nacht-Design") else tr("Tag-Design"), Modifier.testTag("wallpaper-phase"),
+                    style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
             }
             BackgroundSwitch(tab) { next, origin ->
                 tab = next
@@ -242,10 +237,7 @@ fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) 
                 SettledSlider(tr("Schleier"), paper.shownVeil, WALLPAPER_MIN_VEIL..WALLPAPER_MAX_VEIL, "wallpaper-veil") { v ->
                     update(night) { it.copy(veil = v) } }
             }
-            if (night != activeNight && paper.active)
-                Text(if (night) tr("Dieser Hintergrund erscheint im Nacht-Design.") else tr("Dieser Hintergrund erscheint im Tag-Design."),
-                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            else if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
+            if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
                 Text(tr("Mit „Hoher Textkontrast“ bleibt der Hintergrund schlicht."), style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -591,7 +583,10 @@ private fun mixed(a: Long, b: Long): Long {
                 }
             }
             // The colours to set: the design's own, and any other.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Build 153: room around the drops inside the scrolling strip, so the lifted (chosen) drop and the ones
+            // at both ends are never cut off by the strip's edge.
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp).testTag("studio-brushes"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 palette.forEach { c -> BrushDrop(Color(c), brush == c, "studio-brush-$c") { brush = c } }
                 BrushDrop(null, palette.none { it == brush }, "studio-brush-own") { customColor = true }
             }

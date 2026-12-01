@@ -26,7 +26,8 @@ class Build81DesignTest {
     @Test fun everyOldDesignSpeaksALanguageWithoutWallpaperAndWithBundledTypefaces() {
         // Build 135: eight more (five ornaments, Himmelsglanz, Alte Bibliothek, Bauhaus).
         // Build 140: six more in "Mattglas"; build 141: six in "Lichtspuren"; build 142: six in "Neon".
-        assertEquals(146,redesigned.size)
+        // Build 153: ten in "Nachtadel".
+        assertEquals(156,redesigned.size)
         val fontIds=appFonts.map {it.id}.toSet()
         redesigned.forEach {t->
             assertNotEquals(t.name,DesignLanguage.MATERIAL,t.language)

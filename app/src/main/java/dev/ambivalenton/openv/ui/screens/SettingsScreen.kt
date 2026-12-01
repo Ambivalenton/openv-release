@@ -192,7 +192,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
             vm.applyPersonalTheme(theme.id).onFailure{themeFeedback=tr("Das Theme konnte nicht angewendet werden.")}
         }}){Text(tr("Anwenden"))}},dismissButton={TextButton({pendingPersonalTheme=null}){Text(tr("Verwerfen"))}})}
     deletingPersonalTheme?.let{theme->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={deletingPersonalTheme=null},title={Text(tr("Persönliches Theme löschen?"))},text={Text(theme.name)},
-        confirmButton={TextButton({vm.removePersonalTheme(theme.id);deletingPersonalTheme=null}){Text(tr("Löschen"))}},
+        confirmButton={TextButton({vm.removePersonalTheme(theme.id){name->dev.ambivalenton.openv.ui.theme.WallpaperFiles.delete(context.applicationContext,name)};deletingPersonalTheme=null}){Text(tr("Löschen"))}},
         dismissButton={TextButton({deletingPersonalTheme=null}){Text(tr("Behalten"))}})}
     if(glossary) GlossarySheet {glossary=false}
     if(secretDesign) SecretDesignDialog(settings,vm::settings,onRandomOff={dev.ambivalenton.openv.ui.theme.SessionAppearance.clearRandom()}) {secretDesign=false}

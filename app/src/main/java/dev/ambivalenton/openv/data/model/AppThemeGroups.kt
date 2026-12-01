@@ -44,7 +44,9 @@ enum class AppThemeGroup(val titleKey:String,private val descriptionKey:String) 
     GAMING("Gaming & Spielwelten","Steuerkreuz, Pixelherzen, Hexfelder und Münzen – von der Konsole bis zum Strategiespiel."),
     PETS("Haustiere","Pfotenabdrücke, Wollknäuel, Knochen und Federn – Katzen, Hunde und ihre Freunde."),
     // Build 135: the ornate end of the spectrum.
-    ORNATE("Prunk & Ornament","Blattgold, Samt, Marmor und Kacheln in vergoldeten Rahmen mit verschnörkelten Ecken.");
+    ORNATE("Prunk & Ornament","Blattgold, Samt, Marmor und Kacheln in vergoldeten Rahmen mit verschnörkelten Ecken."),
+    // Build 153: ten houses of one endless night.
+    NOCTURNE("Nachtadel","Rosen auf Marmor, Kronsäle, Blutsiegel und Spiegelscherben: zehn Häuser einer ewigen Nacht, jedes mit eigener Handschrift.");
     val title get()=tr(titleKey)
     val description get()=tr(descriptionKey)
 }
@@ -91,6 +93,9 @@ internal val languageGroupMembers:Map<AppThemeGroup,List<AppTheme>> = mapOf(
         AppTheme.MONOCHROME_INK,AppTheme.PAPER_LIBRARY),
     AppThemeGroup.ORNATE to listOf(AppTheme.ORNATE_MIRROR,AppTheme.ORNATE_MARBLE,AppTheme.ORNATE_ZELLIGE,AppTheme.ORNATE_OPERA,
         AppTheme.ORNATE_SAPPHIRE,AppTheme.VELVET),
+    AppThemeGroup.NOCTURNE to listOf(AppTheme.NOCTURNE_ROSE,AppTheme.NOCTURNE_SALON,AppTheme.NOCTURNE_CROWN,AppTheme.NOCTURNE_SIGIL,
+        AppTheme.NOCTURNE_MIRROR,AppTheme.NOCTURNE_UNDERCITY,AppTheme.NOCTURNE_BARRICADE,AppTheme.NOCTURNE_WOLF,AppTheme.NOCTURNE_ABYSS,
+        AppTheme.NOCTURNE_ASYLUM),
     AppThemeGroup.CITY to listOf(AppTheme.BLUEPRINT,AppTheme.SOLAR_MAP,AppTheme.ORBIT_ATLAS,AppTheme.NIGHT_TRAIN,AppTheme.SPACE_TERMINAL,
         AppTheme.COPPER_CIRCUIT,AppTheme.CYBERPUNK_NEON,AppTheme.NEON_ORIGAMI),
     AppThemeGroup.PLAY to listOf(AppTheme.TOY_CITY,AppTheme.AQUARIUM,AppTheme.STICKER_CLUB,AppTheme.CONFETTI_STUDIO,
@@ -139,7 +144,7 @@ enum class DesignSection(private val titleKey:String,private val descriptionKey:
     RETRO("Retro & Epochen","Jahrzehnte, Bildschirme und Kunstgeschichte.",
         listOf(AppThemeGroup.RETRO,AppThemeGroup.SYSTEMS,AppThemeGroup.ART)),
     SPLENDID("Prunk & Feste","Gold und Ornament, Musik und Feste aus aller Welt.",
-        listOf(AppThemeGroup.ORNATE,AppThemeGroup.SEASONS,AppThemeGroup.FESTIVALS));
+        listOf(AppThemeGroup.ORNATE,AppThemeGroup.SEASONS,AppThemeGroup.FESTIVALS,AppThemeGroup.NOCTURNE));
     val title get()=tr(titleKey)
     val description get()=tr(descriptionKey)
 }

@@ -1,0 +1,4 @@
+• Neue Designgruppe „Nachtadel“: zehn Häuser einer ewigen Nacht, mit zwei neuen Motiven.
+• Hintergründe getrennt für Tag und Nacht ohne Umschalter, beide in gespeicherten Themes.
+• „Tag ab“ und „Nacht ab“ blockieren das Scrollen nicht mehr.
+• Farbkreise im Farbfeld nicht mehr abgeschnitten.

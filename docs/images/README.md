@@ -1,15 +1,17 @@
-# Aufnahmen und Bildquellen
+# Bilder für README und Projektseite
 
-Die Galerie verwendet öffentliche Haltestellen und allgemeine Bezeichnungen für Favoriten. Das Titelbild kombiniert den Netzplan mit dem Balkendiagramm. Im Designvergleich siehst du dieselben Beispielverbindungen in drei Stilen. [Zur Galerie](../../README.md#screenshots)
+Aufnahmen aus der App (Version 1.2.3, Dezember 2026) mit öffentlichen Haltestellen und allgemeinen Favoriten. Die Quellenangaben für Karte und Wetter stehen in den Aufnahmen. Alle Bilder sind 720 Pixel breit; das Titelbild setzt fünf davon zusammen. [Zur README](../../README.md)
 
-| Aufnahme | Datei |
+| Ansicht | Datei |
 | --- | --- |
 | Titelbild | [hero.webp](hero.webp) |
-| Textübersicht | [uebersicht.jpg](uebersicht.jpg) |
-| Netzplan | [favoriten-netzplan.jpg](favoriten-netzplan.jpg) |
-| Fahrtenvergleich | [balkendiagramm.jpg](balkendiagramm.jpg) |
-| Suche | [suche.jpg](suche.jpg) |
-| Anzeigetafel | [abfahrten.jpg](abfahrten.jpg) |
-| Designvergleich | [designvergleich.webp](designvergleich.webp) |
-
-Die Quellenangaben für Karte und Wetter stehen in den Aufnahmen.
+| Favoriten als Netzplan | [netzplan.jpg](netzplan.jpg) |
+| Planer mit Zwischenstopp | [planer.jpg](planer.jpg) |
+| Übersicht in Sätzen | [uebersicht.jpg](uebersicht.jpg) |
+| Anzeigetafel | [anzeigetafel.jpg](anzeigetafel.jpg) |
+| Einstellungen | [einstellungen.jpg](einstellungen.jpg) |
+| Modi & Verhalten | [modi.jpg](modi.jpg) |
+| Design & Darstellung | [design.jpg](design.jpg) |
+| Farbfeld für eigene Hintergründe | [farbfeld.jpg](farbfeld.jpg) |
+| App-Baukasten | [baukasten.jpg](baukasten.jpg) |
+| App-Logos | [app-logo.jpg](app-logo.jpg) |

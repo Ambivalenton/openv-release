@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter
 
 /** A button, not a disabled/editable text field: TalkBack and hardware keyboards can activate it. */
 @Composable
-fun ScheduleTimeField(label: String, minute: Int, onChange: (Int) -> Unit) {
+fun ScheduleTimeField(label: String, minute: Int, enabled: Boolean = true, tag: String? = null, onChange: (Int) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -43,7 +43,8 @@ fun ScheduleTimeField(label: String, minute: Int, onChange: (Int) -> Unit) {
     else time.format(DateTimeFormatter.ofPattern("h:mm a", locale))
     ThemedOutlinedButton(
         onClick = { focus.clearFocus(force = true); keyboard?.hide(); open = true },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        enabled = enabled,
         shape = RoundedCornerShape(16.dp),
     ) {
         AppIcon(R.drawable.ic_clock, null)

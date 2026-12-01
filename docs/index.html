@@ -4,15 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Öpen-V</title>
-<meta name="description" content="Öpen-V: freie, werbefreie ÖPNV-App für Android. Netzplan deiner Orte, Verbindungen im Vergleich, Haltestellen als Anzeigetafel.">
+<meta name="description" content="Öpen-V: freie, werbefreie ÖPNV-App für Android. Netzplan deiner Orte, Verbindungen im Vergleich, Abfahrten als Anzeigetafel – ohne Konto und ohne Tracking.">
 <style>
 :root{color-scheme:light dark;--ink:#183431;--bg:#f8faf7;--accent:#17634d;--soft:#e4eee6}
 @media(prefers-color-scheme:dark){:root{--ink:#dfebe3;--bg:#14221d;--accent:#a4dabb;--soft:#253c30}}
-body{max-width:46rem;margin:0 auto;padding:2.5rem 1.2rem;font:17px/1.6 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+body{max-width:60rem;margin:0 auto;padding:2.5rem 1.2rem;font:17px/1.6 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
 h1{font-size:2.4rem;margin:.6rem 0 .2rem}p.lead{font-size:1.15rem;margin-top:0}
 img.hero{width:100%;height:auto;border-radius:1rem;margin:1.5rem 0}
 nav{display:flex;flex-wrap:wrap;gap:.8rem;margin:1.5rem 0}
 nav a{padding:.6rem 1rem;border-radius:999px;background:var(--soft);color:var(--accent);text-decoration:none;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:1.5rem 0}
+.facts div{background:var(--soft);border-radius:1rem;padding:1rem}.facts b{display:block;color:var(--accent)}.facts span{font-size:.95rem}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.8rem;margin:1.5rem 0}
+.gallery img{width:100%;height:auto;border-radius:.9rem;box-shadow:0 .4rem 1.2rem rgba(0,0,0,.18)}
 a{color:var(--accent)}footer{margin-top:3rem;font-size:.9rem;opacity:.8}
 </style>
 </head>
@@ -25,8 +29,26 @@ a{color:var(--accent)}footer{margin-top:3rem;font-size:.9rem;opacity:.8}
   <a href="privacy/">Datenschutz / Privacy</a>
   <a href="https://github.com/Ambivalenton/openv-release">Quellcode</a>
 </nav>
-<img class="hero" src="images/hero.webp" alt="Der Favoriten-Netzplan neben einem Balkendiagramm mit fünf Verbindungen.">
-<p>Verbinde deine Lieblingsorte, vergleiche Verbindungen im Balkendiagramm und hol dir deine Haltestellen als Anzeigetafel aufs Handy. Favoriten und Einstellungen bleiben auf deinem Gerät.</p>
+<img class="hero" src="images/hero.webp" alt="Fünf Ansichten von Öpen-V: Netzplan der Favoriten, Planer mit Zwischenstopp, Übersicht in Sätzen, Anzeigetafel und Einstellungen.">
+<section class="facts">
+  <div><b>Persönlich</b><span>Lieblingsorte als Netzplan, Sätze statt Tabellen, eine App nach deinem Bauplan.</span></div>
+  <div><b>Aktuell</b><span>Echtzeit, Störungen, Gleiswechsel und eine Reisebegleitung für die laufende Fahrt.</span></div>
+  <div><b>Privat</b><span>Kein Konto, keine Werbung, kein Tracking. Alles bleibt auf deinem Gerät.</span></div>
+  <div><b>Gestaltbar</b><span>Rund 270 Designs, eigene Hintergründe, Schriften und App-Logos.</span></div>
+</section>
+<div class="gallery">
+  <img src="images/netzplan.jpg" alt="Favoriten als Netzplan" loading="lazy">
+  <img src="images/planer.jpg" alt="Planer mit Zwischenstopp" loading="lazy">
+  <img src="images/uebersicht.jpg" alt="Übersicht in Sätzen" loading="lazy">
+  <img src="images/anzeigetafel.jpg" alt="Anzeigetafel" loading="lazy">
+  <img src="images/einstellungen.jpg" alt="Einstellungen" loading="lazy">
+  <img src="images/modi.jpg" alt="Modi und Verhalten" loading="lazy">
+  <img src="images/design.jpg" alt="Design und Darstellung" loading="lazy">
+  <img src="images/farbfeld.jpg" alt="Farbfeld für eigene Hintergründe" loading="lazy">
+  <img src="images/baukasten.jpg" alt="App-Baukasten" loading="lazy">
+  <img src="images/app-logo.jpg" alt="App-Logos" loading="lazy">
+</div>
+<p>Fahrplandaten kommen von VRR OpenService (Rhein-Ruhr); ein Haltestellenverzeichnis für ganz Deutschland ist offline enthalten. Öpen-V ist ein unabhängiges Projekt und keine offizielle App eines Verkehrsunternehmens.</p>
 <footer>Öpen-V ist freie Software unter GPL-3.0-or-later und ein unabhängiges Projekt. Fahrplandaten: VRR, ohne Gewähr. Kontakt: <a href="mailto:oepenvapp@gmail.com">oepenvapp@gmail.com</a></footer>
 </body>
 </html>

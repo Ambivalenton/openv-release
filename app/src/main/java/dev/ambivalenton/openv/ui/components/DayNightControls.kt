@@ -146,12 +146,12 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSunMoon(night:
         ToggleRow(tr("Nach Sonnenauf- und -untergang"), tr("Richtet sich nach deinem Standort, ohne Netzabfrage. Ohne bekannten Standort gelten die Zeiten unten."),
             day.schedule == DayNightSchedule.SUN) { on -> schedule(if (on) DayNightSchedule.SUN else DayNightSchedule.TIMES) }
         val timesApply = day.schedule == DayNightSchedule.TIMES || (day.schedule == DayNightSchedule.SUN && place == null)
+        // Build 153: while the times do not apply, the two buttons are simply disabled. Before, the frame swallowed every
+        // touch (also the moves), so a scroll that began on "Tag ab" or "Nacht ab" did nothing.
         Column(Modifier.fillMaxWidth().testTag("day-night-times").alpha(if (timesApply) 1f else .42f)
-            .then(if (timesApply) Modifier else Modifier.semantics { disabled() }.pointerInput(Unit) {
-                awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
-            }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ScheduleTimeField(tr("Tag ab"), day.dayStartMinute) { m -> update { it.copy(dayNight = it.dayNight.copy(dayStartMinute = m, lastAutoNight = null)) } }
-            ScheduleTimeField(tr("Nacht ab"), day.nightStartMinute) { m -> update { it.copy(dayNight = it.dayNight.copy(nightStartMinute = m, lastAutoNight = null)) } }
+            .then(if (timesApply) Modifier else Modifier.semantics { disabled() }), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ScheduleTimeField(tr("Tag ab"), day.dayStartMinute, enabled = timesApply, tag = "day-night-day-start") { m -> update { it.copy(dayNight = it.dayNight.copy(dayStartMinute = m, lastAutoNight = null)) } }
+            ScheduleTimeField(tr("Nacht ab"), day.nightStartMinute, enabled = timesApply, tag = "day-night-night-start") { m -> update { it.copy(dayNight = it.dayNight.copy(nightStartMinute = m, lastAutoNight = null)) } }
         }
         if (day.schedule == DayNightSchedule.SUN && place?.latitude != null && place.longitude != null) {
             val zone = ZoneId.systemDefault()

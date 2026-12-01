@@ -1430,7 +1430,15 @@ class AppViewModel(
     suspend fun savePersonalTheme(name:String,logo:AppLogo):Result<PersonalTheme> = try{
         Result.success(locations.savePersonalTheme(name,logo))
     }catch(e:CancellationException){throw e}catch(e:Exception){Result.failure(e)}
-    fun removePersonalTheme(id:String)=mutate(refreshWidgets=false){locations.removePersonalTheme(id)}
+    /** Build 153: pictures only the removed theme still showed are deleted with it. */
+    fun removePersonalTheme(id:String,deletePicture:(String)->Unit={})=mutate(refreshWidgets=false){
+        val before=state.value.store
+        val removed=before.personalThemes.firstOrNull{it.id==id}?.design?.wallpaperPictureNames().orEmpty()
+        locations.removePersonalTheme(id)
+        val after=state.value.store
+        val stillUsed=after.settings.wallpaperPictureNames()+after.personalThemes.filter{it.id!=id}.flatMap{it.design.wallpaperPictureNames()}
+        withContext(Dispatchers.IO){(removed-stillUsed).forEach(deletePicture)}
+    }
     suspend fun applyPersonalTheme(id:String):Result<Unit>{
         val result=personalDesigns?.apply(id)?:runCatching{locations.applyPersonalTheme(id);Unit}
         if(result.isSuccess)runCatching{widgetUpdater.update()}
@@ -1449,6 +1457,8 @@ class AppViewModel(
                 unused = settings.wallpaperPictureNames() - updated.wallpaperPictureNames()
                 updated
             }
+            // Build 153: a picture a saved theme still shows stays on the device.
+            unused = unused - state.value.store.personalThemes.flatMap { it.design.wallpaperPictureNames() }.toSet()
             withContext(Dispatchers.IO) { unused.forEach(deletePicture) }
         }
 
