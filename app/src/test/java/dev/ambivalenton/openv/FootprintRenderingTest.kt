@@ -30,6 +30,33 @@ import org.robolectric.annotation.GraphicsMode
 class FootprintRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun theStillTrailRevealsItsEndWithoutMovingOrStretchingExistingMarks() {
+        val path = Path().apply {
+            addOval(Rect(6f, 4f, 14f, 12f))
+            addOval(Rect(6f, 28f, 14f, 36f))
+        }
+        fun render(end: Float): android.graphics.Bitmap {
+            val image = ImageBitmap(20, 64)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(20f, 64f)) {
+                drawFootprintOverClocks(path, Color.White, 1f, emptyList(), trailEnd = end)
+            }
+            return image.asAndroidBitmap()
+        }
+        val short = render(28f)
+        val growing = render(42f)
+        val long = render(60f)
+        try {
+            for (y in 0..15) for (x in 0 until 20) assertEquals(short.getPixel(x, y), long.getPixel(x, y))
+            assertEquals(0, android.graphics.Color.alpha(short.getPixel(10, 32)))
+            assertTrue(android.graphics.Color.alpha(growing.getPixel(10, 32)) in 1..254)
+            assertEquals(255, android.graphics.Color.alpha(long.getPixel(10, 32)))
+        } finally {
+            short.recycle()
+            growing.recycle()
+            long.recycle()
+        }
+    }
+
     @Test fun clockGlyphsReceiveFourPhysicalPixelsOfOutlineWithoutChangingTheAccentFill() {
         lateinit var measurer: TextMeasurer
         compose.setContent { measurer = rememberTextMeasurer() }

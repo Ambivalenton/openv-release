@@ -6,12 +6,17 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.ui.components.PinnedJourneyCard
+import dev.ambivalenton.openv.ui.components.ExpandedPinnedJourneyBrief
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -123,6 +128,48 @@ class Build125CardTest {
         compose.onNodeWithTag("card-platform", useUnmergedTree = true).assertExists()
         assertEquals(all.toString(), 1, all.count { "Dortmund Hbf" in it && "Hacheney" !in it })
         save("change-soon")
+    }
+
+    @Test fun theExpandedCardKeepsTheLongStopAboveTheClockAndUsesTheMiddle() {
+        val journey = trip(22 * min).let { it.copy(segments = it.segments.take(1)) }
+        val session = PinnedJourneySession(favorite = Favorite("bfw", "Ziel", hbf), query = JourneyQuery(start, hbf, now),
+            initialTrip = journey, routing = AppSettings())
+        val state = stabilizedAssistantState(PinnedJourneyState(), PinnedJourneyState(session, PinnedTrackingStatus.RUNNING), now)
+        compose.setContent {
+            OpenVTheme(AppSettings(quietMode = true)) {
+                PinnedJourneyCard(state, {}, {}, modifier = Modifier.fillMaxSize(), expanded = true)
+            }
+        }
+        val body = compose.onNodeWithTag("pinned-journey-body", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val place = compose.onNodeWithTag("card-next-place", useUnmergedTree = true).assertTextEquals("Dortmund Hbf").fetchSemanticsNode().boundsInRoot
+        val clock = compose.onNodeWithTag("pinned-expanded-clock", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the title can use the whole row", place.width >= body.width - 1f)
+        assertTrue("the clock has its own row", place.bottom < clock.top)
+        assertTrue("the journey information sits in the middle when there are no choices", place.top > body.top + body.height * .1f)
+        compose.onNodeWithTag("card-upcoming-stop", useUnmergedTree = true).assertExists()
+        save("expanded")
+    }
+
+    @Test fun aBriefExactForecastDoesNotBlinkTheEstimateMarkerOrMoveTheClock() {
+        var brief by mutableStateOf(PinnedJourneyBrief(BriefStepKind.ARRIVE, "Recklinghausen Hbf", now + min,
+            true, "S2", null, 5, 4, null, now + min, true, 0, null))
+        var displayNow by mutableStateOf(now)
+        compose.setContent { OpenVTheme {
+            Column(Modifier.width(320.dp)) { ExpandedPinnedJourneyBrief(brief, Color.Blue, Color.Blue, displayNow) }
+        } }
+        val marker = compose.onNodeWithTag("card-time-estimate", useUnmergedTree = true)
+        val time = compose.onNodeWithTag("card-time", useUnmergedTree = true)
+        val top = time.fetchSemanticsNode().boundsInRoot.top
+        repeat(3) {
+            compose.runOnIdle { brief = brief.copy(approximate = false) }
+            compose.runOnIdle { displayNow += 2_000 }
+            marker.assertExists()
+            compose.runOnIdle { brief = brief.copy(approximate = true); displayNow += 1_000 }
+        }
+        compose.runOnIdle { brief = brief.copy(approximate = false) }
+        compose.runOnIdle { displayNow += 8_500 }
+        marker.assertDoesNotExist()
+        assertEquals(top, time.fetchSemanticsNode().boundsInRoot.top, 1f)
     }
 
     private fun save(name: String) = compose.runOnIdle {

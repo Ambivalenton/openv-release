@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.9] (151) · 2026-12-01
+
+- Balkendiagramm: Laufende Fußabdrücke passen ihre Schrittfolge an die Länge des Fußwegs an. Statische Spuren behalten ihre Proportionen und zeichnen beim Zoomen oder Scrollen das Ende weich nach.
+- Unterwegs: Haltestelle und Zeit erhalten eigene Zeilen. Die große Reisekarte nutzt die freie Fläche und scrollt bei Bedarf. Kurz wechselnde Prognosen lassen die Ankunftsanzeige und das „ca.“ ruhiger stehen.
+
 ## [1.2.2.8] (150) · 2026-12-01
 
 - Die Schnellaktion schaltet den gewählten Modus anhand der zuletzt gespeicherten Einstellung um. Regler und Kopfzeile verwenden die vertrauten Modus-Symbole.

@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -174,7 +173,9 @@ private fun OeffiTimelineGraphBody(
     val density = LocalDensity.current
     var viewportTop by remember { mutableFloatStateOf(0f) }
     var measured by remember { mutableStateOf(false) }
-    val glyphScale=settings.footprints.normalized().barScale
+    val footprints = settings.footprints.normalized()
+    val fixedTrail = footprints.still || !footprints.enabled || settings.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val glyphScale = footprints.barScale
     // Half a sole: the outermost footprint may reach that far beyond its track.
     val fringeDp=with(density) {(FOOTPRINT_LENGTH_PX/2*glyphScale).toDp().value}
     // Visible steps in front of a chip that covers the rest of a short walk (about two strides).
@@ -366,14 +367,8 @@ private fun OeffiTimelineGraphBody(
                         ) {
                             val q = composeScale
                             val clocks = remember(trip, q, fontScale) { timelineClockLabels(trip, q, fontScale) }
-                            // Fit each column's trail once from its own window. The live chart moves it
-                            // without rebuilding the pattern when a different window settles.
-                            val referenceScale = remember(extents, index, columns.count, heightPx, density) {
-                                chartFrameAt(index.toFloat(), trips, extents, columns.count, origin,
-                                    topDp, heightPx / density.density - topDp, lastIndex).scale
-                            }
-                            val tracks = remember(trip, referenceScale, fringeDp) {
-                                timelineWalkTracks(trip, referenceScale, fontScale, emptyList(), fringeDp, approachDp)
+                            val tracks = remember(trip, q, fontScale, clocks, fringeDp, approachDp) {
+                                timelineWalkTracks(trip, q, fontScale, clocks, fringeDp, approachDp)
                             }
                             val layouts=remember(trip.id) {mutableStateMapOf<String,FootprintClockText>()}
                             /** Offset of [time] below the departure at the layout scale, in dp. */
@@ -484,23 +479,28 @@ private fun OeffiTimelineGraphBody(
                             tracks.forEach {track -> key("track-${track.segmentIndex}") {
                                 val segment=trip.segments[track.segmentIndex]
                                 val x=columnWidth/2-barWidth/2
-                                val referenceHeight = kotlin.math.ceil(((track.bottomDp - track.topDp) * d).coerceAtLeast(d)).toInt()
-                                val topConstant = track.topDp - minutes(segment.startTime) * referenceScale
-                                val bottomConstant = track.bottomDp - minutes(segment.endTime) * referenceScale
+                                val spec = if (quietMode || morph.provisional) androidx.compose.animation.core.snap<Float>()
+                                    else androidx.compose.animation.core.tween(CLOCK_MORPH_MS)
+                                val topConstant by androidx.compose.animation.core.animateFloatAsState(track.topDp - offQ(segment.startTime), spec, label = "track-top")
+                                val bottomConstant by androidx.compose.animation.core.animateFloatAsState(track.bottomDp - offQ(segment.endTime), spec, label = "track-bottom")
                                 val top = { yPx(segment.startTime) + topConstant * d }
-                                val stretch = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) / referenceHeight }
+                                val length = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) }
                                 val xPx = with(density) { x.toPx() }
+                                // Animated strides use the live walk height. The still pattern is cached at a
+                                // fixed size, with spare length for walks whose starting point is above the viewport.
+                                val canvasHeight = if (fixedTrail) ({ heightPx * 2f }) else length
                                 WalkingFootprintTrack(footprintAccent,
-                                    Modifier.offset(x=x).projectedFootprintSpan(referenceHeight, top, stretch)
+                                    Modifier.offset(x=x).liveSpan(top, canvasHeight)
                                         .width(barWidth)
                                         .clearAndSetSemantics {testTag="timeline-footprints-${trip.id}-${track.segmentIndex}"},
                                     trackKey="${trip.id}:${segment.id}",glyphScale=glyphScale,
+                                    trailEnd = length.takeIf { fixedTrail },
                                     projectedClocks = {
                                         val origin = top()
-                                        val scale = stretch()
-                                        clockMasks.map { (clockTop, clock, opacity) ->
-                                            clock.inProjectedTrack(-xPx, clockTop() - origin, scale).copy(opacity = opacity())
+                                        val clocks = clockMasks.map { (clockTop, clock, opacity) ->
+                                            clock.translated(Offset(-xPx, clockTop() - origin)).copy(opacity = opacity())
                                         }
+                                        if (fixedTrail) clocks.filter { it.bounds.top < length() } else clocks
                                     })
                             } }
                         }
@@ -530,13 +530,6 @@ internal fun chartAxisMarks(window: TimelineWindow, zone: ZoneId = dev.ambivalen
         }
     }
 }
-
-/** Projects a fixed drawing surface, including when a new horizontal position settles. */
-internal fun Modifier.projectedFootprintSpan(referenceHeight: Int, top: () -> Float, stretch: () -> Float): Modifier =
-    liveSpan(top, { referenceHeight.toFloat() }).graphicsLayer {
-        transformOrigin = TransformOrigin(0f, 0f)
-        scaleY = stretch()
-    }
 
 /**
  * The element's top (px, from the column top) and optionally its height come from the live

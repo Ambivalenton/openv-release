@@ -1,0 +1,2 @@
+Animated footsteps keep their proportions. Static trails gradually reveal or fade the end as the scale changes.
+The full journey card gives the stop and time their own rows. Brief forecast fluctuations no longer make the estimated-time marker blink.

@@ -83,7 +83,7 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
 
 @Composable internal fun RollingWalkingTrack(color:Color,modifier:Modifier,trackKey:String,clocks:()->List<FootprintClockText>,
     sizeScale:Float,straight:Boolean,style:FootprintStyle,horizontal:Boolean,glyphScale:Float,speed:Float,
-    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,still:Boolean=false) {
+    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,still:Boolean=false,trailEnd:(() -> Float)?=null) {
     val configured = LocalFootprintSeed.current
     val seed = remember(trackKey, configured, still) {
         walkingRouteSeed(configured ?: if (still) 0L else Random.nextLong(), trackKey)
@@ -95,7 +95,7 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
             val zones = accentZonePath(accentZones)
             onDrawBehind {
                 if (geometry != null) {
-                    withAccentZones(zones, color, accent) { ink -> drawRollingTrace(geometry, ink, clocks = clocks()) }
+                    withAccentZones(zones, color, accent) { ink -> drawFootprintOverClocks(geometry.mask, ink, 1f, clocks(), trailEnd?.invoke()) }
                 }
             }
         })

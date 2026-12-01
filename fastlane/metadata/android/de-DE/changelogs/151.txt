@@ -1,0 +1,2 @@
+Laufende Fußabdrücke behalten ihre Proportionen. Statische Spuren zeichnen Änderungen am Ende sanft nach.
+Die große Reisekarte zeigt Haltestelle und Uhrzeit übersichtlicher an. Kurze Schwankungen der Prognose lassen die Anzeige ruhiger stehen.

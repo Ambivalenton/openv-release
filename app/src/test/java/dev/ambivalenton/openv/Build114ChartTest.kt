@@ -10,7 +10,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -174,44 +173,34 @@ class Build114ChartTest {
         compose.runOnIdle { assertEquals(1, retries) }
     }
 
-    @Test fun theFootprintSurfaceRetainsItsMeasuredHeightAsTheChartProjectsIt() {
-        var stretch by mutableFloatStateOf(1f)
-        val heights = mutableSetOf<Int>()
-        compose.setContent {
-            Box(Modifier.fillMaxSize()) {
-                Box(Modifier.projectedFootprintSpan(120, { 15f }, { stretch }).width(30.dp)
-                    .onSizeChanged { heights += it.height }.testTag("footprint-projection"))
-            }
-        }
-        fun height() = compose.onNodeWithTag("footprint-projection").fetchSemanticsNode().boundsInRoot.height
-        assertEquals(120f, height(), 1f)
-        for (next in listOf(.6f, .8f, 1.25f, 1f)) {
-            compose.runOnIdle { stretch = next }
-            assertEquals(120f * next, height(), 1f)
-        }
-        compose.runOnIdle { assertEquals(setOf(120), heights) }
+    @Test fun staticTrailsKeepTheirCanvasSizeWhenAnotherColumnSettles() {
+        checkTrailProjection(fixed = true)
     }
 
-    @Test fun settlingOnANewColumnProjectsTheSameTrailWithoutRemeasuringIt() {
+    @Test fun animatedStepsUseTheLiveMeasuredHeightWithoutScalingTheCanvas() {
+        checkTrailProjection(fixed = false)
+    }
+
+    private fun checkTrailProjection(fixed: Boolean) {
         val scroll = LazyListState()
         lateinit var scope: CoroutineScope
         compose.setContent {
             scope = rememberCoroutineScope()
             val columnWidth = with(LocalDensity.current) { 110.dp.roundToPx() }
-            OpenVTheme(AppSettings(quietMode = true)) {
+            val settings = if (fixed) AppSettings(quietMode = true) else AppSettings(footprints = FootprintPreferences(speed = 1f))
+            OpenVTheme(settings) {
                 OeffiTimelineGraph(trips, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
             }
         }
         fun trail() = compose.onNodeWithTag("timeline-footprints-t2-0", useUnmergedTree = true).fetchSemanticsNode()
-        val height = trail().size.height
-        val drawnHeight = trail().boundsInRoot.height
-
-        for (index in listOf(1, 2, 0)) {
-            compose.runOnIdle { scope.launch { scroll.scrollToItem(index) } }
-            compose.waitForIdle()
-            assertEquals(height, trail().size.height)
-            if (index == 2) assertTrue(kotlin.math.abs(drawnHeight - trail().boundsInRoot.height) > 1f)
-        }
+        fun rideHeight() = compose.onNodeWithTag("timeline-segment-t2-1", useUnmergedTree = true).fetchSemanticsNode().size.height
+        val initialHeight = trail().size.height
+        val initialRide = rideHeight()
+        compose.runOnIdle { scope.launch { scroll.scrollToItem(2) } }
+        compose.waitForIdle()
+        assertNotEquals("the vertical chart scale should change", initialRide, rideHeight())
+        if (fixed) assertEquals(initialHeight, trail().size.height)
+        else assertNotEquals(initialHeight, trail().size.height)
     }
 
     // ---- the subpage ----

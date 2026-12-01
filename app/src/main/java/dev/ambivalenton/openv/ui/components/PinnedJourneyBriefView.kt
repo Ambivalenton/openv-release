@@ -95,7 +95,7 @@ internal fun briefPhase(brief: PinnedJourneyBrief): BriefPhase = when (brief.kin
     }
 }
 
-private fun stopsLeft(brief: PinnedJourneyBrief): String? = when (brief.stopsLeft) {
+internal fun stopsLeft(brief: PinnedJourneyBrief): String? = when (brief.stopsLeft) {
     0 -> null; 1 -> tr("noch ein Halt"); else -> tr("noch %1\$s Halte", brief.stopsLeft)
 }
 
@@ -134,7 +134,7 @@ private fun stopsLeft(brief: PinnedJourneyBrief): String? = when (brief.stopsLef
 }
 
 /** "in 3 Min." until the departure, "jetzt" at it. */
-private fun countdown(time: Long, now: Long): String? {
+internal fun countdown(time: Long, now: Long): String? {
     if (now <= 0L) return null
     val minutes = ((time - now) / 60_000L).toInt()
     return when { minutes > 90 -> null; minutes <= 0 -> tr("jetzt"); else -> tr("in %1\$s Min.", minutes) }
@@ -194,29 +194,36 @@ private fun transferNote(next: BriefBoarding, error: Color, quietInk: Color): Pa
 }
 
 /** The onward ride in front: line, direction, the platform highlighted, its departure and the time to change. */
-@Composable private fun OnwardBox(next: BriefBoarding, accent: Color, expanded: Boolean) {
+@Composable internal fun OnwardBox(next: BriefBoarding, accent: Color, expanded: Boolean) {
     val t = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainerHighest, shape = appCorner(16.dp), modifier = Modifier.fillMaxWidth().testTag("card-next")) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = if (expanded) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                FittedText(tr("Weiter mit %1\$s", next.line), style = if (expanded) t.titleLarge else t.titleMedium,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-                next.direction?.let { FittedText(tr("Richtung %1\$s", it), style = t.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2) }
-                next.platform?.let { FittedText(it, Modifier.testTag("card-platform"), style = if (expanded) t.headlineSmall else t.titleLarge,
-                    fontWeight = FontWeight.Bold, color = accent, maxLines = 1) }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(clockTime(next.time), style = (if (expanded) t.headlineSmall else t.titleLarge).copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
-                    Text(text, Modifier.testTag("card-transfer"), style = t.labelMedium, color = color, maxLines = 1)
+        Column {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = if (expanded) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FittedText(tr("Weiter mit %1\$s", next.line), style = if (expanded) t.titleLarge else t.titleMedium,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    next.direction?.let { FittedText(tr("Richtung %1\$s", it), style = t.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2) }
+                    next.platform?.let { FittedText(it, Modifier.testTag("card-platform"), style = if (expanded) t.headlineSmall else t.titleLarge,
+                        fontWeight = FontWeight.Bold, color = accent, maxLines = 1) }
                 }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(clockTime(next.time), style = (if (expanded) t.headlineSmall else t.titleLarge).copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                    if (!expanded) transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
+                        Text(text, Modifier.testTag("card-transfer"), style = t.labelMedium, color = color, maxLines = 1)
+                    }
+                }
+            }
+            if (expanded) transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
+                // Stacked below the line and departure so a long warning leaves both readable.
+                Text(text, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).testTag("card-transfer"),
+                    style = t.labelMedium, color = color)
             }
         }
     }
 }
 
 /** "Am Ziel 07:33" – in red with the minutes when it moved later. */
-@Composable private fun FinalArrival(brief: PinnedJourneyBrief, arrivalColor: Color, expanded: Boolean) {
+@Composable internal fun FinalArrival(brief: PinnedJourneyBrief, arrivalColor: Color, expanded: Boolean) {
     val t = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme
     val later = brief.arrivalChange > 0
     Text(tr("Am Ziel %1\$s", (if (brief.arrivalApproximate) tr("ca.") + " " else "") + clockTime(brief.arrival)) +
