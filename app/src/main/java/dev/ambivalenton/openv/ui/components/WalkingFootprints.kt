@@ -170,17 +170,19 @@ fun DrawScope.drawFootprintOverClocks(path:Path,color:Color,alpha:Float,clocks:L
     val settings=LocalAppSettings.current
     val preference=settings.footprints.normalized()
     val selectedStyle=style ?: preference.style
-    val pathStraight=preference.path==FootprintPathMode.STRAIGHT
+    // Build 147: the still trail always runs straight and never moves.
+    val still=preference.still
+    val pathStraight=still || preference.path==FootprintPathMode.STRAIGHT
     val quiet=settings.reduceMotion
     if(quiet || !preference.enabled) {DottedWalkingTrack(color,modifier,horizontal,clocks,glyphScale,accentZones,accent);return}
-    if(selectedStyle.continuous) {RollingWalkingTrack(color,modifier,trackKey,clocks,sizeScale,straight||pathStraight,selectedStyle,horizontal,glyphScale,preference.speed,accentZones,accent);return}
+    if(selectedStyle.continuous) {RollingWalkingTrack(color,modifier,trackKey,clocks,sizeScale,straight||pathStraight,selectedStyle,horizontal,glyphScale,preference.speed,accentZones,accent,still);return}
     var viewport by remember {mutableStateOf(IntSize.Zero)}
     val configuredSeed=LocalFootprintSeed.current
     val nonce=remember(trackKey,configuredSeed) {walkingRouteSeed(configuredSeed ?: Random.nextLong(),trackKey)}
     var cycle by remember(trackKey) {mutableLongStateOf(0L)}
     val progress=remember(trackKey) {mutableFloatStateOf(0f)}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var moving by remember {mutableStateOf(ValueAnimator.areAnimatorsEnabled())}
+    var moving by remember(still) {mutableStateOf(!still && ValueAnimator.areAnimatorsEnabled())}
     val gaitScale=if(glyphScale.isFinite())glyphScale.coerceIn(.7f,2f)else 1f
     val latestScale by rememberUpdatedState(gaitScale)
     fun stepsFor(index:Long):List<TimedFootstep> {
@@ -191,8 +193,8 @@ fun DrawScope.drawFootprintOverClocks(path:Path,color:Color,alpha:Float,clocks:L
     // Replan the whole stride and stance, rather than enlarging an already packed set of glyphs.
     val steps=remember(viewport,cycle,nonce,sizeScale,gaitScale,pathStraight,straight,horizontal,selectedStyle) {stepsFor(cycle)}
     val latestDuration by rememberUpdatedState(walkingGaitDuration(steps))
-    LaunchedEffect(lifecycle,viewport,trackKey,nonce,sizeScale,pathStraight,straight,horizontal,preference.speed,selectedStyle) {
-        moving=ValueAnimator.areAnimatorsEnabled() && (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)>0f
+    LaunchedEffect(lifecycle,viewport,trackKey,nonce,sizeScale,pathStraight,straight,horizontal,preference.speed,selectedStyle,still) {
+        moving=!still && ValueAnimator.areAnimatorsEnabled() && (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)>0f
         if(!moving || viewport.width<=0 || viewport.height<=0) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var previous:Long?=null;var current=cycle
@@ -211,7 +213,7 @@ fun DrawScope.drawFootprintOverClocks(path:Path,color:Color,alpha:Float,clocks:L
             }
         }
     }
-    Box(modifier.onSizeChanged {viewport=it}.drawWithCache {
+    Box(modifier.onSizeChanged {viewport=it}.then(if(still) Modifier.testTag("walking-still-trail") else Modifier).drawWithCache {
         val static=footprintShapesPath(steps.map {it.geometry},selectedStyle)
         val soles=steps.map {footprintShapesPath(listOf(it.geometry),selectedStyle)}
         val zones=accentZonePath(accentZones)

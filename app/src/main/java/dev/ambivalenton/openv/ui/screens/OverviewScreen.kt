@@ -212,6 +212,7 @@ fun OverviewScreen(
                                             lineHeight = 23.sp*textScale,
                                             fontFamily = with(dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current) {if(customFont==null && theme==null) FontFamily.Serif else fontFamily},
                                             textAlign = TextAlign.Center,
+                                            lineBreak = OVERVIEW_LINE_BREAK,
                                         ),
                                     onSwap = {
                                         ignoredArrival=announcement?.sessionId
@@ -266,21 +267,20 @@ fun OverviewScreen(
                     val hasWeather = settings.showWeather && entry.weather?.covers(trip.endTime) == true
                     // Build 141: the capsules sweep in for a new sentence or a changed time, not again on scrolling back.
                     val fresh = remember(text.text) { val before = storySeen[entry.favorite.id]; storySeen[entry.favorite.id] = text.text; before != text.text }
-                    Column(Modifier.fillMaxWidth()) {
+                    // Build 147: the sentence lies in a box of its own, like the overview's cards; the whole box opens the trip.
+                    OverviewStoryBox(Modifier.pressScale(.985f)
+                        .then(if(index==firstReadyIndex) Modifier.tutorialTarget("overview-connection") else Modifier)
+                        .combinedClickable(
+                            role = Role.Button,
+                            onClickLabel =
+                                tr("Verbindungen zu %1\$s öffnen", entry.favorite.label),
+                            onLongClickLabel=tr("Weitere Verbindungen suchen"),
+                            onLongClick={onSearchConnections(entry)},
+                            onClick={onOpenConnection(entry)},
+                        )) { ground ->
                         OverviewStoryText(
                             text, parts,
-                            modifier = Modifier.fillMaxWidth().pressScale(.985f)
-                                .testTag("overview-${entry.favorite.id}")
-                                .then(if(index==firstReadyIndex) Modifier.tutorialTarget("overview-connection") else Modifier)
-                                .combinedClickable(
-                                    role = Role.Button,
-                                    onClickLabel =
-                                        tr("Verbindungen zu %1\$s öffnen", entry.favorite.label),
-                                    onLongClickLabel=tr("Weitere Verbindungen suchen"),
-                                    onLongClick={onSearchConnections(entry)},
-                                    onClick={onOpenConnection(entry)},
-                                )
-                                .padding(top = 8.dp, bottom = if (hasWeather) 0.dp else 8.dp),
+                            modifier = Modifier.fillMaxWidth().testTag("overview-${entry.favorite.id}"),
                             style =
                                 MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = overviewBodySize,
@@ -288,6 +288,8 @@ fun OverviewScreen(
                                 ),
                             color = MaterialTheme.colorScheme.onSurface,
                             sweep = fresh,
+                            ground = ground,
+                            boxed = true,
                         )
                         if (hasWeather)
                             Text(
@@ -297,11 +299,10 @@ fun OverviewScreen(
                                     onClickLabel = tr("Wetterquelle Open-Meteo öffnen"),
                                 ) { uri.openUri("https://open-meteo.com/") },
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp*textScale, lineHeight = 12.sp*textScale),
-                                color = if (MaterialTheme.colorScheme.background.luminance() < .5f) Color.White
-                                    else MaterialTheme.colorScheme.onSurface,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                     }
-                } else {
+                } else OverviewStoryBox { _ ->
                     Text(
                         overviewAnnotatedString(
                             listOf(
@@ -324,6 +325,7 @@ fun OverviewScreen(
                             MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = overviewBodySize,
                                 lineHeight = overviewLineHeight,
+                                lineBreak = OVERVIEW_LINE_BREAK,
                             ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

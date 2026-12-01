@@ -2,7 +2,7 @@
 package dev.ambivalenton.openv.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -171,7 +171,7 @@ fun settingsPath(page: SettingsPage): String = generateSequence(page) { it.paren
     val hits = remember(query) { searchSettings(query) }
     Column(Modifier.fillMaxWidth().testTag("settings-search"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Slim and one line: a small type, the theme's corners and a compact height.
-        val shape = dev.ambivalenton.openv.ui.theme.appCorner(14.dp)
+        val shape = dev.ambivalenton.openv.ui.theme.appCorner(20.dp)
         val colors = MaterialTheme.colorScheme
         androidx.compose.foundation.text.BasicTextField(query, { query = it.take(60) },
             Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("settings-search-field"),
@@ -180,8 +180,9 @@ fun settingsPath(page: SettingsPage): String = generateSequence(page) { it.paren
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { hits.firstOrNull()?.let { focus.clearFocus(); query = ""; onOpen(it) } }),
             decorationBox = { inner ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .border(1.dp, colors.outline, shape).padding(start = 14.dp, end = 4.dp),
+                // Build 147: a filled field like the search fields elsewhere, not an outline.
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .background(colors.surfaceContainerHigh, shape).padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     AppIcon(R.drawable.ic_search, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
                     Box(Modifier.weight(1f).padding(start = 10.dp)) {

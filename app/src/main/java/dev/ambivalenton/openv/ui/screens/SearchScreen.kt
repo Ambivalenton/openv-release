@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -873,7 +874,7 @@ fun SearchScreen(
                 }
             }
             items(cached,key={"cached-${it.id}"}) {entry->
-                ListItem(headlineContent={Text(entry.query.destination.name,maxLines=2,overflow=TextOverflow.Ellipsis)},
+                SearchListCard {ListItem(headlineContent={Text(entry.query.destination.name,maxLines=2,overflow=TextOverflow.Ellipsis)},
                     supportingContent={Column {
                         Text(tr("Ab %1\$s",entry.query.origin.name),maxLines=2,overflow=TextOverflow.Ellipsis)
                         // K01: the confirmed stand, and a failed latest attempt.
@@ -884,7 +885,7 @@ fun SearchScreen(
                     }},leadingContent={AppIcon(R.drawable.ic_clock,null)},
                     modifier=Modifier.fillMaxWidth().testTag("cached-search-${entry.id}")
                         .clickable(role=Role.Button,onClickLabel=tr("Gespeicherte Fahrten ansehen")) {onCachedSearch(entry.id)},
-                    colors=ListItemDefaults.colors(containerColor=MaterialTheme.colorScheme.background))
+                    colors=ListItemDefaults.colors(containerColor=Color.Transparent))}
             }
         }
         }
@@ -899,7 +900,8 @@ fun SearchScreen(
                 }
             }
             items(history.take(5), key = { historyRouteKey(it.query) }) { recent ->
-                ListItem(
+                // Build 147: each frequent route is a card in the design's own corners and colours.
+                SearchListCard { ListItem(
                     headlineContent = {
                         Text(
                             recent.query.destination.name,
@@ -943,9 +945,9 @@ fun SearchScreen(
                         },
                     colors =
                         ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.background
+                            containerColor = Color.Transparent
                         ),
-                )
+                ) }
             }
             items(recoveries,key={"recoverable-${it.session.id}"}) {candidate ->
                 Box{RecoverablePinCard(candidate,pinTransition,{onRecoverPreview(candidate)},{onRecoverPin(candidate)})}
@@ -1175,3 +1177,13 @@ enum class ClearScope { HISTORY, CACHE }
 
 private fun Modifier.toggleableRow(value: Boolean, onChange: (Boolean) -> Unit): Modifier =
     this.then(Modifier.toggleable(value = value, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange).heightIn(min = 48.dp))
+
+/** Build 147 · a row of "Häufig gesucht" or of the saved searches, in the design's card (corners, frame, glass). */
+@Composable private fun SearchListCard(content: @Composable () -> Unit) {
+    dev.ambivalenton.openv.ui.components.AppCard(
+        Modifier.fillMaxWidth(),
+        shape = dev.ambivalenton.openv.ui.theme.appCorner(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) { content() }
+}

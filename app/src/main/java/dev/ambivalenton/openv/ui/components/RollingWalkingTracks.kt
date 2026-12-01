@@ -83,21 +83,21 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
 
 @Composable internal fun RollingWalkingTrack(color:Color,modifier:Modifier,trackKey:String,clocks:List<FootprintClockText>,
     sizeScale:Float,straight:Boolean,style:FootprintStyle,horizontal:Boolean,glyphScale:Float,speed:Float,
-    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color) {
+    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,still:Boolean=false) {
     var viewport by remember {mutableStateOf(IntSize.Zero)}
     val configured=LocalFootprintSeed.current
     val seed=remember(trackKey,configured){walkingRouteSeed(configured?:Random.nextLong(),trackKey)}
     var cycle by remember(trackKey){mutableLongStateOf(0L)}
     val progress=remember(trackKey){mutableFloatStateOf(0f)}
-    var moving by remember{mutableStateOf(ValueAnimator.areAnimatorsEnabled())}
+    var moving by remember(still){mutableStateOf(!still && ValueAnimator.areAnimatorsEnabled())}
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val factor=if(glyphScale.isFinite())glyphScale.coerceIn(.7f,2f)else 1f
     val geometry=remember(viewport,cycle,seed,sizeScale,factor,straight,style,horizontal) {
         rollingTrackGeometry(viewport.width.toFloat(),viewport.height.toFloat(),seed+cycle*0x9e3779bL,sizeScale*factor,straight,style,horizontal)
     }
     // Size is deliberately absent: dragging the slider keeps the current route and travel phase.
-    LaunchedEffect(lifecycle,viewport,seed,trackKey,straight,style,horizontal,speed) {
-        moving=ValueAnimator.areAnimatorsEnabled() && (coroutineContext[MotionDurationScale]?.scaleFactor?:1f)>0f
+    LaunchedEffect(lifecycle,viewport,seed,trackKey,straight,style,horizontal,speed,still) {
+        moving=!still && ValueAnimator.areAnimatorsEnabled() && (coroutineContext[MotionDurationScale]?.scaleFactor?:1f)>0f
         if(!moving || viewport.width<=0 || viewport.height<=0)return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var previous:Long?=null

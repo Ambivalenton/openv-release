@@ -23,12 +23,24 @@ import dev.ambivalenton.openv.localization.tr
 }
 enum class FootprintGroup(val titleKey:String) {HUMAN("Menschen"),BIPED("Zweibeiner"),QUADRUPED("Vierbeiner"),OTHER("Weitere Spuren")}
 @Serializable enum class FootprintPathMode { RANDOM, STRAIGHT }
+/**
+ * Build 147: [still] is the slider's last stop after 200 %: one straight trail of prints, as if someone had walked the
+ * way once and the prints had stayed – nothing moves. It is the setting of a new installation ([FIRST_START_FOOTPRINTS]);
+ * settings saved before keep their pace, since the field is missing there and reads as false.
+ */
 @Serializable data class FootprintPreferences(val speed:Float=1f,val path:FootprintPathMode=FootprintPathMode.RANDOM,
-    val style:FootprintStyle=FootprintStyle.SHOE,val barScale:Float=1f) {
+    val style:FootprintStyle=FootprintStyle.SHOE,val barScale:Float=1f,val still:Boolean=false) {
     fun normalized()=copy(speed=if(speed.isFinite()) speed.coerceIn(0f,2f) else 1f,
         barScale=if(barScale.isFinite())barScale.coerceIn(.7f,2f)else 1f)
-    val enabled get()=speed>0f
+    val enabled get()=still || speed>0f
+    /** Position on the pace slider: 0 = dotted line, 0.25 … 2 = pace, [FOOTPRINT_STILL_STOP] = still trail. */
+    val sliderValue get()=if(still) FOOTPRINT_STILL_STOP else normalized().speed
+    fun atSlider(value:Float)=if(value>=FOOTPRINT_STILL_STOP-.01f) copy(still=true)
+        else copy(still=false,speed=(Math.round(value.coerceIn(0f,2f)*4f)/4f))
 }
+const val FOOTPRINT_STILL_STOP=2.25f
+/** A new installation: the prints lie still, in a straight line. */
+val FIRST_START_FOOTPRINTS=FootprintPreferences(still=true)
 
 /** The unchanged 100% size is the centre, despite deliberately asymmetric endpoints. */
 fun barFootprintScale(control:Float):Float {

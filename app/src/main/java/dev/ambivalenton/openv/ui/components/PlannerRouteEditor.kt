@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -530,21 +531,45 @@ internal fun plannerStayStep(minutes: Float, by: Int): Int {
     val gauge by animateFloatAsState((stay / 120f).coerceIn(0f, 1f), if (quiet) snap() else spring(dampingRatio = .6f, stiffness = 260f), label = "stay-gauge")
     val longer = tr("Aufenthalt verlängern"); val shorter = tr("Aufenthalt verkürzen")
     Layout(content = {
-        Surface(Modifier.padding(start = 16.dp).testTag("planner-stay-$index")
-            .animateContentSize(if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 420f))
+        // Build 147: no plain chip any more – the capsule is drawn as a liquid body. Opened, the "−" and "+" at its ends
+        // swell it outwards like the capsule of the navigation pill; a tap pulls that bulge briefly in, and it springs back.
+        val bulge by animateFloatAsState(if (open) 1f else 0f, if (quiet) snap() else spring(dampingRatio = .52f, stiffness = 260f), label = "stay-bulge")
+        val lessPress = remember { Animatable(1f) }
+        val morePress = remember { Animatable(1f) }
+        val pressScope = rememberCoroutineScope()
+        fun squeeze(press: Animatable<Float, AnimationVector1D>) {
+            if (quiet) return
+            pressScope.launch {
+                press.animateTo(.15f, spring(dampingRatio = 1f, stiffness = 2200f))
+                press.animateTo(1f, spring(dampingRatio = .32f, stiffness = 420f))
+            }
+        }
+        val rim = scheme.background
+        val gaugeInk = (if (set) tone.onMark else scheme.primary).copy(alpha = .14f)
+        CompositionLocalProvider(LocalContentColor provides ink) {
+        Box(Modifier.testTag("planner-stay-$index")
             .semantics {
                 stateDescription = if (set) waypointMinutesLabel(stay) else tr("Ohne Aufenthalt")
                 customActions = listOf(CustomAccessibilityAction(longer) { step(1); true }, CustomAccessibilityAction(shorter) { step(-1); true })
-            },
-            shape = CircleShape, color = tint, contentColor = ink, border = BorderStroke(2.5.dp, scheme.background)) {
-            Box(Modifier.height(IntrinsicSize.Min)) {
+            }
+            .drawBehind {
+                val body = STAY_BODY_HEIGHT.toPx().coerceAtMost(size.height)
+                val outline = stayCapsulePath(size.width, size.height, body,
+                    bulge * lessPress.value.coerceAtLeast(0f), bulge * morePress.value.coerceAtLeast(0f))
+                drawPath(outline, rim, style = Stroke(5.dp.toPx()))
+                drawPath(outline, tint)
                 // The gauge: how much of two hours the stay takes, as a lighter fill from the left.
-                if (open) Box(Modifier.matchParentSize().drawBehind {
-                    drawRect((if (set) tone.onMark else scheme.primary).copy(alpha = .14f), size = androidx.compose.ui.geometry.Size(size.width * gauge, size.height))
-                })
-                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = if (open) 4.dp else 11.dp), verticalAlignment = Alignment.CenterVertically,
+                if (open) clipPath(outline) {
+                    drawRect(gaugeInk, size = androidx.compose.ui.geometry.Size(size.width * gauge, size.height))
+                }
+            }
+            // After the drawing: the liquid outline follows the animated width instead of being cut off by it.
+            .animateContentSize(if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 420f))) {
+                Row(Modifier.heightIn(min = if (open) STAY_BUMP else 32.dp).padding(horizontal = if (open) 0.dp else 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (open) StayButton(R.drawable.ic_remove, shorter, "planner-stay-less-$index", ink, enabled = stay > 0f) { step(-1) }
+                    if (open) StayButton(R.drawable.ic_remove, shorter, "planner-stay-less-$index", ink, enabled = stay > 0f,
+                        squeeze = lessPress.value) { squeeze(lessPress); step(-1) }
                     // The value: a tap opens (or folds back), a sweep scrubs through the steps.
                     Row(Modifier.clip(CircleShape)
                         .pointerInput(index) {
@@ -573,25 +598,65 @@ internal fun plannerStayStep(minutes: Float, by: Int): Int {
                             }, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                         }
                     }
-                    if (open) StayButton(R.drawable.ic_add, longer, "planner-stay-more-$index", ink, enabled = stay < 120f) { step(1) }
-                    if (open && set) StayButton(R.drawable.ic_close, tr("Kein Aufenthalt"), "planner-stay-clear-$index", ink) {
+                    if (open && set) StayButton(R.drawable.ic_close, tr("Kein Aufenthalt"), "planner-stay-clear-$index", ink, small = true) {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onStay(0f); touched++ }
+                    if (open) StayButton(R.drawable.ic_add, longer, "planner-stay-more-$index", ink, enabled = stay < 120f,
+                        squeeze = morePress.value) { squeeze(morePress); step(1) }
                 }
-            }
+        }
         }
     }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         val chip = measurables.first().measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity))
-        // The capsule rests with its middle on the field's lower edge; it only grows sideways.
+        // The capsule rests with its middle on the field's lower edge, centred under the field (Build 147);
+        // it grows evenly to both sides.
         val lift = chip.height / 2
-        layout(constraints.maxWidth, (chip.height - lift).coerceAtLeast(0)) { chip.placeRelative(0, -lift, zIndex = 2f) }
+        layout(constraints.maxWidth, (chip.height - lift).coerceAtLeast(0)) {
+            chip.placeRelative(((constraints.maxWidth - chip.width) / 2).coerceAtLeast(0), -lift, zIndex = 2f)
+        }
     }
 }
 
-@Composable private fun StayButton(icon: Int, label: String, tag: String, ink: Color, enabled: Boolean = true, onClick: () -> Unit) {
+@Composable private fun StayButton(icon: Int, label: String, tag: String, ink: Color, enabled: Boolean = true, small: Boolean = false,
+    squeeze: Float = 1f, onClick: () -> Unit) {
     val alpha by animateFloatAsState(if (enabled) 1f else .35f, label = "stay-button")
-    Box(Modifier.size(32.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = label) { onClick() }
+    Box(Modifier.size(if (small) 32.dp else STAY_BUMP).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = label) { onClick() }
         .semantics { contentDescription = label }.testTag(tag), contentAlignment = Alignment.Center) {
-        AppIcon(icon, null, Modifier.size(16.dp).graphicsLayer { this.alpha = alpha }, tint = ink)
+        AppIcon(icon, null, Modifier.size(if (small) 16.dp else 22.dp).graphicsLayer {
+            this.alpha = alpha
+            // The symbol rides the bulge: it shrinks a little with it and springs back.
+            val s = .78f + .22f * squeeze.coerceIn(0f, 1.3f); scaleX = s; scaleY = s
+        }, tint = ink)
+    }
+}
+
+/** Build 147 · the stay capsule's height between its ends, and the size of the "−"/"+" bumps that swell it. */
+private val STAY_BODY_HEIGHT = 32.dp
+private val STAY_BUMP = 48.dp
+
+/**
+ * The liquid outline of the stay capsule: a body of height [body] whose two ends swell into round bumps of the full
+ * height ([left]/[right] = 0 … 1, 0 = a plain capsule end). The necks between bump and body are smooth S-curves with
+ * horizontal tangents, so the outline flows like the drop of the navigation pill.
+ */
+internal fun stayCapsulePath(width: Float, height: Float, body: Float, left: Float, right: Float): Path {
+    val cy = height / 2f
+    val m = body / 2f
+    val rl = m + (height / 2f - m) * left.coerceIn(0f, 1.25f)
+    val rr = m + (height / 2f - m) * right.coerceIn(0f, 1.25f)
+    val lx = (height / 2f).coerceAtMost(width / 2f)
+    val rx = (width - height / 2f).coerceAtLeast(width / 2f)
+    val mid = width / 2f
+    val kl = (mid - lx) * .55f
+    val kr = (rx - mid) * .55f
+    return Path().apply {
+        moveTo(lx, cy + rl)
+        arcTo(androidx.compose.ui.geometry.Rect(Offset(lx, cy), rl), 90f, 180f, false)
+        cubicTo(lx + kl, cy - rl, mid - kl, cy - m, mid, cy - m)
+        cubicTo(mid + kr, cy - m, rx - kr, cy - rr, rx, cy - rr)
+        arcTo(androidx.compose.ui.geometry.Rect(Offset(rx, cy), rr), 270f, 180f, false)
+        cubicTo(rx - kr, cy + rr, mid + kr, cy + m, mid, cy + m)
+        cubicTo(mid - kl, cy + m, lx + kl, cy + rl, lx, cy + rl)
+        close()
     }
 }
 

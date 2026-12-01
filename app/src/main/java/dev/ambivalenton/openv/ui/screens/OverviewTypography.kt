@@ -10,6 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import dev.ambivalenton.openv.ui.components.AppCard
+import dev.ambivalenton.openv.ui.theme.appCorner
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -130,16 +138,18 @@ internal fun OverviewStoryText(
     color: Color,
     modifier: Modifier = Modifier,
     sweep: Boolean = true,
+    /** Build 147: the colour the sentence lies on – its box, or the page itself. */
+    ground: Color = MaterialTheme.colorScheme.background,
+    boxed: Boolean = false,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val visuals = LocalAppVisuals.current
     val quiet = LocalAppSettings.current.reduceMotion
-    val ground = MaterialTheme.colorScheme.background
     val dark = ground.luminance() < .3f
     val highContrast = visuals.readability.contrast == AppContrast.HIGH
     val theme = visuals.theme
-    val busy = !highContrast && (LocalWallpaperStage.current?.current != null ||
+    val busy = !boxed && !highContrast && (LocalWallpaperStage.current?.current != null ||
         theme != null && theme.language != DesignLanguage.MATERIAL &&
         (theme.backdrop ?: theme.language.spec.backdrop) != LanguageBackdrop.PLAIN)
     val marks = remember(parts, text) { overviewMarks(parts, text) }
@@ -201,7 +211,7 @@ internal fun OverviewStoryText(
                         }
                     } else {
                         val from = length
-                        append(text.subSequence(mark.start, mark.end))
+                        append(keptTogether(text.subSequence(mark.start, mark.end)))
                         addStyle(SpanStyle(color = ink), from, length)
                     }
                     cursor = mark.end
@@ -210,10 +220,33 @@ internal fun OverviewStoryText(
             }
             paragraph to inline
         }
+        // Build 147: balanced lines – every line about as long as the others, no lonely word at the end.
+        val balanced = style.copy(lineBreak = OVERVIEW_LINE_BREAK, hyphens = Hyphens.None)
         val storyStyle = if (busy) {
-            style.copy(shadow = Shadow(ground.copy(alpha = .8f), blurRadius = with(density) { 3.dp.toPx() }))
-        } else style
+            balanced.copy(shadow = Shadow(ground.copy(alpha = .8f), blurRadius = with(density) { 3.dp.toPx() }))
+        } else balanced
         Text(paragraph, Modifier.fillMaxWidth(), style = storyStyle, color = color, inlineContent = inlineClocks)
+    }
+}
+
+/** A coloured place, time or value stays on one line, unless it is too long to ever fit. */
+internal fun keptTogether(part: AnnotatedString): AnnotatedString =
+    if (part.text.trim().length > OVERVIEW_KEEP_TOGETHER) part
+    else AnnotatedString(part.text.replace(' ', '\u00A0'), part.spanStyles, part.paragraphStyles)
+internal const val OVERVIEW_KEEP_TOGETHER = 24
+internal val OVERVIEW_LINE_BREAK = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Normal, LineBreak.WordBreak.Default)
+
+/** Build 147 · each sentence of the overview lies in a box of its own, in the look of the overview's cards. */
+@Composable
+internal fun OverviewStoryBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.(ground: Color) -> Unit) {
+    val ground = MaterialTheme.colorScheme.surfaceContainerLow
+    AppCard(
+        shape = appCorner(28.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        colors = CardDefaults.cardColors(containerColor = ground),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 22.dp, vertical = 16.dp)) { content(ground) }
     }
 }
 

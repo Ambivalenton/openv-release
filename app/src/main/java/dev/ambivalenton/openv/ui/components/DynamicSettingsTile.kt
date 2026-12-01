@@ -24,7 +24,7 @@ import dev.ambivalenton.openv.localization.tr
 enum class SettingsTileKind { PAGE, INLINE }
 
 @Composable fun DynamicSettingsTile(title:String,detail:String,kind:SettingsTileKind,onOpen:()->Unit,
-    modifier:Modifier=Modifier,tag:String="settings-tile",content:@Composable ()->Unit={}) {
+    modifier:Modifier=Modifier,tag:String="settings-tile",leading:(@Composable ()->Unit)?=null,content:@Composable ()->Unit={}) {
     var expanded by rememberSaveable(tag) {mutableStateOf(false)}
     val rotation by animateFloatAsState(if(expanded) 180f else 0f,animationSpec=calmSpec(androidx.compose.animation.core.spring()),label="settings-chevron")
     // The tile takes the fill, outline, outer effect and inner material of the design language.
@@ -37,7 +37,10 @@ enum class SettingsTileKind { PAGE, INLINE }
                 modifier=Modifier.fillMaxWidth().testTag(tag).semantics {
                     if(kind==SettingsTileKind.INLINE) stateDescription=if(expanded) tr("Ausgeklappt") else tr("Eingeklappt")
                 },color=if(ink.active) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,shape=MaterialTheme.shapes.large) {
-                Row(Modifier.padding(18.dp).heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically) {
+                // Build 147: a category picture on the left and a little more room, so the menu reads at a glance.
+                Row(Modifier.padding(horizontal=18.dp,vertical=if(leading!=null) 16.dp else 18.dp).heightIn(min=if(leading!=null) 64.dp else 40.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                    leading?.invoke()
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         FittedText(title,style=MaterialTheme.typography.titleMedium)
                         Text(detail,style=MaterialTheme.typography.bodySmall)

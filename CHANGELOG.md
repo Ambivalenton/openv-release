@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.5] (147) · 2026-12-01
+
+- Fußabdrücke: Der Tempo-Regler endet nach 200 % in einer festen Spur. Die Abdrücke liegen dann in einer geraden Linie, als wäre jemand den Weg einmal gegangen, und bewegen sich nicht. Neue Installationen starten mit dieser Spur, gespeicherte Einstellungen behalten ihr Tempo.
+- Einstellungen: Jede Kategorie hat auf ihrer Kachel ein eigenes, sanft animiertes Bild, etwa Schalter, Bausteine, Farben, eine Stecknadel, eine Fahrt oder Fußspuren. Die Kacheln sind etwas größer, und die Design-Seite hat mehr Abstand zwischen ihren Bereichen. Im Ruhe- und Stromsparmodus stehen die Bilder still.
+- Übersicht: Jeder Satz liegt in einer eigenen Box im Stil der Übersichtskarten. Die Zeilen sind ausgewogen gesetzt, und farbige Orte und Angaben bleiben zusammen.
+- Suchen: Das Startfeld „Ab …“ und die Einstellungssuche sind gefüllte Felder wie das Zielfeld. „Häufig gesucht“ und gespeicherte Suchen erscheinen als Karten im Stil des Designs.
+- Planer: Die Aufenthalt-Kapsel sitzt mittig unter dem Zwischenstopp. Geöffnet wölben große „−“- und „+“-Knöpfe ihre Enden, ein Tippen zieht die Wölbung federnd zusammen. Das Ziehen innerhalb der Kapsel bleibt erhalten.
+
 ## [1.2.2.4] (146) · 2026-12-01
 
 - Die geöffnete Designauswahl bleibt beim Wechsel zwischen Mattglas und deckenden Designs an ihrer Position.

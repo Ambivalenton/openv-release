@@ -16,7 +16,7 @@ val quietTimelineThemes=listOf(TimelineTheme.MONOCHROME,TimelineTheme.MINIMAL,Ti
     val timelineSeed:Long?=null,val timelinePalettes:Map<TimelineTheme,TimelinePaletteOverride> = emptyMap(),
     val timelineLineColors:Map<LineType,Long> = emptyMap(),
     val boardDesign:BoardDesign=BoardDesign.DOT_MATRIX,val boardColors:Map<BoardDesign,BoardColors> = emptyMap(),
-    val boardMaterial:Boolean=false,val widget:WidgetStyle=WidgetStyle(),val footprints:FootprintPreferences=FootprintPreferences(),
+    val boardMaterial:Boolean=false,val widget:WidgetStyle=WidgetStyle(),val footprints:FootprintPreferences=FIRST_START_FOOTPRINTS,
 )
 fun AppSettings.appearanceProfile()=AppearanceProfile(appTheme,themeMode,appThemeColors,accentSeed,readability,
     timelineTheme,timelineLabelControl,timelineSeed,timelinePalettes,timelineLineColors,

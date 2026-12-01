@@ -81,12 +81,12 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
 
 @Composable internal fun SettingsMenu(page:SettingsPage,onOpen:(SettingsPage)->Unit,
     excluded:Set<SettingsPage> = emptySet(),onSecretHold:((SettingsPage)->Unit)?=null,inlineContent:@Composable (SettingsPage)->Unit={}) {
-    page.children.filterNot {it in excluded || it==SettingsPage.WALKING_TIMELINE}.forEach {child->
+    page.children.filterNot {it in excluded || it==SettingsPage.WALKING_TIMELINE}.forEachIndexed {index,child->
         // 2.8: three seconds on "Design & Darstellung" open the hidden window; a tap still opens the page.
         val secret=if(child==SettingsPage.DESIGN && onSecretHold!=null) Modifier.secretHold {onSecretHold(child)} else Modifier
         Box(secret) {
             DynamicSettingsTile(tr(child.titleKey),tr(child.detailKey),child.kind,{onOpen(child)},
-                tag="settings-${child.name}") {inlineContent(child)}
+                tag="settings-${child.name}",leading={SettingsGlyph(child,index=index)}) {inlineContent(child)}
         }
     }
 }

@@ -140,7 +140,6 @@ internal fun <T> morphCloseSpring(visibility: T? = null) = spring(dampingRatio =
     val p = progress.value
     val shape = visuals.corner(lerp(MorphChipCorner, MorphPanelCorner, p.coerceIn(0f, 1f)))
     val fill = scheme.surfaceContainerHigh
-    val outline = scheme.outline
     val panelComposed = open || p > .001f
     Layout(content = {
         // Collapsed: the familiar chip. It stays measured so the morph always starts from its true size.
@@ -184,9 +183,9 @@ internal fun <T> morphCloseSpring(visibility: T? = null) = spring(dampingRatio =
         .drawWithContent {
             val o = shape.createOutline(size, layoutDirection, this)
             val reveal = progress.value.coerceIn(0f, 1f)
+            // Build 147: the chip is a filled field like the destination field below it ("Vollton"), not an outline.
+            drawOutline(o, fill)
             if (missing && reveal < 1f) drawOutline(o, scheme.primaryContainer.copy(alpha = 1f - reveal))
-            drawOutline(o, fill.copy(alpha = fill.alpha * reveal))
-            if (reveal < 1f) drawOutline(o, outline.copy(alpha = 1f - reveal), style = Stroke(1.dp.toPx()))
             val path = Path().apply { addOutline(o) }
             clipPath(path) { this@drawWithContent.drawContent() }
             if (frameAlpha > 0f) {

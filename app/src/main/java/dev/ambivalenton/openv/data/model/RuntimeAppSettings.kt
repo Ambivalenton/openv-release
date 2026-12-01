@@ -19,7 +19,7 @@ data class AppSettings(
     val normalAppearance:AppearanceProfile?=null,
     val quietAppearance:AppearanceProfile?=null,
     val quietAppearanceVersion:Int=0,
-    val footprints:FootprintPreferences=FootprintPreferences(),
+    val footprints:FootprintPreferences=FIRST_START_FOOTPRINTS,
     val engine: Engine = Engine.VRR,
     val efaEndpoint: String = TimetableProfile.endpoint,
     val geocodingEndpoint: String = "https://photon.komoot.io/",

@@ -68,7 +68,8 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
             savedPages.SaveableStateProvider(destination.name) {
                 Column(Modifier.fillMaxSize().testTag("settings-page-${destination.name}")
                     .verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+LocalNavigationClearance.current),
-                    verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                    // Build 147: the design page holds many large frames; more air between them keeps each one apart.
+                    verticalArrangement=Arrangement.spacedBy(if(destination==SettingsPage.DESIGN) 30.dp else 14.dp)) {
                     when(destination) {
                         SettingsPage.ROOT -> {
                             // M11: one search over all pages, with the path of each hit and a direct jump.

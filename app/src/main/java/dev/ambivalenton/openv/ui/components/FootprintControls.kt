@@ -28,18 +28,23 @@ import kotlinx.coroutines.launch
 
 @Composable fun FootprintControls(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit) {
     val p=settings.footprints.normalized()
-    var speed by rememberSaveable(settings.quietMode,p.speed) {mutableFloatStateOf(p.speed)}
+    // Build 147: the pace slider ends in the still trail (FOOTPRINT_STILL_STOP) after 200 %.
+    var speed by rememberSaveable(settings.quietMode,p.sliderValue) {mutableFloatStateOf(p.sliderValue)}
+    val chosen=p.atSlider(speed)
     var sizeControl by rememberSaveable(settings.quietMode,p.barScale) {mutableFloatStateOf(barFootprintControl(p.barScale))}
     var shapes by rememberSaveable {mutableStateOf(false)}
     SettingsCard(Modifier.testTag("footprint-controls")) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             FittedText(tr("Fußabdrücke"),style=MaterialTheme.typography.titleMedium)
             if(settings.quietMode) Text(tr("Im Ruhemodus bleiben Fußwege als ruhige Punktlinie sichtbar."),style=MaterialTheme.typography.bodyMedium)
-            Text(if(speed==0f) tr("Fußabdrücke aus · Punktlinie") else tr("Laufgeschwindigkeit · %1\$s %%",(speed*100).roundToInt()),
-                style=MaterialTheme.typography.labelLarge)
-            Slider(speed,{speed=it},valueRange=0f..2f,steps=7,enabled=!settings.quietMode,
-                onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(speed=speed))}},modifier=Modifier.testTag("footprint-speed"))
-            Text(tr("Ganz links: Fußabdrücke aus. Die Verbindung bleibt als Punktlinie erkennbar."),style=MaterialTheme.typography.bodySmall)
+            Text(when {
+                chosen.still->tr("Feste Spur · ohne Bewegung")
+                chosen.speed==0f->tr("Fußabdrücke aus · Punktlinie")
+                else->tr("Laufgeschwindigkeit · %1\$s %%",(chosen.speed*100).roundToInt())
+            },style=MaterialTheme.typography.labelLarge,modifier=Modifier.testTag("footprint-speed-label"))
+            Slider(speed,{speed=it},valueRange=0f..FOOTPRINT_STILL_STOP,steps=8,enabled=!settings.quietMode,
+                onValueChangeFinished={update {it.copy(footprints=it.footprints.atSlider(speed))}},modifier=Modifier.testTag("footprint-speed"))
+            Text(tr("Ganz links eine Punktlinie, ganz rechts eine feste, gerade Spur ohne Bewegung."),style=MaterialTheme.typography.bodySmall)
             Text(tr("Fußabdruck-Größe"),style=MaterialTheme.typography.labelLarge)
             Slider(sizeControl,{sizeControl=it},valueRange=0f..1f,steps=0,
                 onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(barScale=barFootprintScale(sizeControl)))}},
@@ -50,14 +55,14 @@ import kotlinx.coroutines.launch
             }
             FlowRow(Modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 FilterChip(p.path==FootprintPathMode.STRAIGHT,{update {it.copy(footprints=it.footprints.copy(path=FootprintPathMode.STRAIGHT))}},
-                    label={Text(tr("Gerade"))},enabled=!settings.quietMode,modifier=Modifier.testTag("footprint-path-straight"))
+                    label={Text(tr("Gerade"))},enabled=!settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-straight"))
                 FilterChip(p.path==FootprintPathMode.RANDOM,{update {it.copy(footprints=it.footprints.copy(path=FootprintPathMode.RANDOM))}},
-                    label={Text(tr("Zufällig"))},enabled=!settings.quietMode,modifier=Modifier.testTag("footprint-path-random"))
+                    label={Text(tr("Zufällig"))},enabled=!settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-random"))
             }
             ThemedOutlinedButton({shapes=true},Modifier.fillMaxWidth().testTag("footprint-shape-open"),enabled=!settings.quietMode) {
                 FootprintSample(p.style,Modifier.size(48.dp),barFootprintScale(sizeControl));Spacer(Modifier.width(12.dp));Text(tr("Form · %1\$s",p.style.title))
             }
-            CompositionLocalProvider(LocalAppSettings provides settings.copy(footprints=p.copy(speed=speed))) {
+            CompositionLocalProvider(LocalAppSettings provides settings.copy(footprints=chosen)) {
                 Box(Modifier.fillMaxWidth().height(54.dp).testTag("footprint-speed-preview")) {
                     WalkingFootprintTrack(MaterialTheme.colorScheme.primary,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=barFootprintScale(sizeControl))
                 }
