@@ -4,10 +4,14 @@ package dev.ambivalenton.openv.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 
 /** WCAG AAA contrast for normal text; accents used as text colour reach at least this. */
 const val HIGH_CONTRAST_TEXT_RATIO = 7.0
+
+/** Leaves the wallpaper visible while bounding its brightest or darkest possible pixel. */
+internal const val HIGH_CONTRAST_WALLPAPER_VEIL = .86f
 
 /**
  * "Hoher Textkontrast" (Schrift & Lesbarkeit). Until build 73 only the on-colours turned black or
@@ -22,12 +26,18 @@ const val HIGH_CONTRAST_TEXT_RATIO = 7.0
  *  - outlines take the ink colour.
  * Typography adds one weight step and decorative textures step back behind text (see AppThemeEngine).
  */
-fun highContrastScheme(s: ColorScheme): ColorScheme {
-    val bg = legibleSurface(s.background.copy(alpha = 1f))
+fun highContrastScheme(s: ColorScheme, wallpaper: Boolean = false): ColorScheme {
+    val bg = if (wallpaper) {
+        if (s.background.luminance() < .5f) Color.Black else Color.White
+    } else legibleSurface(s.background.copy(alpha = 1f))
+    val accentGround = if (wallpaper) {
+        val opposite = if (bg == Color.Black) Color.White else Color.Black
+        bg.copy(alpha = HIGH_CONTRAST_WALLPAPER_VEIL).compositeOver(opposite)
+    } else bg
     fun solid(c: Color): Color = legibleSurface(c.compositeOver(bg))
     fun ink(background: Color): Color = contrastInk(solid(background))
     fun strong(accent: Color): Color = Color(readableForeground(accent.toArgb().toLong() and 0xffffffffL,
-        bg.toArgb().toLong() and 0xffffffffL, HIGH_CONTRAST_TEXT_RATIO).toInt())
+        accentGround.toArgb().toLong() and 0xffffffffL, HIGH_CONTRAST_TEXT_RATIO).toInt())
     val surface = solid(s.surface)
     val primary = strong(s.primary); val secondary = strong(s.secondary)
     val tertiary = strong(s.tertiary); val error = strong(s.error)

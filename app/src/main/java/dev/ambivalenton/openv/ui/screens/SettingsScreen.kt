@@ -75,8 +75,9 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         navigation.anchor = null
                     }
                 }
-                Column(Modifier.fillMaxSize().testTag("settings-page-${destination.name}")
-                    .verticalScroll(pageScroll).padding(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+LocalNavigationClearance.current),
+                // The floating pill is outside the scroll viewport so it cannot cover a focused control.
+                Column(Modifier.fillMaxSize().padding(bottom = LocalNavigationClearance.current)
+                    .testTag("settings-page-${destination.name}").verticalScroll(pageScroll).padding(20.dp),
                     // Build 147: the design page holds many large frames; more air between them keeps each one apart.
                     verticalArrangement=Arrangement.spacedBy(if(destination==SettingsPage.DESIGN) 30.dp else 14.dp)) {
                     when(destination) {
@@ -127,8 +128,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                                 if(navigation.anchor=="wallpaper") {kotlinx.coroutines.delay(260);runCatching {wallpaperFrame.bringIntoView()};navigation.anchor=null}
                             }
                             Box(Modifier.bringIntoViewRequester(wallpaperFrame)) {
-                                val night = settings.dayNightIsNight(systemDark)
-                                WallpaperFrame(settings.wallpaperFor(night), night) { targetNight, change ->
+                                WallpaperFrame(settings) { targetNight, change ->
                                     vm.changeWallpaper(targetNight, change) { name ->
                                         dev.ambivalenton.openv.ui.theme.WallpaperFiles.delete(context.applicationContext, name)
                                     }

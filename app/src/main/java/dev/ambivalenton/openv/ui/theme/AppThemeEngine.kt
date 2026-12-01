@@ -128,11 +128,10 @@ fun appTypography(visuals: AppVisuals): Typography {
     val primary=MaterialTheme.colorScheme.primary
     val secondary=MaterialTheme.colorScheme.secondary
     val languageBackdrop=theme!=null && theme.language==DesignLanguage.GLASS && !quiet && !highContrast
-    // Build 141: the background the person chose replaces the design's backdrop on the main screen (not with high
-    // contrast); a change spreads like a liquid (Wallpaper.kt).
-    val stage=if(capture && !highContrast) LocalWallpaperStage.current else null
+    // High contrast keeps the selected backdrop subdued and still.
+    val stage=if(capture) LocalWallpaperStage.current else null
     val chosen=stage?.current
-    val frost=if(capture && (languageBackdrop || chosen!=null) && theme?.frostedCards==true) frostActive(theme) else null
+    val frost=if(capture && !highContrast && (languageBackdrop || chosen!=null) && theme?.frostedCards==true) frostActive(theme) else null
     if(capture) {
         // Nothing recorded any more (another background, high contrast): cards must not show the old picture.
         val source=LocalFrostSource.current
@@ -150,12 +149,13 @@ fun appTypography(visuals: AppVisuals): Typography {
             (previousMotif == null || contrastRatio(previousMotif.ground, foreground) >= 5.2) &&
             (currentMotif == null || before !is WallpaperLook.Picture && before !is WallpaperLook.Field)
         val previousArt = previousMotif?.takeIf { canSpread }?.let { createWallpaperMotifArtwork(it, size, foreground) }
-        val followsPager = capture && !quiet && (currentArt!=null || previousArt!=null ||
+        val followsPager = capture && !quiet && !highContrast && (currentArt!=null || previousArt!=null ||
             now is WallpaperLook.Picture || before is WallpaperLook.Picture ||
             languageBackdrop && theme.glassField.drifts)
         fun DrawScope.paintLook(look: WallpaperLook?, art: WallpaperMotifArtwork?, shift: Float, motifOffset: Float) {
             if (look != null) {
                 drawWallpaperLook(look, bg, shift, art, motifOffset)
+                if (highContrast && look !is WallpaperLook.Plain) drawRect(bg.copy(alpha = HIGH_CONTRAST_WALLPAPER_VEIL))
             } else {
                 drawRect(bg)
                 if (!quiet && !highContrast) drawThemeGround(theme, bg, primary, secondary, shift)

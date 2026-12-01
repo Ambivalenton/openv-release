@@ -1,0 +1,2 @@
+Quick actions toggle the chosen mode using the saved state and show the familiar settings illustrations.
+Select and edit the day and night backgrounds separately from the background card.

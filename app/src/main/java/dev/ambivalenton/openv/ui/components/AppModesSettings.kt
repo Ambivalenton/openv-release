@@ -37,15 +37,16 @@ import kotlin.math.*
 @Composable fun AppModesSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit,
     more:@Composable ColumnScope.()->Unit={},footer:@Composable ColumnScope.()->Unit={}) {
     Column(Modifier.fillMaxWidth().testTag("app-modes"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        fun setMode(action: SettingsHeaderAction, enabled: Boolean) = update { action.setEnabledIn(it, enabled) }
         // Search and plan only, without the pill, the other pages and any position request.
         ModeSwitchCard(tr("Planermodus"),tr("Nur Suchen, Favoriten und Verlauf auf einer Seite, ohne Navigationsleiste, Übersicht und Abfahrten. Die App fragt nie nach deinem Standort: Den Start gibst du selbst ein, die Reisebegleitung folgt allein den Fahrplandaten."),
-            settings.plannerMode,{v->update {it.copy(plannerMode=v)}},"mode-planner") {on,m->PlannerPicture(on,m)}
+            settings.plannerMode,{v->setMode(SettingsHeaderAction.PLANNER,v)},"mode-planner") {on,m->PlannerPicture(on,m)}
         ModeSwitchCard(tr("Minimalismus"),tr("Nur das Wesentliche: blendet Hinweise, Infotexte, Suchchroniken und den Kopftext über dem Balkendiagramm aus. Unter Abfahrten füllt die Anzeigetafel den Bildschirm."),
             settings.minimalistMode,{v->update {it.copy(minimalistMode=v)}},"mode-minimal") {on,m->MinimalPicture(on,m)}
         ModeSwitchCard(tr("Stromsparmodus"),tr("Schont den Akku: Standort nur etwa alle fünf Minuten, Fahrplanzeiten der Anbieter, keine Animationen und Wetterabfragen."),
-            settings.powerSaving,{v->update {it.copy(powerSaving=v)}},"mode-power") {on,m->BatteryPicture(on,m)}
+            settings.powerSaving,{v->setMode(SettingsHeaderAction.POWER_SAVING,v)},"mode-power") {on,m->BatteryPicture(on,m)}
         ModeSwitchCard(tr("Ruhemodus"),tr("Weniger Bewegung, keine verspielten Effekte und ein eigenes ruhiges Design."),
-            settings.quietMode,{v->update {it.withQuietMode(v)}},"mode-quiet") {on,m->QuietPicture(on,m)}
+            settings.quietMode,{v->setMode(SettingsHeaderAction.QUIET,v)},"mode-quiet") {on,m->QuietPicture(on,m)}
         MonochromeCard(settings.monochrome) {v->update {it.copy(monochrome=v)}}
         more()
         Spacer(Modifier.height(16.dp))
@@ -56,7 +57,7 @@ import kotlin.math.*
 /** Build 135 · "Weitere Einstellungen": gesture hints, the floating journey card and holding a bar in the chart. */
 @Composable fun AppModesMoreSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit) {
     Column(Modifier.fillMaxWidth().testTag("app-modes-more"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SettingsHeaderActionSetting(settings.settingsHeaderAction) { action ->
+        SettingsHeaderActionSetting(settings) { action ->
             update { it.copy(settingsHeaderAction = action) }
         }
         // Build 115: wordless hints in the first hours of use (pulses, hold rings, small gesture films).
@@ -166,12 +167,15 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
     }
 }
 
-@Composable internal fun QuietPicture(on:Boolean,modifier:Modifier) {
+@Composable internal fun QuietPicture(on:Boolean,modifier:Modifier,compact:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     val calm=on||LocalAppSettings.current.reduceMotion
     val settle by animateFloatAsState(if(on) 1f else 0f,tween(500,easing=FastOutSlowInEasing),label="quiet-settle")
-    val phase=if(calm) 0f else rememberInfiniteTransition(label="quiet-dots").animateFloat(0f,1f,
-        infiniteRepeatable(tween(1100,easing=LinearEasing)),label="quiet-phase").value
+    val phase = when {
+        compact || calm -> 0f
+        else -> rememberInfiniteTransition(label="quiet-dots").animateFloat(0f,1f,
+            infiniteRepeatable(tween(1100,easing=LinearEasing)),label="quiet-phase").value
+    }
     Canvas(modifier) {
         val base=size.height*.72f;val r=size.minDimension*.08f
         for(i in 0..2) {
@@ -191,7 +195,7 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
 }
 
 /** A battery: in power saving almost full and green with a leaf, otherwise half full with a flash. */
-@Composable private fun BatteryPicture(on:Boolean,modifier:Modifier) {
+@Composable internal fun BatteryPicture(on:Boolean,modifier:Modifier) {
     val colors=MaterialTheme.colorScheme
     val level by animateFloatAsState(if(on) .86f else .5f,tween(600,easing=FastOutSlowInEasing),label="battery-level")
     val green=Color(0xFF2E9D57)
@@ -200,15 +204,16 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
         val body=Rect(size.width*.12f,size.height*.28f,size.width*.8f,size.height*.72f)
         val corner=CornerRadius(size.minDimension*.08f)
         drawRoundRect(colors.onSurface,body.topLeft,body.size,corner,style=Stroke(2.dp.toPx()))
-        drawRoundRect(colors.onSurface,Offset(body.right+1.dp.toPx(),body.center.y-size.height*.08f),Size(size.width*.06f,size.height*.16f),CornerRadius(2.dp.toPx()))
-        val inset=3.dp.toPx();val inner=Rect(body.left+inset,body.top+inset,body.right-inset,body.bottom-inset)
+        val unit = size.minDimension / 64f
+        drawRoundRect(colors.onSurface,Offset(body.right+unit,body.center.y-size.height*.08f),Size(size.width*.06f,size.height*.16f),CornerRadius(2*unit))
+        val inset=3*unit;val inner=Rect(body.left+inset,body.top+inset,body.right-inset,body.bottom-inset)
         drawRoundRect(fill,inner.topLeft,Size(inner.width*level,inner.height),CornerRadius(corner.x*.6f))
         val c=Offset(inner.left+inner.width*.5f,inner.center.y);val s=inner.height*.36f
         if(on) {
             // A leaf.
             val leaf=Path().apply {moveTo(c.x-s,c.y+s*.7f);cubicTo(c.x-s,c.y-s,c.x+s*.2f,c.y-s*1.1f,c.x+s,c.y-s);cubicTo(c.x+s*1.1f,c.y+s*.3f,c.x,c.y+s*.9f,c.x-s,c.y+s*.7f);close()}
             drawPath(leaf,Color.White)
-            drawLine(green,Offset(c.x-s*.8f,c.y+s*.55f),Offset(c.x+s*.5f,c.y-s*.5f),1.2.dp.toPx(),StrokeCap.Round)
+            drawLine(green,Offset(c.x-s*.8f,c.y+s*.55f),Offset(c.x+s*.5f,c.y-s*.5f),1.2f*unit,StrokeCap.Round)
         } else {
             val bolt=Path().apply {moveTo(c.x+s*.2f,c.y-s*1.1f);lineTo(c.x-s*.6f,c.y+s*.15f);lineTo(c.x,c.y+s*.15f);lineTo(c.x-s*.2f,c.y+s*1.1f);lineTo(c.x+s*.6f,c.y-s*.15f);lineTo(c.x,c.y-s*.15f);close()}
             drawPath(bolt,colors.onPrimary)
@@ -294,18 +299,18 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
 }
 
 /** A start and a destination field with the swap arrows between them; on, the position mark is crossed out. */
-@Composable internal fun PlannerPicture(on:Boolean,modifier:Modifier) {
+@Composable internal fun PlannerPicture(on:Boolean,modifier:Modifier,compact:Boolean=false) {
     val colors=MaterialTheme.colorScheme
     val cross by animateFloatAsState(if(on) 1f else 0f,tween(420,easing=FastOutSlowInEasing),label="planner-cross")
     Canvas(modifier) {
-        val w=size.width;val h=size.height;val stroke=1.6.dp.toPx();val r=CornerRadius(h*.09f)
+        val w=size.width;val h=size.height;val stroke=(if (compact) 1.1.dp else 1.6.dp).toPx();val r=CornerRadius(h*.09f)
         val fieldH=h*.2f;val left=w*.08f;val width=w*.84f
         listOf(h*.2f,h*.6f).forEachIndexed {i,top->
             drawRoundRect(colors.surfaceContainerHighest,Offset(left,top),Size(width,fieldH),r)
             drawRoundRect(colors.outline,Offset(left,top),Size(width,fieldH),r,style=Stroke(stroke))
             val dot=Offset(left+fieldH*.55f,top+fieldH/2)
             if(i==0) drawCircle(colors.primary,fieldH*.16f,dot) else drawCircle(colors.tertiary,fieldH*.2f,dot)
-            drawLine(colors.outlineVariant,Offset(left+fieldH,top+fieldH/2),Offset(left+width*.62f,top+fieldH/2),stroke*1.4f,StrokeCap.Round)
+            if (!compact) drawLine(colors.outlineVariant,Offset(left+fieldH,top+fieldH/2),Offset(left+width*.62f,top+fieldH/2),stroke*1.4f,StrokeCap.Round)
         }
         // The swap arrows between the fields.
         val mid=h*.5f;val ax=w*.5f;val len=h*.09f;val head=len*.55f

@@ -1,0 +1,2 @@
+Schnellaktionen schalten den gewählten Modus auf Basis des gespeicherten Zustands um und zeigen die vertrauten Symbole aus den Einstellungen.
+Tag- und Nacht-Hintergrund lassen sich in der Hintergrund-Karte getrennt auswählen und bearbeiten.

@@ -95,4 +95,22 @@ class SettingsHeaderActionTest {
         }
         compose.runOnIdle { assertEquals(AppTheme.CLASSIC_DARK, settings.appTheme) }
     }
+    @Test fun rapidTapsToggleTheLatestStoredModeEvenBeforeTheHeaderRecomposes() {
+        val writes = mutableListOf<(AppSettings) -> AppSettings>()
+        var saved by mutableStateOf(AppSettings(settingsHeaderAction = SettingsHeaderAction.PLANNER))
+        compose.setContent {
+            OpenVTheme(saved) {
+                SettingsAppBar(navigation, {}, settings = saved, onDayNight = {}, updateSettings = { writes += it })
+            }
+        }
+        compose.onNodeWithTag("settings-header-action-button").performTouchInput { doubleClick() }
+        compose.runOnIdle {
+            assertEquals(2, writes.size)
+            saved = writes[0](saved)
+            assertTrue(saved.plannerMode)
+            saved = writes[1](saved)
+            assertFalse(saved.plannerMode)
+        }
+    }
+
 }

@@ -8,9 +8,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.data.repository.*
 import dev.ambivalenton.openv.ui.tutorial.TutorialPaths
+import dev.ambivalenton.openv.ui.theme.featuredWallpaperMotifs
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -103,6 +105,103 @@ class DesignGalleryTest {
     }
     private fun tab(name: String) {
         compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).performClick(); settle()
+    }
+
+    private fun openSettingsFromHome() {
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithContentDescription("Einstellungen öffnen").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodesWithContentDescription("Einstellungen öffnen").onFirst().performTouchInput { click() }
+        compose.onNodeWithTag("settings-page-ROOT").assertIsDisplayed()
+    }
+
+    private fun savedSettings(): AppSettings = runBlocking { store.data.first().settings }
+
+    @Test fun headerActionsToggleTheRealModesFromTouch() {
+        fun choose(action: SettingsHeaderAction) {
+            compose.onNodeWithTag("settings-MODES").performScrollTo().performClick()
+            compose.onNodeWithTag("settings-MODES_MORE").performScrollTo().performClick()
+            compose.onNodeWithTag("settings-header-action-slider").performTouchInput {
+                val edge = 12.dp.toPx()
+                click(androidx.compose.ui.geometry.Offset(edge + (width - 2 * edge) * action.ordinal / SettingsHeaderAction.entries.lastIndex, center.y))
+            }
+            compose.waitUntil(5_000) { savedSettings().settingsHeaderAction == action }
+            repeat(2) { compose.onNodeWithTag("settings-back").performClick() }
+        }
+        fun toggle(on: Boolean) {
+            val button = compose.onNodeWithTag("settings-header-action-button")
+            button.performTouchInput { click() }
+            if (on) button.assertIsOn() else button.assertIsOff()
+        }
+
+        openSettingsFromHome()
+        choose(SettingsHeaderAction.PLANNER)
+        toggle(true)
+        org.junit.Assert.assertTrue(savedSettings().plannerMode)
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("expressive-pill-navigation").assertDoesNotExist()
+        openSettingsFromHome()
+        toggle(false)
+        org.junit.Assert.assertFalse(savedSettings().plannerMode)
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("expressive-pill-navigation").assertExists()
+
+        openSettingsFromHome()
+        choose(SettingsHeaderAction.QUIET)
+        val before = savedSettings().appTheme
+        toggle(true)
+        org.junit.Assert.assertTrue(savedSettings().quietMode)
+        org.junit.Assert.assertEquals(AppTheme.CLASSIC_DARK, savedSettings().appTheme)
+        toggle(false)
+        org.junit.Assert.assertFalse(savedSettings().quietMode)
+        org.junit.Assert.assertEquals(before, savedSettings().appTheme)
+    }
+
+    @Test fun theRealSettingsKeepTheNightWallpaperWhenTheDayWallpaperIsEdited() {
+        val app = RuntimeEnvironment.getApplication() as OpenVApp
+        runBlocking { app.koin.get<LocationRepository>().updateSettings { it.copy(appTheme = AppTheme.CLASSIC_LIGHT, powerSaving = true) } }
+        openSettingsFromHome()
+        compose.onNodeWithTag("settings-DESIGN").performScrollTo().performClick()
+        compose.onNodeWithTag("day-night-toggle").performTouchInput { click() }
+        compose.waitUntil(5_000) { savedSettings().dayNight.night }
+
+        compose.onNodeWithTag("wallpaper-phase-night", useUnmergedTree = true).performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("wallpaper-switch", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        val motifTab = compose.onNodeWithTag("wallpaper-tab-motif", useUnmergedTree = true)
+        val pill = compose.onNodeWithTag("expressive-pill-navigation").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(motifTab.fetchSemanticsNode().boundsInRoot.bottom <= pill.top)
+        motifTab.performTouchInput { click() }
+        settle()
+        motifTab.performScrollTo().assertIsSelected()
+        val nightTheme = requireNotNull(savedSettings().appTheme)
+        val nightMotif = featuredWallpaperMotifs(appThemeGroup(nightTheme)).first().id
+        val motifTile = compose.onNodeWithTag("wallpaper-motif-$nightMotif", useUnmergedTree = true)
+        // The tiles are in a horizontal strip below the tabs. Swipe the page to reveal them.
+        compose.onNodeWithTag("settings-page-DESIGN", useUnmergedTree = true).performTouchInput {
+            swipeUp(startY = height * .8f, endY = height * .56f, durationMillis = 450)
+        }
+        settle()
+        motifTile.assertIsDisplayed()
+        val tileBounds = motifTile.fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue("motif tile $tileBounds must be above $pill", tileBounds.bottom <= pill.top)
+        motifTile.performTouchInput { click() }
+        compose.waitUntil(5_000) { savedSettings().wallpaperFor(true).motif == nightMotif }
+
+        compose.onNodeWithTag("wallpaper-phase-day").performScrollTo().performClick()
+        compose.onNodeWithTag("wallpaper-tab-colors").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithTag("wallpaper-field-use").performScrollTo().performClick()
+        compose.waitUntil(5_000) { savedSettings().wallpaperFor(false).kind == WallpaperKind.COLOR }
+
+        org.junit.Assert.assertTrue(savedSettings().dayNight.night)
+        org.junit.Assert.assertEquals(nightMotif, savedSettings().wallpaperFor(true).motif)
+        compose.onNodeWithTag("day-night-toggle").performClick()
+        compose.waitUntil(5_000) { !savedSettings().dayNight.night }
+        compose.onNodeWithTag("wallpaper-tab-colors").assertIsSelected()
+        compose.onNodeWithTag("day-night-toggle").performClick()
+        compose.waitUntil(5_000) { savedSettings().dayNight.night }
+        compose.onNodeWithTag("wallpaper-phase-night").performScrollTo().assertIsSelected()
+        org.junit.Assert.assertEquals(nightMotif, savedSettings().wallpaperFor(true).motif)
     }
 
     /**

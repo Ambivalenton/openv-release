@@ -195,15 +195,18 @@ fun OpenVTheme(
         themeFontFamily(settings.appTheme?.headFace),themeFontFamily(settings.appTheme?.bodyFace))
     val baseScheme=resolveColorScheme(LocalContext.current,settings,isSystemInDarkTheme())
     val highContrast = settings.readability.contrast == AppContrast.HIGH
-    val motif = (wallpaperStage?.current as? WallpaperLook.Motif)?.takeUnless { highContrast }
-        ?.let { wallpaperMotif(it.id) }
+    val wallpaper = wallpaperStage?.current
+    val contrastWallpaper = highContrast && wallpaper != null && wallpaper !is WallpaperLook.Plain
+    val motif = (wallpaper as? WallpaperLook.Motif)?.takeUnless { highContrast }?.let { wallpaperMotif(it.id) }
     val targetScheme = when {
-        highContrast -> highContrastScheme(baseScheme)
+        highContrast -> highContrastScheme(baseScheme, wallpaper = contrastWallpaper)
         motif != null -> motifPresentationScheme(baseScheme, settings.appTheme, motif)
         else -> baseScheme
     }
     // A change between light and dark motifs switches foreground and background on the same frame.
-    val scheme = key(motif?.dark) { animatedColorScheme(targetScheme, !settings.reduceMotion) }
+    val scheme = key(motif?.dark, contrastWallpaper) {
+        animatedColorScheme(targetScheme, !settings.reduceMotion && !contrastWallpaper)
+    }
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = if(settings.reduceMotion) dev.ambivalenton.openv.ui.components.QuietMaterialMotion else MotionScheme.expressive(),

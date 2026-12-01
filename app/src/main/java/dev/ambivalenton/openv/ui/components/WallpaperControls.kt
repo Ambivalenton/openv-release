@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -97,21 +98,35 @@ private fun WallpaperSettings.tab() = when (kind) {
     WallpaperKind.PICTURE -> BackgroundTab.PHOTO
 }
 
-@Composable fun WallpaperFrame(paper: WallpaperSettings, night: Boolean, update: (Boolean, (WallpaperSettings) -> WallpaperSettings) -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) -> WallpaperSettings) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val stage = LocalWallpaperStage.current
     val scheme = MaterialTheme.colorScheme
-    val currentNight by rememberUpdatedState(night)
+    val systemDark = isSystemInDarkTheme()
+    val activeNight = settings.dayNightIsNight(systemDark)
+    val currentActiveNight by rememberUpdatedState(activeNight)
+    var night by rememberSaveable(activeNight) { mutableStateOf(activeNight) }
+    val paper = settings.wallpaperFor(night)
+    val otherSettings = remember(settings, night, activeNight, systemDark) {
+        if (night == activeNight) null else settings.withDayNight(night, systemDark)
+    }
+    val otherScheme = remember(otherSettings, context, systemDark) {
+        otherSettings?.let { resolveColorScheme(context, it, systemDark) }
+    }
+    val editorScheme = otherScheme ?: scheme
+    val editorTheme = if (otherSettings != null) otherSettings.appTheme else LocalAppVisuals.current.theme
     var tab by remember(night) { mutableStateOf(paper.tab()) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember(night) { mutableStateOf(false) }
+    var failedNight by remember { mutableStateOf<Boolean?>(null) }
     var studio by remember(night) { mutableStateOf(false) }
     var allMotifs by remember(night) { mutableStateOf(false) }
     var addOrigin by remember { mutableStateOf<Offset?>(null) }
     var photoNight by rememberSaveable { mutableStateOf<Boolean?>(null) }
     fun choose(origin: Offset?, change: (WallpaperSettings) -> WallpaperSettings) {
-        stage?.origin = origin
+        if (night == activeNight) stage?.origin = origin
         update(night, change)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -120,26 +135,36 @@ private fun WallpaperSettings.tab() = when (kind) {
         if (uri == null) return@rememberLauncherForActivityResult
         val origin = addOrigin
         scope.launch {
-            busy = true; failed = false
+            busy = true
+            failedNight = null
             val metrics = context.resources.displayMetrics
             val name = runCatching {
                 withContext(Dispatchers.IO) { WallpaperFiles.import(context.applicationContext, uri, maxOf(metrics.widthPixels, metrics.heightPixels)) }
             }.getOrNull()
             busy = false
             if (name == null) {
-                if (targetNight == currentNight) failed = true
+                failedNight = targetNight
                 return@launch
             }
-            if (targetNight == currentNight) stage?.origin = origin
+            if (targetNight == currentActiveNight) stage?.origin = origin
             update(targetNight) { it.showingPicture(name) }
         }
     }
     SettingsCard(Modifier.testTag("wallpaper-frame")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
-                Text(if (night) tr("Für das Nacht-Design") else tr("Für das Tag-Design"),
-                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                for (index in 0..1) {
+                    val choiceNight = index == 1
+                    SegmentedButton(
+                        selected = night == choiceNight,
+                        onClick = { night = choiceNight },
+                        shape = SegmentedButtonDefaults.itemShape(index, count = 2),
+                        icon = { SunMoonGlyph(index.toFloat(), scheme.primary, Modifier.size(20.dp)) },
+                        modifier = Modifier.testTag(if (choiceNight) "wallpaper-phase-night" else "wallpaper-phase-day"),
+                        label = { Text(if (choiceNight) tr("Nacht") else tr("Tag")) },
+                    )
+                }
             }
             BackgroundSwitch(tab) { next, origin ->
                 tab = next
@@ -153,9 +178,9 @@ private fun WallpaperSettings.tab() = when (kind) {
                 when (shown) {
                     BackgroundTab.DESIGN -> Spacer(Modifier.height(0.dp))
                     BackgroundTab.COLORS -> FieldPreview(paper, applied = paper.tab() == BackgroundTab.COLORS, onOpen = { studio = true },
-                        onUse = { origin -> choose(origin) { it.showingField(it.field.ifEmpty { suggestedField(scheme) }, it.softness) } })
+                        onUse = { origin -> choose(origin) { it.showingField(it.field.ifEmpty { suggestedField(editorScheme) }, it.softness) } })
                     BackgroundTab.MOTIF -> TileRow {
-                        val group = LocalAppVisuals.current.theme?.let(::appThemeGroup) ?: AppThemeGroup.CLEAN
+                        val group = editorTheme?.let(::appThemeGroup) ?: AppThemeGroup.CLEAN
                         val chosen = wallpaperMotif(paper.motif).takeIf { paper.kind == WallpaperKind.MOTIF }
                         val featured = remember(chosen, group) {
                             (listOfNotNull(chosen) + featuredWallpaperMotifs(group)).distinctBy { it.id }.take(4)
@@ -198,14 +223,14 @@ private fun WallpaperSettings.tab() = when (kind) {
                                 }
                             }
                             WindowTile(tr("Bild hinzufügen"), false, "wallpaper-pick", enabled = !busy,
-                                onClick = { o -> addOrigin = o; photoNight = night; failed = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                onClick = { o -> addOrigin = o; photoNight = night; failedNight = null; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                                 Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
                                     if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = scheme.onSecondaryContainer)
                                     else AppIcon(R.drawable.ic_add, null, Modifier.size(22.dp), tint = scheme.onSecondaryContainer)
                                 }
                             }
                         }
-                        if (failed) Text(tr("Das Bild konnte nicht geöffnet werden."), style = MaterialTheme.typography.labelMedium, color = scheme.error)
+                        if (failedNight == night) Text(tr("Das Bild konnte nicht geöffnet werden."), style = MaterialTheme.typography.labelMedium, color = scheme.error)
                         if (paper.hasImage) SettledSlider(tr("Weichzeichnen"), paper.pictureBlur, 0f..1f, "wallpaper-blur") { v ->
                             update(night) { it.copy(pictureBlur = v) } }
                     }
@@ -217,11 +242,14 @@ private fun WallpaperSettings.tab() = when (kind) {
                 SettledSlider(tr("Schleier"), paper.shownVeil, WALLPAPER_MIN_VEIL..WALLPAPER_MAX_VEIL, "wallpaper-veil") { v ->
                     update(night) { it.copy(veil = v) } }
             }
-            if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
+            if (night != activeNight && paper.active)
+                Text(if (night) tr("Dieser Hintergrund erscheint im Nacht-Design.") else tr("Dieser Hintergrund erscheint im Tag-Design."),
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            else if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
                 Text(tr("Mit „Hoher Textkontrast“ bleibt der Hintergrund schlicht."), style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (studio) ColorFieldStudio(paper.field.ifEmpty { suggestedField(scheme) }, paper.softness, onDismiss = { studio = false }) { spots, softness, origin ->
+    if (studio) ColorFieldStudio(paper.field.ifEmpty { suggestedField(editorScheme) }, paper.softness, onDismiss = { studio = false }) { spots, softness, origin ->
         studio = false
         choose(origin) { it.showingField(spots, softness) }
     }

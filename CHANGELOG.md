@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.8] (150) · 2026-12-01
+
+- Die Schnellaktion schaltet den gewählten Modus anhand der zuletzt gespeicherten Einstellung um. Regler und Kopfzeile verwenden die vertrauten Modus-Symbole.
+- Unter „Hintergrund“ lässt sich direkt zwischen Tag und Nacht wählen. Beide Hintergründe können unabhängig von der gerade angezeigten Tageshälfte bearbeitet werden. Mit hohem Textkontrast bleibt der Hintergrund dezent sichtbar. Die Hintergrund-Optionen bleiben beim Scrollen oberhalb der Navigationsleiste.
+
 ## [1.2.2.7] (149) · 2026-12-01
 
 - Einstellungen: Die Schnellaktion oben rechts lässt sich unter „Modi & Verhalten → Weitere Einstellungen“ konfigurieren. Die Vorschau im Regler wandelt ihr Symbol beim Ziehen.

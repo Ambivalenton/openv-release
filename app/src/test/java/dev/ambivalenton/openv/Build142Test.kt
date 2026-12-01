@@ -192,6 +192,32 @@ class Build142UiTest {
     }
     private fun settle() = repeat(4) { compose.mainClock.advanceTimeBy(600); compose.waitForIdle() }
 
+    @Test fun highTextContrastStillShowsTheSelectedNightBackground() {
+        var settings by mutableStateOf(AppSettings(appTheme = AppTheme.CLASSIC_DARK,
+            readability = AppReadability(contrast = AppContrast.HIGH)))
+        var ink = Color.White
+        var accent = Color.White
+        compose.setContent {
+            val stage = rememberWallpaperStage(settings.wallpaperFor(true), true)
+            OpenVTheme(settings, wallpaperStage = stage) {
+                val scheme = MaterialTheme.colorScheme
+                SideEffect { ink = scheme.onBackground; accent = scheme.primary }
+                Box(Modifier.fillMaxSize().appThemeBackground(capture = true))
+            }
+        }
+        fun pixel(): Color {
+            val image = snapshot()
+            return Color(image.getPixel(image.width / 2, image.height / 2)).also { image.recycle() }
+        }
+        val original = pixel()
+        compose.runOnIdle { settings = settings.withWallpaper(true) { it.showingMotif("paper-moon").copy(veil = 0f) } }
+        settle()
+        val chosen = pixel()
+        assertNotEquals(original, chosen)
+        assertTrue(contrastRatio(ink, chosen) >= HIGH_CONTRAST_TEXT_RATIO)
+        assertTrue(contrastRatio(accent, chosen) >= HIGH_CONTRAST_TEXT_RATIO)
+    }
+
     /** The switch, the colour-field studio (set, apply) and a motif. */
     @Test fun theBackgroundChooserWorks() {
         compose.mainClock.autoAdvance = false
@@ -207,7 +233,7 @@ class Build142UiTest {
                     AppOverlayHost(LocalAppOverlay.current!!, Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().appThemeBackground(capture = true)) {
                             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                                WallpaperFrame(settings.wallpaperFor(night), night) { target, change ->
+                                WallpaperFrame(settings) { target, change ->
                                     settings = settings.withWallpaper(target, change)
                                 }
                             }
@@ -217,6 +243,7 @@ class Build142UiTest {
             }
         }
         settle()
+        compose.onNodeWithTag("wallpaper-phase-night").assertIsSelected()
         compose.onNodeWithTag("wallpaper-tab-design").assertIsSelected()
         save("design")
         compose.onNodeWithTag("wallpaper-tab-colors").performClick(); settle()
@@ -244,11 +271,19 @@ class Build142UiTest {
         assertEquals("paper-moon", settings.wallpaperFor(true).motif)
         compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
         assertFalse(paletteIsDark)
-        compose.runOnIdle { settings = settings.withDayNight(false) }; settle()
+        compose.onNodeWithTag("wallpaper-phase-day").performClick(); settle()
         compose.onNodeWithTag("wallpaper-tab-design").assertIsSelected()
-        compose.onNodeWithText("Für das Tag-Design").assertExists()
-        assertEquals(WallpaperKind.DESIGN, settings.wallpaperFor(false).kind)
+        compose.onNodeWithTag("wallpaper-tab-colors").performClick(); settle()
+        compose.onNodeWithTag("wallpaper-field-use").performClick(); settle()
+        assertEquals(WallpaperKind.COLOR, settings.wallpaperFor(false).kind)
+        assertEquals("paper-moon", settings.wallpaperFor(true).motif)
+        assertTrue(settings.dayNightIsNight(false))
+        compose.onNodeWithText("Dieser Hintergrund erscheint im Tag-Design.").assertExists()
+        compose.runOnIdle { settings = settings.withDayNight(false) }; settle()
+        compose.onNodeWithTag("wallpaper-phase-day").assertIsSelected()
+        compose.onNodeWithTag("wallpaper-tab-colors").assertIsSelected()
         compose.runOnIdle { settings = settings.withDayNight(true) }; settle()
+        compose.onNodeWithTag("wallpaper-phase-night").assertIsSelected()
         compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
         compose.onNodeWithTag("wallpaper-tab-design").performClick(); settle()
         assertTrue(paletteIsDark)
