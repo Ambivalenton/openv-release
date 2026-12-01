@@ -268,7 +268,7 @@ fun OverviewScreen(
                     // Build 141: the capsules sweep in for a new sentence or a changed time, not again on scrolling back.
                     val fresh = remember(text.text) { val before = storySeen[entry.favorite.id]; storySeen[entry.favorite.id] = text.text; before != text.text }
                     // Build 147: the sentence lies in a box of its own, like the overview's cards; the whole box opens the trip.
-                    OverviewStoryBox(Modifier.pressScale(.985f)
+                    OverviewStoryBox(Modifier.pressScale(.985f).testTag("overview-${entry.favorite.id}")
                         .then(if(index==firstReadyIndex) Modifier.tutorialTarget("overview-connection") else Modifier)
                         .combinedClickable(
                             role = Role.Button,
@@ -280,7 +280,7 @@ fun OverviewScreen(
                         )) { ground ->
                         OverviewStoryText(
                             text, parts,
-                            modifier = Modifier.fillMaxWidth().testTag("overview-${entry.favorite.id}"),
+                            modifier = Modifier.fillMaxWidth(),
                             style =
                                 MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = overviewBodySize,

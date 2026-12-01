@@ -202,6 +202,7 @@ class Build141UiTest {
 
         compose.runOnIdle { lineWidth = 74.dp }
         compose.onNodeWithTag("overview-time-0", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithText("13:18 Uhr 14:00 Uhr").assertExists()
+        // Build 147: without capsules each time stays on one line (protected space inside it).
+        compose.onNodeWithText("13:18\u00A0Uhr 14:00\u00A0Uhr").assertExists()
     }
 }
