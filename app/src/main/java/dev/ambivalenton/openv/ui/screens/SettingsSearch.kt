@@ -71,6 +71,8 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         listOf("baukasten", "seiten", "reiter", "tabs", "reihenfolge", "anordnen", "verschieben", "ausblenden", "einblenden", "bausteine",
             "layout", "übersicht ausblenden", "abfahrten ausblenden", "anzeigetafel ausblenden", "sprüche", "fakten", "infotext",
             "verlauf", "zeitauswahl", "pages", "tabs order", "hide", "blocks")),
+    SettingsSearchEntry("Schnellaktion oben in den Einstellungen", SettingsPage.MODES_MORE,
+        listOf("schnellaktion", "button", "kurzbefehl", "header", "shortcut", "quick action"), anchor = "settings-header-action"),
     SettingsSearchEntry("Weitere Einstellungen", SettingsPage.MODES_MORE,
         listOf("bedienhinweise", "hinweise", "gesten", "bubble", "schwebend", "reisekarte", "gedrückt halten", "balken", "gesture", "hints", "floating", "long press")),
     SettingsSearchEntry("Modi & Verhalten", SettingsPage.MODES,

@@ -96,10 +96,12 @@ data class AppSettings(
     val learnTimetable: Boolean = true,
     /** Build 136 · "App-Baukasten": pages and their blocks, shown or hidden, in the person's order. */
     val layout: AppLayout = AppLayout(),
-    /** Build 141 · "Hintergrund": the design's backdrop, plain, a colour, a gradient or a picture of the person's own. */
+    /** Shared backdrop in older versions. Used until the day or night backdrop is set separately. */
     val wallpaper: WallpaperSettings = WallpaperSettings(),
     /** Build 141 · size of the favourites' symbols in the network plan, the route list and the overview cards. */
     val favoriteIconScale: Float = 1f,
+    /** Null offers setup. NONE is the explicit choice to leave the header empty. */
+    val settingsHeaderAction: SettingsHeaderAction? = null,
 )
 
 /** Build 141 · the steps of "Größe der Favoriten-Symbole" (1 = as before). */

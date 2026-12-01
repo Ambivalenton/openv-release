@@ -56,6 +56,9 @@ import kotlin.math.*
 /** Build 135 · "Weitere Einstellungen": gesture hints, the floating journey card and holding a bar in the chart. */
 @Composable fun AppModesMoreSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit) {
     Column(Modifier.fillMaxWidth().testTag("app-modes-more"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        SettingsHeaderActionSetting(settings.settingsHeaderAction) { action ->
+            update { it.copy(settingsHeaderAction = action) }
+        }
         // Build 115: wordless hints in the first hours of use (pulses, hold rings, small gesture films).
         ModeSwitchCard(tr("Bedienhinweise"),tr("In den ersten Stunden zeigen kleine Animationen, was sich antippen, halten oder wischen lässt. Jeder Hinweis endet, sobald du die Geste einmal genutzt hast."),
             settings.gestureHintsEnabled,{v->update {it.copy(gestureHintsEnabled=v)}},"mode-hints") {on,m->HintPicture(on,m)}

@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -29,6 +31,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Build 114 · the bar chart: duration badges by their place among the connections in view, the now
@@ -186,6 +190,28 @@ class Build114ChartTest {
             assertEquals(120f * next, height(), 1f)
         }
         compose.runOnIdle { assertEquals(setOf(120), heights) }
+    }
+
+    @Test fun settlingOnANewColumnProjectsTheSameTrailWithoutRemeasuringIt() {
+        val scroll = LazyListState()
+        lateinit var scope: CoroutineScope
+        compose.setContent {
+            scope = rememberCoroutineScope()
+            val columnWidth = with(LocalDensity.current) { 110.dp.roundToPx() }
+            OpenVTheme(AppSettings(quietMode = true)) {
+                OeffiTimelineGraph(trips, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
+            }
+        }
+        fun trail() = compose.onNodeWithTag("timeline-footprints-t2-0", useUnmergedTree = true).fetchSemanticsNode()
+        val height = trail().size.height
+        val drawnHeight = trail().boundsInRoot.height
+
+        for (index in listOf(1, 2, 0)) {
+            compose.runOnIdle { scope.launch { scroll.scrollToItem(index) } }
+            compose.waitForIdle()
+            assertEquals(height, trail().size.height)
+            if (index == 2) assertTrue(kotlin.math.abs(drawnHeight - trail().boundsInRoot.height) > 1f)
+        }
     }
 
     // ---- the subpage ----

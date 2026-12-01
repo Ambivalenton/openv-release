@@ -42,6 +42,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     val savedPages=rememberSaveableStateHolder()
     val page=navigation.page
     val settings=ui.store.settings
+    val systemDark=androidx.compose.foundation.isSystemInDarkTheme()
     val context=androidx.compose.ui.platform.LocalContext.current
     val icons=remember(context){dev.ambivalenton.openv.launcher.LauncherIconManager(context)}
     val currentLogo=ui.store.launcherLogo?:remember(icons){icons.current()}
@@ -61,13 +62,21 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     var legalDocument by rememberSaveable {mutableStateOf<String?>(null)}
     BackHandler(page!=SettingsPage.ROOT) {navigation.back()}
     Column(Modifier.fillMaxSize()) {
-        if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi)
+        if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
+            settings=settings,onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings)
         AnimatedContent(page,modifier=Modifier.weight(1f),label="settings-page",
             transitionSpec={ if(settings.reduceMotion) (EnterTransition.None togetherWith ExitTransition.None) else (fadeIn(tween(180))+slideInHorizontally(tween(220)){it/12}) togetherWith
                 (fadeOut(tween(120))+slideOutHorizontally(tween(180)){-it/12}) }) {destination ->
             savedPages.SaveableStateProvider(destination.name) {
+                val pageScroll = rememberScrollState()
+                LaunchedEffect(navigation.anchor) {
+                    if (destination == SettingsPage.MODES_MORE && navigation.anchor == "settings-header-action") {
+                        pageScroll.scrollTo(0)
+                        navigation.anchor = null
+                    }
+                }
                 Column(Modifier.fillMaxSize().testTag("settings-page-${destination.name}")
-                    .verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+LocalNavigationClearance.current),
+                    .verticalScroll(pageScroll).padding(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+LocalNavigationClearance.current),
                     // Build 147: the design page holds many large frames; more air between them keeps each one apart.
                     verticalArrangement=Arrangement.spacedBy(if(destination==SettingsPage.DESIGN) 30.dp else 14.dp)) {
                     when(destination) {
@@ -91,7 +100,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             }
                             }
                         }
-                        SettingsPage.MODES_MORE -> AppModesMoreSettings(settings,vm::settings)
+                        SettingsPage.MODES_MORE -> AppModesMoreSettings(settings, vm::settings)
                         SettingsPage.BUILDER -> AppBuilderSettings(settings,vm::settings)
                         SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
                             when(child) {
@@ -113,7 +122,19 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,vm::settings)
                             // The overview design gets its framed preview like the others.
                             OverviewDesignSelector(ui.store,overview) {navigation.open(SettingsPage.SENTENCES)}
-                            // Build 135: when the day and the night design change, between the overview and the type.
+                            val wallpaperFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
+                            LaunchedEffect(navigation.anchor) {
+                                if(navigation.anchor=="wallpaper") {kotlinx.coroutines.delay(260);runCatching {wallpaperFrame.bringIntoView()};navigation.anchor=null}
+                            }
+                            Box(Modifier.bringIntoViewRequester(wallpaperFrame)) {
+                                val night = settings.dayNightIsNight(systemDark)
+                                WallpaperFrame(settings.wallpaperFor(night), night) { targetNight, change ->
+                                    vm.changeWallpaper(targetNight, change) { name ->
+                                        dev.ambivalenton.openv.ui.theme.WallpaperFiles.delete(context.applicationContext, name)
+                                    }
+                                }
+                            }
+                            // Build 135: when the day and the night design change, after the background.
                             val dayNightFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
                             LaunchedEffect(navigation.anchor) {
                                 if(navigation.anchor=="day-night") {kotlinx.coroutines.delay(260);runCatching {dayNightFrame.bringIntoView()};navigation.anchor=null}
@@ -121,14 +142,6 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             Box(Modifier.bringIntoViewRequester(dayNightFrame)) {
                                 DayNightFrame(settings,vm::settings,
                                     ui.store.presence?.location?.takeIf {it.hasCoordinates} ?: settings.manualOrigin?.takeIf {it.hasCoordinates})
-                            }
-                            // Build 141: the person's own picture, between "Tag & Nacht" and "Schrift & Lesbarkeit".
-                            val wallpaperFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
-                            LaunchedEffect(navigation.anchor) {
-                                if(navigation.anchor=="wallpaper") {kotlinx.coroutines.delay(260);runCatching {wallpaperFrame.bringIntoView()};navigation.anchor=null}
-                            }
-                            Box(Modifier.bringIntoViewRequester(wallpaperFrame)) {
-                                dev.ambivalenton.openv.ui.components.WallpaperFrame(settings,vm::settings)
                             }
                             SettingsMenu(destination,navigation::open,setOf(SettingsPage.APP_THEME,SettingsPage.BOARD,SettingsPage.TIMELINE,SettingsPage.NETWORK_PLAN,SettingsPage.SENTENCES))
                         }

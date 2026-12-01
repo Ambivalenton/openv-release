@@ -366,7 +366,15 @@ private fun OeffiTimelineGraphBody(
                         ) {
                             val q = composeScale
                             val clocks = remember(trip, q, fontScale) { timelineClockLabels(trip, q, fontScale) }
-                            val tracks = remember(trip, q, fontScale, clocks) { timelineWalkTracks(trip, q, fontScale, clocks, fringeDp, approachDp) }
+                            // Fit each column's trail once from its own window. The live chart moves it
+                            // without rebuilding the pattern when a different window settles.
+                            val referenceScale = remember(extents, index, columns.count, heightPx, density) {
+                                chartFrameAt(index.toFloat(), trips, extents, columns.count, origin,
+                                    topDp, heightPx / density.density - topDp, lastIndex).scale
+                            }
+                            val tracks = remember(trip, referenceScale, fringeDp) {
+                                timelineWalkTracks(trip, referenceScale, fontScale, emptyList(), fringeDp, approachDp)
+                            }
                             val layouts=remember(trip.id) {mutableStateMapOf<String,FootprintClockText>()}
                             /** Offset of [time] below the departure at the layout scale, in dp. */
                             fun offQ(time: Long) = (time - trip.startTime) / 60_000f * q
@@ -465,19 +473,20 @@ private fun OeffiTimelineGraphBody(
                             outsideOf(leaving, true).forEach { key("walk-out-${it.label.key}") { Chip(it, true) } }
                             outsideOf(morph.current, true).forEach { key("walk-${it.label.key}") { Chip(it, false) } }
                             // Clock geometry stays local to the label. The mask follows its live position.
-                            val trackClocks = morph.current.mapNotNull { clock ->
+                            fun trackClocks(clocks: List<PlacedClock>, leaving: Boolean) = clocks.mapNotNull { clock ->
                                 val label = clock.label
                                 val key = if (label.placement == TimelineClockPlacement.INSIDE) label.key else "chip-${label.key}"
-                                layouts[key]?.let { topOf(clock) to it }
+                                layouts[key]?.let { Triple(topOf(clock), it, alphaOf(clock, leaving)) }
                             }
+                            val clockMasks = if (tracks.isEmpty()) emptyList()
+                                else trackClocks(leaving, true) + trackClocks(morph.current, false)
                             // Final layer: accent soles with a contour over digits and chip borders.
                             tracks.forEach {track -> key("track-${track.segmentIndex}") {
                                 val segment=trip.segments[track.segmentIndex]
                                 val x=columnWidth/2-barWidth/2
                                 val referenceHeight = kotlin.math.ceil(((track.bottomDp - track.topDp) * d).coerceAtLeast(d)).toInt()
-                                val spec = if (quietMode || morph.provisional) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.tween(CLOCK_MORPH_MS)
-                                val topConstant by androidx.compose.animation.core.animateFloatAsState(track.topDp - offQ(segment.startTime), spec, label = "track-top")
-                                val bottomConstant by androidx.compose.animation.core.animateFloatAsState(track.bottomDp - offQ(segment.endTime), spec, label = "track-bottom")
+                                val topConstant = track.topDp - minutes(segment.startTime) * referenceScale
+                                val bottomConstant = track.bottomDp - minutes(segment.endTime) * referenceScale
                                 val top = { yPx(segment.startTime) + topConstant * d }
                                 val stretch = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) / referenceHeight }
                                 val xPx = with(density) { x.toPx() }
@@ -489,8 +498,8 @@ private fun OeffiTimelineGraphBody(
                                     projectedClocks = {
                                         val origin = top()
                                         val scale = stretch()
-                                        trackClocks.map { (clockTop, clock) ->
-                                            clock.inProjectedTrack(-xPx, clockTop() - origin, scale)
+                                        clockMasks.map { (clockTop, clock, opacity) ->
+                                            clock.inProjectedTrack(-xPx, clockTop() - origin, scale).copy(opacity = opacity())
                                         }
                                     })
                             } }
@@ -522,7 +531,7 @@ internal fun chartAxisMarks(window: TimelineWindow, zone: ZoneId = dev.ambivalen
     }
 }
 
-/** Keeps the drawing surface at the last resting scale during a horizontal swipe. */
+/** Projects a fixed drawing surface, including when a new horizontal position settles. */
 internal fun Modifier.projectedFootprintSpan(referenceHeight: Int, top: () -> Float, stretch: () -> Float): Modifier =
     liveSpan(top, { referenceHeight.toFloat() }).graphicsLayer {
         transformOrigin = TransformOrigin(0f, 0f)

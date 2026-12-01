@@ -183,6 +183,32 @@ class Build93LogicTest {
             schedule.copy(schedule = DayNightSchedule.SUN).scheduledNight(ZonedDateTime.of(2026, 6, 21, 23, 0, 0, 0, berlin), null, null))
     }
 
+    @Test fun dayAndNightWallpaperEditsSurviveAutoSwitchingAndSavedPreferences() {
+        val legacy = WallpaperSettings().showingPicture("wall-1.jpg")
+        val starting = AppSettings(appTheme = AppTheme.CLASSIC_DARK, wallpaper = legacy)
+        assertTrue(starting.dayNightIsNight(false))
+        assertEquals(legacy, starting.wallpaperFor(false))
+        assertEquals(legacy, starting.wallpaperFor(true))
+
+        val dayColor = 0xff6262CCL
+        val night = starting.withScheduledDayNight(true, false)
+            .withWallpaper(true) { it.withoutPicture("wall-1.jpg").showingMotif("violet-afterimage") }
+        assertEquals(setOf("wall-1.jpg"), night.wallpaperPictureNames())
+        val day = night.withScheduledDayNight(false, false).withWallpaper(false) {
+            it.withoutPicture("wall-1.jpg").showingColor(dayColor).copy(veil = .6f)
+        }
+        assertEquals(AppTheme.CLASSIC_LIGHT, day.appTheme)
+        assertTrue(day.wallpaperPictureNames().isEmpty())
+
+        val stored = kotlinx.serialization.json.Json.decodeFromString<AppSettings>(kotlinx.serialization.json.Json.encodeToString(day))
+        assertEquals(dayColor, stored.wallpaperFor(false).color)
+        assertEquals(.6f, stored.wallpaperFor(false).veil)
+        val restoredNight = stored.withDayNight(true)
+        assertTrue(restoredNight.dayNightIsNight(false))
+        assertEquals("violet-afterimage", restoredNight.wallpaperFor(true).motif)
+        assertEquals(day.wallpaperFor(false), restoredNight.wallpaperFor(false))
+    }
+
     @Test fun theButtonSwitchesBetweenTwoRealThemesAndKeepsBothHalves() {
         val light = AppSettings(appTheme = AppTheme.CLASSIC_LIGHT)
         assertTrue(light.nextDayNightIsNight(false))

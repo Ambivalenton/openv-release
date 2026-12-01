@@ -40,6 +40,7 @@ internal val settingsPageTexts: Map<SettingsPage, List<String>> = mapOf(
         "Zeigt deine nächste Abfahrt, auch wenn du eine andere App geöffnet hast. Nutzt denselben Reisestand, ohne zusätzliche Abfragen.",
         "Die Einstellung für Overlays konnte nicht geöffnet werden.",
         "Die Erlaubnis für die schwebende Reisekarte wurde entzogen. Schalte sie erneut ein, um sie zu erteilen.",
+        "Schnellaktion oben in den Einstellungen",
         "Einen Balken im Balkendiagramm gedrückt halten",
     ),
     SettingsPage.BUILDER to listOf(

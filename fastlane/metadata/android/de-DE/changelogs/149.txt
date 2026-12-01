@@ -1,0 +1,3 @@
+Die neue Schnellaktion oben in den Einstellungen lässt sich frei belegen. Das Plus führt direkt zur Auswahl.
+Tag- und Nacht-Design behalten ihren eigenen Hintergrund.
+Fußspuren und Punktlinien folgen beim Scrollen flüssig der Zeitskala.

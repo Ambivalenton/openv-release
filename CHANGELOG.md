@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.7] (149) · 2026-12-01
+
+- Einstellungen: Die Schnellaktion oben rechts lässt sich unter „Modi & Verhalten → Weitere Einstellungen“ konfigurieren. Die Vorschau im Regler wandelt ihr Symbol beim Ziehen.
+- Design & Darstellung: „Hintergrund“ steht zwischen „Übersicht-Design“ und „Tag & Nacht“. Tag und Nacht behalten ihre eigenen Hintergründe.
+- Balkendiagramm: Fußspuren und Punktlinien behalten beim seitlichen Scrollen ihr Muster und folgen flüssig der Zeitskala.
+
 ## [1.2.2.6] (148) · 2026-12-01
 
 - Verbindungen: Die Punktlinie zeigt das Nachladen. Bei einem Fehler werden die Punkte zu kleinen roten X. Antippen versucht die betroffene Richtung erneut.

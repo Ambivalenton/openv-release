@@ -33,6 +33,9 @@ import kotlin.math.*
     val dayStartMinute: Int = 7 * 60,
     val nightStartMinute: Int = 20 * 60,
     val lastAutoNight: Boolean? = null,
+    /** Null retains the shared background from older versions until this half is edited. */
+    val dayWallpaper: WallpaperSettings? = null,
+    val nightWallpaper: WallpaperSettings? = null,
 )
 
 /** True when the appearance shown now is dark; [systemDark] answers for "follow the system". */
@@ -57,19 +60,23 @@ fun counterpartTheme(theme: AppTheme, night: Boolean, quiet: Boolean = false): A
  * light → "Nacht" (a dark theme), dark → "Tag" (a light one).
  */
 fun AppSettings.withDayNight(night: Boolean, systemDark: Boolean = false): AppSettings {
-    val current = appearanceProfile()
     if (dayNight.other != null && dayNight.night == night) return this
-    val target = dayNight.other ?: run {
+    val current = appearanceProfile()
+    fun derivedProfile(useNight: Boolean): AppearanceProfile {
         val theme = appTheme
-        if (theme == null) current.copy(themeMode = if (night) ThemeMode.DARK else ThemeMode.LIGHT)
-        else current.copy(appTheme = counterpartTheme(theme, night, quietMode))
+        return if (theme == null) current.copy(themeMode = if (useNight) ThemeMode.DARK else ThemeMode.LIGHT)
+        else current.copy(appTheme = counterpartTheme(theme, useNight, quietMode))
     }
-    return applyProfile(target).copy(dayNight = dayNight.copy(night = night, other = current))
+    val target = dayNight.other ?: derivedProfile(night)
+    val other = if (dayNight.other == null && appearanceIsDark(systemDark) == night) derivedProfile(!night) else current
+    return applyProfile(target).copy(dayNight = dayNight.copy(night = night, other = other))
 }
 
-/** 2.10: the half the button switches to next (first use: the other brightness of the current theme). */
-fun AppSettings.nextDayNightIsNight(systemDark: Boolean): Boolean =
-    if (dayNight.other == null) !appearanceIsDark(systemDark) else !dayNight.night
+/** Before the first swap, the current theme determines which half is shown. */
+fun AppSettings.dayNightIsNight(systemDark: Boolean): Boolean =
+    if (dayNight.other == null) appearanceIsDark(systemDark) else dayNight.night
+
+fun AppSettings.nextDayNightIsNight(systemDark: Boolean): Boolean = !dayNightIsNight(systemDark)
 
 /** 2.10: sunrise and sunset of one day (null in polar day or night). */
 data class SunTimes(val sunrise: Instant, val sunset: Instant)

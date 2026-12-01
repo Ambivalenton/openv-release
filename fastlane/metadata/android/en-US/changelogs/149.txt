@@ -1,0 +1,3 @@
+Choose a quick action for the settings header. Tap the plus to set it up.
+Day and night designs keep separate backgrounds.
+Footprints and dotted trails follow the time scale smoothly while scrolling.

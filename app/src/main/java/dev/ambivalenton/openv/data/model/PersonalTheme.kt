@@ -27,7 +27,7 @@ fun validPersonalThemeName(value:String)=value.length in 1..48&&value.none{it.is
 fun AppSettings.personalDesign(logo:AppLogo)=PersonalDesign(appearanceProfile(),fontId,
     overview.copy(bufferMinutes=0f,routingPreferences=OverviewRoutingPreferences()),
     board.copy(selectedStop=null),timelineShowWalking,logo.currentReplacement(),networkPlanDesign,
-    dayNight.copy(lastAutoNight=null))
+    dayNight.copy(lastAutoNight=null,dayWallpaper=null,nightWallpaper=null))
 
 /** 2.10: whether [design] is the design shown now (older themes without day/night compare without it). */
 fun PersonalDesign.matches(current:PersonalDesign)=
@@ -42,7 +42,8 @@ fun AppSettings.withPersonalDesign(d:PersonalDesign):AppSettings {
         timelinePalettes=p.timelinePalettes,timelineLineColors=p.timelineLineColors,timelineShowWalking=d.timelineShowWalking,
         overview=d.overview.copy(bufferMinutes=overview.bufferMinutes,routingPreferences=overview.routingPreferences),
         board=d.board.copy(selectedStop=board.selectedStop),networkPlanDesign=d.networkPlan ?: networkPlanDesign,
-        dayNight=d.dayNight?.copy(lastAutoNight=dayNight.lastAutoNight) ?: dayNight)
+        dayNight=d.dayNight?.copy(lastAutoNight=dayNight.lastAutoNight,
+            dayWallpaper=dayNight.dayWallpaper,nightWallpaper=dayNight.nightWallpaper) ?: dayNight)
     // Quiet mode owns a separate restrained appearance. Preserve the chosen normal profile.
     return if(!quietMode)next else next.copy(quietMode=false).withQuietMode(true)
 }

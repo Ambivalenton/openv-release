@@ -191,7 +191,8 @@ class MainActivity : ComponentActivity() {
             val sessionTheme by dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle()
             val shownSettings = ui.store.settings.withSessionTheme(sessionTheme)
             val wallpaperQuiet = shownSettings.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
-            val wallpaper = dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(shownSettings.wallpaper, wallpaperQuiet)
+            val wallpaperNight = ui.store.settings.dayNightIsNight(androidx.compose.foundation.isSystemInDarkTheme())
+            val wallpaper = dev.ambivalenton.openv.ui.theme.rememberWallpaperStage(shownSettings.wallpaperFor(wallpaperNight), wallpaperQuiet)
             OpenVTheme(shownSettings, wallpaperStage = wallpaper.takeIf { ui.storageError == null && !needsFirstLaunchSetup(ui.store) }) {
             dev.ambivalenton.openv.ui.theme.RainbowAccents(shownSettings.rainbowMode && !shownSettings.monochrome) {
                 val dark = MaterialTheme.colorScheme.background.luminance() < .3f
@@ -1033,7 +1034,7 @@ private fun OpenVNavigation(
         topBar = {
             if(route=="settings") SettingsAppBar(settingsNavigation,{nav.popBackStack()},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
                 settings=ui.store.settings.withSessionTheme(dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle().value),
-                onDayNight={vm.toggleDayNight(systemDark)}) else TopAppBar(
+                onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings) else TopAppBar(
                 modifier=Modifier.appSystemHeader(),
                 colors=appTopBarColors(),
                 title = {

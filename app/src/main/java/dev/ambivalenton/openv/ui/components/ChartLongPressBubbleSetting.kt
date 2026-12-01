@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,14 +56,20 @@ internal class SliderSpeechShape(private val body:Shape,private val tipFraction:
  * rests on a stop. [description] optionally explains the shown stop below the slider.
  */
 @Composable internal fun StepBubbleSetting(title:String,options:List<String>,selected:Int,onSelect:(Int)->Unit,tag:String,
-    description:((Int)->String)?=null,framed:Boolean=true) {
+    description:((Int)->String)?=null,framed:Boolean=true,
+    preview: (@Composable (State<Float>) -> Unit)? = null, confirmChoice: Boolean = false) {
     val last=options.lastIndex.coerceAtLeast(1)
     var value by rememberSaveable {mutableFloatStateOf(selected.toFloat())}
     var displayed by rememberSaveable {mutableIntStateOf(selected)}
     LaunchedEffect(selected){value=selected.toFloat()}
-    val calm=LocalAppSettings.current.reduceMotion
+    val calm=LocalAppSettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val haptics=androidx.compose.ui.platform.LocalHapticFeedback.current
-    val position by animateFloatAsState(value/last,tween(if(calm)0 else 160),label="action-bubble-position")
+    val progress = animateFloatAsState(value / last, when {
+        calm -> snap()
+        preview != null -> spring(dampingRatio = .72f, stiffness = 420f)
+        else -> tween(160)
+    }, label = "action-bubble-position")
+    val position = progress.value.coerceIn(0f, 1f)
     LaunchedEffect(position){val notch=(position*last).roundToInt().coerceIn(0,options.lastIndex);if(kotlin.math.abs(position*last-notch)<.035f)displayed=notch}
     val colors=MaterialTheme.colorScheme
     // Inside a frame of "Modi & Verhalten" no second frame of its own.
@@ -74,9 +81,13 @@ internal class SliderSpeechShape(private val body:Shape,private val tipFraction:
                 val width=minOf(210.dp,maxWidth);val thumb=12.dp+(maxWidth-24.dp)*position
                 val left=(thumb-width/2).coerceIn(0.dp,maxWidth-width);val fraction=((thumb-left)/width).coerceIn(0f,1f)
                 Surface(Modifier.offset(x=left).width(width).fillMaxHeight().testTag("$tag-bubble"),shape=SliderSpeechShape(appCorner(18.dp),fraction,position<=.001f,position>=.999f),color=colors.primaryContainer,contentColor=colors.onPrimaryContainer,border=BorderStroke(.8.dp,colors.primary.copy(alpha=.45f)),shadowElevation=2.dp){
-                    Box(Modifier.appPanelDecoration().padding(start=12.dp,end=12.dp,top=10.dp,bottom=20.dp),contentAlignment=Alignment.Center){
-                        AnimatedContent(displayed,transitionSpec={fadeIn(tween(if(calm)0 else 160)) togetherWith fadeOut(tween(if(calm)0 else 110))},label="action-bubble-text"){index->
-                            // Build 113: shrinks and wraps between words only ("Kompaktansicht öffnen" never as "Kompaktansich/t").
+                    val confirm = if (confirmChoice) Modifier.clickable(role = Role.Button) { onSelect(displayed) } else Modifier
+                    Row(Modifier.appPanelDecoration().then(confirm).padding(start=12.dp,end=12.dp,top=10.dp,bottom=20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        preview?.invoke(progress)
+                        AnimatedContent(displayed, modifier = Modifier.weight(1f),
+                            transitionSpec={fadeIn(tween(if(calm)0 else 160)) togetherWith fadeOut(tween(if(calm)0 else 110))},label="action-bubble-text"){index->
+                            // Fits and wraps between words only, even when the heading uses large type.
                             FittedText(options[index.coerceIn(options.indices)],Modifier.fillMaxWidth().testTag("$tag-value"),color=colors.onPrimaryContainer,
                                 textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium,maxLines=3)
                         }

@@ -4,7 +4,7 @@ package dev.ambivalenton.openv.data.model
 import kotlinx.serialization.Serializable
 
 /*
- * Build 141 · "Hintergrund" (Design & Darstellung, between "Tag & Nacht" and "Schrift & Lesbarkeit"): what lies behind
+ * "Hintergrund" (Design & Darstellung): what lies behind
  * the app – the design's own backdrop, nothing but its ground colour, a colour, a gradient or a picture of the person's
  * own. Pictures are copied once, at screen size, into the app's private storage; only their file names are stored here
  * (at most [WALLPAPER_MAX_PICTURES], newest first), so the person can switch between them. Nothing leaves the device:
@@ -86,6 +86,18 @@ const val WALLPAPER_MAX_DOTS = 24
     /** Pictures that fell out of the list ([WALLPAPER_MAX_PICTURES]) and may be deleted. */
     fun droppedBy(next: WallpaperSettings) = (pictures + listOfNotNull(image)).toSet() - (next.pictures + listOfNotNull(next.image)).toSet()
 }
+
+/** Older settings had one background. Until a half is edited, it still uses that background. */
+fun AppSettings.wallpaperFor(night: Boolean): WallpaperSettings =
+    (if (night) dayNight.nightWallpaper else dayNight.dayWallpaper) ?: wallpaper
+
+fun AppSettings.withWallpaper(night: Boolean, change: (WallpaperSettings) -> WallpaperSettings): AppSettings {
+    val edited = change(wallpaperFor(night))
+    return copy(dayNight = if (night) dayNight.copy(nightWallpaper = edited) else dayNight.copy(dayWallpaper = edited))
+}
+
+internal fun AppSettings.wallpaperPictureNames(): Set<String> =
+    listOf(wallpaperFor(false), wallpaperFor(true)).flatMap { it.gallery + listOfNotNull(it.image) }.toSet()
 
 const val WALLPAPER_DEFAULT_VEIL = .38f
 const val WALLPAPER_DEFAULT_SOFTNESS = .55f

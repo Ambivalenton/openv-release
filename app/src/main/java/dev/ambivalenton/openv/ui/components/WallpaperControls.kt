@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,24 +97,28 @@ private fun WallpaperSettings.tab() = when (kind) {
     WallpaperKind.PICTURE -> BackgroundTab.PHOTO
 }
 
-@Composable fun WallpaperFrame(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
+@Composable fun WallpaperFrame(paper: WallpaperSettings, night: Boolean, update: (Boolean, (WallpaperSettings) -> WallpaperSettings) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val paper = settings.wallpaper
     val stage = LocalWallpaperStage.current
     val scheme = MaterialTheme.colorScheme
-    var tab by remember { mutableStateOf(paper.tab()) }
+    val currentNight by rememberUpdatedState(night)
+    var tab by remember(night) { mutableStateOf(paper.tab()) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var studio by remember { mutableStateOf(false) }
-    var allMotifs by remember { mutableStateOf(false) }
+    var failed by remember(night) { mutableStateOf(false) }
+    var studio by remember(night) { mutableStateOf(false) }
+    var allMotifs by remember(night) { mutableStateOf(false) }
     var addOrigin by remember { mutableStateOf<Offset?>(null) }
+    var photoNight by rememberSaveable { mutableStateOf<Boolean?>(null) }
     fun choose(origin: Offset?, change: (WallpaperSettings) -> WallpaperSettings) {
         stage?.origin = origin
-        update { it.copy(wallpaper = change(it.wallpaper)) }
+        update(night, change)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val targetNight = photoNight ?: night
+        photoNight = null
         if (uri == null) return@rememberLauncherForActivityResult
+        val origin = addOrigin
         scope.launch {
             busy = true; failed = false
             val metrics = context.resources.displayMetrics
@@ -121,16 +126,21 @@ private fun WallpaperSettings.tab() = when (kind) {
                 withContext(Dispatchers.IO) { WallpaperFiles.import(context.applicationContext, uri, maxOf(metrics.widthPixels, metrics.heightPixels)) }
             }.getOrNull()
             busy = false
-            if (name == null) { failed = true; return@launch }
-            val before = paper
-            choose(addOrigin) { it.showingPicture(name) }
-            val dropped = before.droppedBy(before.showingPicture(name))
-            if (dropped.isNotEmpty()) withContext(Dispatchers.IO) { dropped.forEach { WallpaperFiles.delete(context.applicationContext, it) } }
+            if (name == null) {
+                if (targetNight == currentNight) failed = true
+                return@launch
+            }
+            if (targetNight == currentNight) stage?.origin = origin
+            update(targetNight) { it.showingPicture(name) }
         }
     }
     SettingsCard(Modifier.testTag("wallpaper-frame")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FittedText(tr("Hintergrund"), style = MaterialTheme.typography.titleMedium)
+                Text(if (night) tr("Für das Nacht-Design") else tr("Für das Tag-Design"),
+                    style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
             BackgroundSwitch(tab) { next, origin ->
                 tab = next
                 if (next == BackgroundTab.DESIGN) choose(origin) { it.showingDesign() }
@@ -181,7 +191,6 @@ private fun WallpaperSettings.tab() = when (kind) {
                                         if (shown) Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(24.dp).clip(CircleShape)
                                             .background(scheme.inverseSurface).clickable(role = Role.Button, onClickLabel = tr("Bild entfernen")) {
                                                 choose(null) { it.withoutPicture(name) }
-                                                scope.launch(Dispatchers.IO) { WallpaperFiles.delete(context.applicationContext, name) }
                                             }.testTag("wallpaper-remove"), contentAlignment = Alignment.Center) {
                                             AppIcon(R.drawable.ic_close, tr("Bild entfernen"), Modifier.size(14.dp), tint = scheme.inverseOnSurface)
                                         }
@@ -189,7 +198,7 @@ private fun WallpaperSettings.tab() = when (kind) {
                                 }
                             }
                             WindowTile(tr("Bild hinzufügen"), false, "wallpaper-pick", enabled = !busy,
-                                onClick = { o -> addOrigin = o; failed = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                                onClick = { o -> addOrigin = o; photoNight = night; failed = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                                 Box(Modifier.fillMaxSize().background(scheme.secondaryContainer), contentAlignment = Alignment.Center) {
                                     if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = scheme.onSecondaryContainer)
                                     else AppIcon(R.drawable.ic_add, null, Modifier.size(22.dp), tint = scheme.onSecondaryContainer)
@@ -198,7 +207,7 @@ private fun WallpaperSettings.tab() = when (kind) {
                         }
                         if (failed) Text(tr("Das Bild konnte nicht geöffnet werden."), style = MaterialTheme.typography.labelMedium, color = scheme.error)
                         if (paper.hasImage) SettledSlider(tr("Weichzeichnen"), paper.pictureBlur, 0f..1f, "wallpaper-blur") { v ->
-                            update { it.copy(wallpaper = it.wallpaper.copy(pictureBlur = v)) } }
+                            update(night) { it.copy(pictureBlur = v) } }
                     }
                 }
             }
@@ -206,7 +215,7 @@ private fun WallpaperSettings.tab() = when (kind) {
                 enter = expandVertically(spring(dampingRatio = .8f, stiffness = 420f)) + fadeIn(),
                 exit = shrinkVertically(spring(stiffness = 520f)) + fadeOut()) {
                 SettledSlider(tr("Schleier"), paper.shownVeil, WALLPAPER_MIN_VEIL..WALLPAPER_MAX_VEIL, "wallpaper-veil") { v ->
-                    update { it.copy(wallpaper = it.wallpaper.copy(veil = v)) } }
+                    update(night) { it.copy(veil = v) } }
             }
             if (paper.active && LocalAppVisuals.current.readability.contrast == AppContrast.HIGH)
                 Text(tr("Mit „Hoher Textkontrast“ bleibt der Hintergrund schlicht."), style = MaterialTheme.typography.labelMedium)

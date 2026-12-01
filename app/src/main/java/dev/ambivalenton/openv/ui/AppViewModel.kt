@@ -1440,6 +1440,18 @@ class AppViewModel(
 
     fun settings(change: (AppSettings) -> AppSettings) = mutate { preferences.update(change) }
 
+    fun changeWallpaper(night: Boolean, change: (WallpaperSettings) -> WallpaperSettings, deletePicture: (String) -> Unit) =
+        mutate(refreshWidgets = false) {
+            var unused = emptySet<String>()
+            preferences.update { settings ->
+                val updated = settings.withWallpaper(night, change)
+                // A picture inherited from the old common background can still belong to the other half.
+                unused = settings.wallpaperPictureNames() - updated.wallpaperPictureNames()
+                updated
+            }
+            withContext(Dispatchers.IO) { unused.forEach(deletePicture) }
+        }
+
     fun quickWidgetSettings(change: (WidgetStyle) -> WidgetStyle) {
         viewModelScope.launch {
             try {

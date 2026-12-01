@@ -198,7 +198,8 @@ class Build142UiTest {
         var settings by mutableStateOf(AppSettings(appTheme = AppTheme.TUBE_RAIN))
         var paletteIsDark = false
         compose.setContent {
-            val stage = rememberWallpaperStage(settings.wallpaper, false)
+            val night = settings.dayNightIsNight(false)
+            val stage = rememberWallpaperStage(settings.wallpaperFor(night), false)
             OpenVTheme(settings, wallpaperStage = stage) {
                 val dark = MaterialTheme.colorScheme.background.luminance() < .3f
                 SideEffect { paletteIsDark = dark }
@@ -206,7 +207,9 @@ class Build142UiTest {
                     AppOverlayHost(LocalAppOverlay.current!!, Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize().appThemeBackground(capture = true)) {
                             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                                WallpaperFrame(settings) { change -> settings = change(settings) }
+                                WallpaperFrame(settings.wallpaperFor(night), night) { target, change ->
+                                    settings = settings.withWallpaper(target, change)
+                                }
                             }
                         }
                     }
@@ -224,23 +227,29 @@ class Build142UiTest {
         compose.onNodeWithTag("studio-grid").performTouchInput { click(Offset(width * .5f, height * .5f)) }; settle()
         save("studio")
         compose.onNodeWithTag("studio-apply").performClick(); settle(); settle()
-        assertEquals(WallpaperKind.COLOR, settings.wallpaper.kind)
-        assertEquals(4, settings.wallpaper.dots.size)
+        assertEquals(WallpaperKind.COLOR, settings.wallpaperFor(true).kind)
+        assertEquals(4, settings.wallpaperFor(true).dots.size)
         compose.onNodeWithTag("wallpaper-veil").assertExists()
         save("field")
         compose.onNodeWithTag("wallpaper-tab-motif").performClick(); settle()
         compose.onNodeWithTag("wallpaper-motif-violet-afterimage").performClick(); settle()
-        assertEquals(WallpaperKind.MOTIF, settings.wallpaper.kind)
-        assertEquals("violet-afterimage", settings.wallpaper.motif)
+        assertEquals(WallpaperKind.MOTIF, settings.wallpaperFor(true).kind)
+        assertEquals("violet-afterimage", settings.wallpaperFor(true).motif)
         assertTrue(paletteIsDark)
         save("motif")
         compose.onNodeWithTag("wallpaper-motifs-all").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
         compose.onNodeWithTag("wallpaper-motif-sheet").assertExists()
         save("motif-sheet")
         compose.onNodeWithTag("motif-paper-moon").performClick(); settle()
-        assertEquals("paper-moon", settings.wallpaper.motif)
+        assertEquals("paper-moon", settings.wallpaperFor(true).motif)
         compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
         assertFalse(paletteIsDark)
+        compose.runOnIdle { settings = settings.withDayNight(false) }; settle()
+        compose.onNodeWithTag("wallpaper-tab-design").assertIsSelected()
+        compose.onNodeWithText("Für das Tag-Design").assertExists()
+        assertEquals(WallpaperKind.DESIGN, settings.wallpaperFor(false).kind)
+        compose.runOnIdle { settings = settings.withDayNight(true) }; settle()
+        compose.onNodeWithTag("wallpaper-motif-paper-moon").assertIsSelected()
         compose.onNodeWithTag("wallpaper-tab-design").performClick(); settle()
         assertTrue(paletteIsDark)
     }

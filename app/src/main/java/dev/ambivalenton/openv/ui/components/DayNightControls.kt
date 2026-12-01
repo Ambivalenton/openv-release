@@ -109,7 +109,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSunMoon(night:
 @Composable fun DayNightButton(settings: AppSettings, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val toNight = settings.nextDayNightIsNight(systemDark)
-    val calm = LocalAppSettings.current.reduceMotion
+    val calm = LocalAppSettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
     val progress by animateFloatAsState(if (toNight) 1f else 0f,
         if (calm) snap() else spring(dampingRatio = .82f, stiffness = 140f), label = "day-night")
     val press = remember { Animatable(1f) }
