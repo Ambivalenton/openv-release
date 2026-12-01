@@ -81,12 +81,14 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
     drawPath(geometry.mask,brush(color))
 }
 
-@Composable internal fun RollingWalkingTrack(color:Color,modifier:Modifier,trackKey:String,clocks:List<FootprintClockText>,
+@Composable internal fun RollingWalkingTrack(color:Color,modifier:Modifier,trackKey:String,clocks:()->List<FootprintClockText>,
     sizeScale:Float,straight:Boolean,style:FootprintStyle,horizontal:Boolean,glyphScale:Float,speed:Float,
     accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,still:Boolean=false) {
     var viewport by remember {mutableStateOf(IntSize.Zero)}
     val configured=LocalFootprintSeed.current
-    val seed=remember(trackKey,configured){walkingRouteSeed(configured?:Random.nextLong(),trackKey)}
+    val seed=remember(trackKey,configured,still) {
+        walkingRouteSeed(configured ?: if (still) 0L else Random.nextLong(), trackKey)
+    }
     var cycle by remember(trackKey){mutableLongStateOf(0L)}
     val progress=remember(trackKey){mutableFloatStateOf(0f)}
     var moving by remember(still){mutableStateOf(!still && ValueAnimator.areAnimatorsEnabled())}
@@ -114,7 +116,14 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
     }
     Box(modifier.onSizeChanged {viewport=it}.drawWithCache {
         val zones=accentZonePath(accentZones)
-        onDrawBehind {geometry?.let {g->withAccentZones(zones,color,accent) {ink->drawRollingTrace(g,ink,if(moving)rollingMotionPhase(style,progress.floatValue) else null,clocks)}}}
+        onDrawBehind {
+            geometry?.let { g ->
+                val clockMasks = clocks()
+                withAccentZones(zones, color, accent) { ink ->
+                    drawRollingTrace(g, ink, if (moving) rollingMotionPhase(style, progress.floatValue) else null, clockMasks)
+                }
+            }
+        }
     })
 }
 

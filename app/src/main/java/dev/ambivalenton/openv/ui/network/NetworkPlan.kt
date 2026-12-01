@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.ui.network
 
+import dev.ambivalenton.openv.ui.components.GRID_MARK_ENTRY_MILLIS
+import dev.ambivalenton.openv.ui.components.drawGrowingGridMark
 import dev.ambivalenton.openv.ui.components.systemCancelled
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -270,7 +272,7 @@ fun NetworkPlan(
     }
     /** The grid fades in with edit mode (also when a hold switches to it) instead of popping up. */
     // Long enough to see the dots before they become plus signs.
-    val gridIn by animateFloatAsState(if (editing) 1f else 0f, if (quiet) snap() else tween(if (editing) 460 else 300), label = "network-grid")
+    val gridIn by animateFloatAsState(if (editing) 1f else 0f, if (quiet) snap() else tween(if (editing) GRID_MARK_ENTRY_MILLIS else 300), label = "network-grid")
     val labelMeasurer = rememberTextMeasurer()
     // Words are hyphenated by the platform only where even the widest plate cannot hold them.
     val labelStyle = MaterialTheme.typography.labelSmall.let { it.copy(fontSize = it.fontSize * .9f, lineHeight = it.lineHeight * .9f,
@@ -611,20 +613,13 @@ fun NetworkPlan(
                     // Build 101/102: in edit mode every grid point is a small grey "+" (a tap on a free one adds a
                     // favourite there). Outside it the grid is gone. Opening, small dots appear first and then
                     // grow their arms into the plus; closing runs the other way.
-                    val dots = (gridIn / .4f).coerceIn(0f, 1f)
-                    val arms = ((gridIn - .4f) / .6f).coerceIn(0f, 1f)
-                    val arm = minOf(4.5.dp.toPx(), pitch * .13f) * arms
-                    val stroke = (1.6f + .2f * arms).dp.toPx()
-                    val ink = scheme.onSurfaceVariant.copy(alpha = .46f * dots)
+                    val reach = minOf(4.5.dp.toPx(), pitch * .13f)
+                    val ink = scheme.onSurfaceVariant.copy(alpha = .46f)
                     for (x in 0 until columns) for (y in 0 until rows) {
                         val p = GridPoint(x, y)
                         val c = geometry.center(p)
                         if (moving != null && p == moveTarget) { drawCircle(scheme.primary, pitch * .16f, c); continue }
-                        if (arm < .75f) drawCircle(ink, (1f + .6f * dots).dp.toPx(), c)
-                        else {
-                            drawLine(ink, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), stroke, StrokeCap.Round)
-                            drawLine(ink, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), stroke, StrokeCap.Round)
-                        }
+                        drawGrowingGridMark(c, ink, reach, gridIn)
                     }
                 }
                 // Lines run to the centre of their nodes; the opaque shapes drawn above end them.

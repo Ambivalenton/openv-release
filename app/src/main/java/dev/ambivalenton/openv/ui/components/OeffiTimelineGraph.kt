@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -417,21 +418,17 @@ private fun OeffiTimelineGraphBody(
                                         .clearAndSetSemantics {if (!leavingChip) {testTag="timeline-${clock.key}-${trip.id}";this[TimelineClockForm]=clock.placement}},
                                     maxWidth=barWidth,tuck=tuck,cut=cut,
                                     onPlaced=if (leavingChip) null else {_,text ->
-                                        // Into column coordinates at the layout scale (footprints use the same).
-                                        val shift=Offset(0f,with(density) {boxTop.dp.toPx()})
-                                        val digits=text?.translated(shift)
-                                        if(digits!=null && layouts["chip-${clock.key}"]!=digits) layouts["chip-${clock.key}"]=digits
+                                        if (text != null && layouts["chip-${clock.key}"] != text) layouts["chip-${clock.key}"] = text
                                     })
                             }
                             @Composable fun Inside(placed: PlacedClock, leavingClock: Boolean) {
                                 val clock = placed.label
                                 val ink=palette[trip.segments[clock.segmentIndex].lineType].content
                                 val labelTag="timeline-${clock.key}-${trip.id}"
-                                val boxTop = offQ(clock.time) + placed.constant
                                 InsideBarClock(clockTime(clock.time),ink,Modifier.liveSpan(topOf(placed), alpha = alphaOf(placed, leavingClock)).fillMaxWidth()
                                     .clearAndSetSemantics {if (!leavingClock) {testTag=labelTag;this[TimelineClockForm]=clock.placement}}) {result ->
                                     if (leavingClock) return@InsideBarClock
-                                    val item=FootprintClockText(result,Offset(0f,with(density) {boxTop.dp.toPx()}),ink)
+                                    val item = FootprintClockText(result, Offset.Zero, ink)
                                     if(layouts[clock.key]!=item) layouts[clock.key]=item
                                 }
                             }
@@ -467,25 +464,35 @@ private fun OeffiTimelineGraphBody(
                             // Walking clocks also sit beneath the accent-coloured footprints.
                             outsideOf(leaving, true).forEach { key("walk-out-${it.label.key}") { Chip(it, true) } }
                             outsideOf(morph.current, true).forEach { key("walk-${it.label.key}") { Chip(it, false) } }
-                            // Final layer: accent soles with a 4 px contour over digits and chip borders.
+                            // Clock geometry stays local to the label. The mask follows its live position.
+                            val trackClocks = morph.current.mapNotNull { clock ->
+                                val label = clock.label
+                                val key = if (label.placement == TimelineClockPlacement.INSIDE) label.key else "chip-${label.key}"
+                                layouts[key]?.let { topOf(clock) to it }
+                            }
+                            // Final layer: accent soles with a contour over digits and chip borders.
                             tracks.forEach {track -> key("track-${track.segmentIndex}") {
                                 val segment=trip.segments[track.segmentIndex]
                                 val x=columnWidth/2-barWidth/2
-                                val origin0=with(density) {Offset(x.toPx(),track.topDp.dp.toPx())}
-                                // Only entries of clocks that still exist (zooming or a refresh changes them).
-                                val keys=clocks.map {it.key}.toSet()
-                                val covered=layouts.filterKeys {it.removePrefix("chip-") in keys}.values.map {it.translated(-origin0)}
-                                // The track's ends follow the walk's own start and end times; a change at rest glides
-                                // together with the times (the first layout after opening is taken as it is).
+                                val referenceHeight = kotlin.math.ceil(((track.bottomDp - track.topDp) * d).coerceAtLeast(d)).toInt()
                                 val spec = if (quietMode || morph.provisional) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.tween(CLOCK_MORPH_MS)
                                 val topConstant by androidx.compose.animation.core.animateFloatAsState(track.topDp - offQ(segment.startTime), spec, label = "track-top")
                                 val bottomConstant by androidx.compose.animation.core.animateFloatAsState(track.bottomDp - offQ(segment.endTime), spec, label = "track-bottom")
                                 val top = { yPx(segment.startTime) + topConstant * d }
+                                val stretch = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) / referenceHeight }
+                                val xPx = with(density) { x.toPx() }
                                 WalkingFootprintTrack(footprintAccent,
-                                    Modifier.offset(x=x).liveSpan(top, { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) })
+                                    Modifier.offset(x=x).projectedFootprintSpan(referenceHeight, top, stretch)
                                         .width(barWidth)
                                         .clearAndSetSemantics {testTag="timeline-footprints-${trip.id}-${track.segmentIndex}"},
-                                    trackKey="${trip.id}:${segment.id}",clocks=covered,glyphScale=glyphScale)
+                                    trackKey="${trip.id}:${segment.id}",glyphScale=glyphScale,
+                                    projectedClocks = {
+                                        val origin = top()
+                                        val scale = stretch()
+                                        trackClocks.map { (clockTop, clock) ->
+                                            clock.inProjectedTrack(-xPx, clockTop() - origin, scale)
+                                        }
+                                    })
                             } }
                         }
                     }
@@ -514,6 +521,13 @@ internal fun chartAxisMarks(window: TimelineWindow, zone: ZoneId = dev.ambivalen
         }
     }
 }
+
+/** Keeps the drawing surface at the last resting scale during a horizontal swipe. */
+internal fun Modifier.projectedFootprintSpan(referenceHeight: Int, top: () -> Float, stretch: () -> Float): Modifier =
+    liveSpan(top, { referenceHeight.toFloat() }).graphicsLayer {
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleY = stretch()
+    }
 
 /**
  * The element's top (px, from the column top) and optionally its height come from the live

@@ -3,10 +3,14 @@ package dev.ambivalenton.openv
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -139,6 +143,49 @@ class Build114ChartTest {
         compose.runOnIdle { settings = settings.copy(nowLine = settings.nowLine.copy(visible = false)) }
         compose.waitForIdle()
         compose.onAllNodesWithTag("timeline-now-line", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun pagingErrorsAndLoadingShareOneBandWithoutMovingTheChart() {
+        val settings = AppSettings(quietMode = true)
+        var ui by mutableStateOf(AppUiState(ready = true, store = StoredState(settings = settings), trips = LoadState(trips)))
+        var retries = 0
+        compose.setContent {
+            OpenVTheme(settings) {
+                ResultsScreen(ui, {}, {}, {}, {}, {}, {}, {}, onFutureConnections = { retries++ })
+            }
+        }
+        fun chartTop() = compose.onNodeWithTag("timeline-viewport").fetchSemanticsNode().boundsInRoot.top
+        val top = chartTop()
+
+        compose.runOnIdle { ui = ui.copy(futureError = "Offline") }
+        compose.onNodeWithTag("results-paging-error").assertExists().performClick()
+        compose.onNodeWithTag("connection-paging-status").assertDoesNotExist()
+        assertEquals(top, chartTop(), 1f)
+        save("chart-paging-error")
+
+        compose.runOnIdle { ui = ui.copy(futureLoading = true) }
+        compose.onNodeWithTag("results-loading").assertExists()
+        compose.onNodeWithTag("results-paging-error").assertDoesNotExist()
+        assertEquals(top, chartTop(), 1f)
+        compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test fun theFootprintSurfaceRetainsItsMeasuredHeightAsTheChartProjectsIt() {
+        var stretch by mutableFloatStateOf(1f)
+        val heights = mutableSetOf<Int>()
+        compose.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.projectedFootprintSpan(120, { 15f }, { stretch }).width(30.dp)
+                    .onSizeChanged { heights += it.height }.testTag("footprint-projection"))
+            }
+        }
+        fun height() = compose.onNodeWithTag("footprint-projection").fetchSemanticsNode().boundsInRoot.height
+        assertEquals(120f, height(), 1f)
+        for (next in listOf(.6f, .8f, 1.25f, 1f)) {
+            compose.runOnIdle { stretch = next }
+            assertEquals(120f * next, height(), 1f)
+        }
+        compose.runOnIdle { assertEquals(setOf(120), heights) }
     }
 
     // ---- the subpage ----

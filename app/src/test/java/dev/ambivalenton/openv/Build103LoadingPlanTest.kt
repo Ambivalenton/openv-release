@@ -109,18 +109,14 @@ class Build103LoadingPlanTest {
         assertTrue("pre-search ${run.prefetchMillis} ms", run.prefetchMillis <= 800)
     }
 
-    /** Build 103: one message at a time instead of three stacked ones. */
-    @Test fun aFailedSearchShowsOneMessageNotThree() {
-        val offline = "Dienst nicht erreichbar. Internetverbindung prüfen und erneut versuchen."
-        // The search's own error card is shown: no further lines below it.
-        assertTrue(dev.ambivalenton.openv.ui.screens.pagingStatusLines(true, offline, offline, true, false, true, false, true).isEmpty())
-        // Both directions failed: one shared line whose retry loads both.
-        val both = dev.ambivalenton.openv.ui.screens.pagingStatusLines(false, offline, offline, true, false, true, false, true)
-        assertEquals(1, both.size); assertTrue(both.single().past && both.single().future)
-        assertEquals("Weitere Verbindungen nicht geladen", both.single().text)
-        // One direction failed: that one only, without end notes beside it.
-        val one = dev.ambivalenton.openv.ui.screens.pagingStatusLines(false, null, offline, false, false, true, false, true)
-        assertEquals(1, one.size); assertTrue(one.single().future && !one.single().past)
+    @Test fun thePagingRailOnlyRetriesFailedDirectionsAndGivesLoadingPriority() {
+        val failed = dev.ambivalenton.openv.ui.AppUiState(pastError = "Offline", futureError = "Timeout")
+        fun retry(ui: dev.ambivalenton.openv.ui.AppUiState) = dev.ambivalenton.openv.ui.screens.pagingRetry(ui)
+        assertEquals(dev.ambivalenton.openv.ui.screens.PagingRetry(true, true), retry(failed))
+        assertEquals(dev.ambivalenton.openv.ui.screens.PagingRetry(false, true), retry(failed.copy(pastError = null)))
+        assertNull(retry(failed.copy(futureLoading = true)))
+        assertNull(retry(failed.copy(canLoadPast = false, canLoadFuture = false)))
+        assertNull(retry(failed.copy(trips = failed.trips.copy(error = "Offline"))))
     }
 
     @Test fun withoutAPreSearchTheFirstPageStillComesFirst() = runTest {

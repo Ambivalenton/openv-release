@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.2.6] (148) · 2026-12-01
+
+- Verbindungen: Die Punktlinie zeigt das Nachladen. Bei einem Fehler werden die Punkte zu kleinen roten X. Antippen versucht die betroffene Richtung erneut.
+- Balkendiagramm: Fußspuren bleiben beim seitlichen Scrollen stabil. Die Zeitbeschriftungen schneiden die Spur an ihrer tatsächlichen Position aus.
+
 ## [1.2.2.5] (147) · 2026-12-01
 
 - Fußabdrücke: Der Tempo-Regler endet nach 200 % in einer festen Spur. Die Abdrücke liegen dann in einer geraden Linie, als wäre jemand den Weg einmal gegangen, und bewegen sich nicht. Neue Installationen starten mit dieser Spur, gespeicherte Einstellungen behalten ihr Tempo.

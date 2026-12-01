@@ -1,0 +1,2 @@
+• A dotted line shows paging activity. Tap the red crosses to retry after an error.
+• Walking tracks stay stable during sideways scrolling.

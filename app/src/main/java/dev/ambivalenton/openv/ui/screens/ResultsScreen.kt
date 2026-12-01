@@ -5,6 +5,7 @@
 package dev.ambivalenton.openv.ui.screens
 
 import dev.ambivalenton.openv.ui.theme.languageCardShape
+import dev.ambivalenton.openv.ui.theme.LocalAppSettings
 import dev.ambivalenton.openv.ui.theme.cardElevation
 import dev.ambivalenton.openv.ui.theme.appFrameShadow
 import dev.ambivalenton.openv.ui.theme.appFrame
@@ -13,6 +14,7 @@ import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.debounce
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -168,11 +171,16 @@ fun ResultsScreen(
                 }
             }
             item(key = "results-status-band") {
-                val loading=ui.trips.loading || ui.historyLoading
+                val loading = ui.trips.loading || ui.historyLoading || ui.pastLoading || ui.futureLoading
+                val retry = pagingRetry(ui)
                 // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
                 Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else 22.dp),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
-                    if(loading) OverviewDottedDivider(Modifier.testTag("results-loading"),isLoading=true)
+                    if (loading) OverviewDottedDivider(Modifier.testTag("results-loading"), isLoading = true)
+                    else if (retry != null) PagingErrorRail(retry) {
+                        if (retry.past) onHistoricalConnections()
+                        if (retry.future) onFutureConnections()
+                    }
                 }
             }
             ui.trips.error?.let { error ->
@@ -210,7 +218,6 @@ fun ResultsScreen(
                             if(!ui.showingRegionalPlan && !ui.futureLoading && ui.canLoadFuture)add(CustomAccessibilityAction(tr("Weitere Verbindungen laden")){onFutureConnections();true})
                         }
                     }) {
-                        ConnectionPagingStatus(ui,onHistoricalConnections,onFutureConnections)
                         TimelineDurationHeader(trips, chartScroll, openDetails, headerAnchor, columns)
                         OeffiTimelineGraph(
                             trips,
@@ -361,92 +368,47 @@ fun TripCard(trip: Trip, initiallyExpanded: Boolean = false, onToggle: (() -> Un
     }
 }
 
-/**
- * One line above the chart; [past]/[future] name what its retry loads again. Build 137: [text] is short and never
- * repeats itself ("Frühere Verbindungen: Frühere Verbindungen konnten …"); the cause is read out from [detail].
- */
-internal data class PagingLine(val text:String,val retry:Boolean,val past:Boolean,val future:Boolean,val detail:String?=null)
+internal data class PagingRetry(val past: Boolean, val future: Boolean)
 
-/**
- * Partial failures keep loaded bars. Build 103: one message at a time – none while the search's own error
- * card is shown (its retry repeats everything), one shared line when both directions failed. End notes
- * ("Keine früheren Verbindungen gefunden.") only with hints switched on and without a failure.
- */
-internal fun pagingStatusLines(searchFailed:Boolean,pastError:String?,futureError:String?,canLoadPast:Boolean,pastLoading:Boolean,
-    canLoadFuture:Boolean,futureLoading:Boolean,hints:Boolean):List<PagingLine> = buildList {
-    if(searchFailed) return@buildList
-    when {
-        pastError!=null && futureError!=null -> add(PagingLine(tr("Weitere Verbindungen nicht geladen"),true,true,true,pastError))
-        pastError!=null -> add(PagingLine(tr("Frühere Verbindungen nicht geladen"),true,true,false,pastError))
-        futureError!=null -> add(PagingLine(tr("Spätere Verbindungen nicht geladen"),true,false,true,futureError))
-        hints -> {
-            if(!canLoadPast && !pastLoading) add(PagingLine(tr("Keine früheren Verbindungen gefunden."),false,true,false))
-            if(!canLoadFuture && !futureLoading) add(PagingLine(tr("Keine späteren Verbindungen gefunden."),false,false,true))
-        }
-    }
+internal fun pagingRetry(ui: AppUiState): PagingRetry? {
+    if (ui.showingRegionalPlan || ui.trips.error != null || ui.trips.loading ||
+        ui.historyLoading || ui.pastLoading || ui.futureLoading) return null
+    val retry = PagingRetry(ui.canLoadPast && ui.pastError != null, ui.canLoadFuture && ui.futureError != null)
+    return retry.takeIf { it.past || it.future }
 }
 
-/** How long a line stays after a retry failed again, before it folds away (pulling the chart still retries). */
-private const val PAGING_FOLD_MILLIS=3_000L
-
-/**
- * Build 137 · the line above the chart is one slim capsule: a short text and a turning arrow, the whole capsule
- * retries. While it loads again it stays in place and its arrow turns (before, it vanished and came back, and the
- * chart jumped). If the retry fails again, the capsule shows that briefly and then folds away for this search:
- * the earlier or later bars can still be pulled in at the chart's edge, and TalkBack keeps its actions there.
- */
+/** Replaces the loading dots in the same band and keeps retry available by tap and by TalkBack. */
 @Composable
-private fun ConnectionPagingStatus(ui:AppUiState,onPast:()->Unit,onFuture:()->Unit) {
-    val lines=pagingStatusLines(ui.trips.error!=null,ui.pastError,ui.futureError,ui.canLoadPast,ui.pastLoading,
-        ui.canLoadFuture,ui.futureLoading,dev.ambivalenton.openv.ui.components.hintsShown)
-    fun loading(line:PagingLine)=(line.past&&ui.pastLoading)||(line.future&&ui.futureLoading)
-    // Remembered per search: the last failure (it stays while that direction loads again, from the capsule or the
-    // chart's edge) and whether loading again has failed once more.
-    var last by remember(ui.query) {mutableStateOf<PagingLine?>(null)}
-    var wasReloading by remember(ui.query) {mutableStateOf(false)}
-    var failedAgain by remember(ui.query) {mutableStateOf(false)}
-    var folded by remember(ui.query) {mutableStateOf(false)}
-    val failure=lines.firstOrNull {it.retry}
-    val retrying=last?.let(::loading)==true
-    LaunchedEffect(failure,retrying) {
-        if(failure!=null) {if(wasReloading)failedAgain=true;last=failure}
-        else if(!retrying) {last=null;failedAgain=false;folded=false}
-        wasReloading=retrying
+private fun PagingErrorRail(retry: PagingRetry, onRetry: () -> Unit) {
+    val quiet = LocalAppSettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
+    val ink = MaterialTheme.colorScheme.error
+    val opened = remember { Animatable(if (quiet) 1f else 0f) }
+    LaunchedEffect(quiet) {
+        if (quiet) opened.snapTo(1f)
+        else opened.animateTo(1f, tween(GRID_MARK_ENTRY_MILLIS))
     }
-    LaunchedEffect(failedAgain,failure) {if(failedAgain && failure!=null) {kotlinx.coroutines.delay(PAGING_FOLD_MILLIS);folded=true}}
-    val shown=failure ?: last?.takeIf {retrying}
-    val notes=lines.filter {!it.retry}
-    val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
-    val springy=if(quiet) snap<androidx.compose.ui.unit.IntSize>() else spring(dampingRatio=.78f,stiffness=420f)
-    Column(Modifier.padding(horizontal=20.dp).testTag("connection-paging-status")) {
-        AnimatedVisibility(shown!=null && !folded,enter=expandVertically(springy)+fadeIn(),exit=shrinkVertically(springy)+fadeOut()) {
-            val line=shown ?: return@AnimatedVisibility
-            val scheme=MaterialTheme.colorScheme
-            val turning=rememberInfiniteTransition(label="paging-retry")
-            val spin by turning.animateFloat(0f,360f,infiniteRepeatable(tween(900,easing=LinearEasing)),label="paging-retry-spin")
-            val described=listOfNotNull(line.text,line.detail?.takeIf {it.isNotBlank()}).joinToString(". ")
-            Row(Modifier.padding(vertical=4.dp).heightIn(min=40.dp).clip(dev.ambivalenton.openv.ui.theme.appCorner(20.dp))
-                .background(scheme.surfaceContainerHigh)
-                .clickable(enabled=!retrying,role=Role.Button,onClickLabel=tr("Erneut versuchen")) {
-                    if(line.past)onPast();if(line.future)onFuture()
-                }
-                .semantics(mergeDescendants=true) {contentDescription=if(retrying) tr("%1\$s. Wird erneut geladen …",line.text) else described}
-                .padding(start=14.dp,end=6.dp).testTag("connection-paging-retry"),
-                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(if(retrying) scheme.primary else scheme.error))
-                Text(if(retrying) tr("Wird erneut geladen …") else line.text,Modifier.weight(1f,fill=false),
-                    style=MaterialTheme.typography.labelLarge,color=scheme.onSurface,maxLines=1,
-                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).background(scheme.secondaryContainer),
-                    contentAlignment=Alignment.Center) {
-                    AppIcon(R.drawable.ic_refresh,null,Modifier.size(18.dp).graphicsLayer {rotationZ=if(retrying && !quiet) spin else 0f},
-                        tint=scheme.onSecondaryContainer)
-                }
-            }
-        }
-        notes.forEach {line->
-            Text(line.text,Modifier.padding(vertical=2.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    val pulse = if (quiet) null else rememberInfiniteTransition(label = "paging-error").animateFloat(
+        initialValue = .7f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(GRID_MARK_ENTRY_MILLIS), RepeatMode.Reverse),
+        label = "paging-cross-pulse",
+    )
+    val description = when {
+        retry.past && retry.future -> tr("Weitere Verbindungen nicht geladen")
+        retry.past -> tr("Frühere Verbindungen nicht geladen")
+        else -> tr("Spätere Verbindungen nicht geladen")
+    }
+    Canvas(Modifier.fillMaxWidth().height(22.dp)
+        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = tr("Erneut versuchen"), onClick = onRetry)
+        .semantics { contentDescription = description; liveRegion = LiveRegionMode.Polite }
+        .testTag("results-paging-error")) {
+        val spacing = 8.dp.toPx()
+        val count = (((size.width * .6f - 2.dp.toPx()).coerceAtLeast(0f) / spacing).toInt() + 1).coerceAtLeast(2)
+        val left = (size.width - (count - 1) * spacing) / 2f
+        val progress = opened.value * (pulse?.value ?: 1f)
+        repeat(count) { index ->
+            val x = left + index * spacing
+            drawGrowingGridMark(Offset(x, size.height / 2f), ink, 2.3.dp.toPx(), progress, diagonal = true)
         }
     }
 }

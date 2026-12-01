@@ -1,0 +1,2 @@
+• Nachladen zeigt sich als Punktlinie. Rote X zeigen einen Fehler und lassen sich zum Wiederholen antippen.
+• Fußspuren bleiben beim seitlichen Scrollen stabil.
