@@ -210,6 +210,7 @@ private fun OeffiTimelineGraphBody(
         val columnWidth = with(density) { columnPx.toDp() }
         val barWidth = columnWidth - 8.dp
         val heightPx = constraints.maxHeight.toFloat()
+        val stillCanvasHeight = with(density) { (heightPx * 2f).toDp() }
         val lastIndex = (trips.size - columns.count).coerceAtLeast(0)
         val latestFitBottom by rememberUpdatedState(fitBottomInRoot)
         val topDp = CHART_TOP_GAP_DP
@@ -486,22 +487,25 @@ private fun OeffiTimelineGraphBody(
                                 val top = { yPx(segment.startTime) + topConstant * d }
                                 val length = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) }
                                 val xPx = with(density) { x.toPx() }
-                                // Animated strides use the live walk height. The still pattern is cached at a
-                                // fixed size, with spare length for walks whose starting point is above the viewport.
-                                val canvasHeight = if (fixedTrail) ({ heightPx * 2f }) else length
-                                WalkingFootprintTrack(footprintAccent,
-                                    Modifier.offset(x=x).liveSpan(top, canvasHeight)
-                                        .width(barWidth)
-                                        .clearAndSetSemantics {testTag="timeline-footprints-${trip.id}-${track.segmentIndex}"},
-                                    trackKey="${trip.id}:${segment.id}",glyphScale=glyphScale,
-                                    trailEnd = length.takeIf { fixedTrail },
-                                    projectedClocks = {
-                                        val origin = top()
-                                        val clocks = clockMasks.map { (clockTop, clock, opacity) ->
-                                            clock.translated(Offset(-xPx, clockTop() - origin)).copy(opacity = opacity())
-                                        }
-                                        if (fixedTrail) clocks.filter { it.bounds.top < length() } else clocks
-                                    })
+                                Box(Modifier.offset(x = x).liveSpan(top, length).width(barWidth)
+                                    .clearAndSetSemantics { testTag = "timeline-footprints-${trip.id}-${track.segmentIndex}" }) {
+                                    // The layout follows the walk. The still pattern draws from a stable
+                                    // canvas, anchored at the start and faded out at the live endpoint.
+                                    val canvas = if (fixedTrail) {
+                                        Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+                                            .height(stillCanvasHeight)
+                                    } else Modifier.fillMaxSize()
+                                    WalkingFootprintTrack(footprintAccent, canvas,
+                                        trackKey = "${trip.id}:${segment.id}", glyphScale = glyphScale,
+                                        trailEnd = length.takeIf { fixedTrail },
+                                        projectedClocks = {
+                                            val origin = top()
+                                            val clocks = clockMasks.map { (clockTop, clock, opacity) ->
+                                                clock.translated(Offset(-xPx, clockTop() - origin)).copy(opacity = opacity())
+                                            }
+                                            if (fixedTrail) clocks.filter { it.bounds.top < length() } else clocks
+                                        })
+                                }
                             } }
                         }
                     }

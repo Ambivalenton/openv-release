@@ -193,14 +193,20 @@ class Build114ChartTest {
             }
         }
         fun trail() = compose.onNodeWithTag("timeline-footprints-t2-0", useUnmergedTree = true).fetchSemanticsNode()
+        fun staticCanvasHeight() = compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.size.height }.distinct().single()
         fun rideHeight() = compose.onNodeWithTag("timeline-segment-t2-1", useUnmergedTree = true).fetchSemanticsNode().size.height
         val initialHeight = trail().size.height
+        val initialCanvasHeight = if (fixed) staticCanvasHeight() else null
         val initialRide = rideHeight()
         compose.runOnIdle { scope.launch { scroll.scrollToItem(2) } }
         compose.waitForIdle()
         assertNotEquals("the vertical chart scale should change", initialRide, rideHeight())
-        if (fixed) assertEquals(initialHeight, trail().size.height)
-        else assertNotEquals(initialHeight, trail().size.height)
+        assertNotEquals("the footprint bounds should follow the walk", initialHeight, trail().size.height)
+        if (initialCanvasHeight != null) {
+            assertTrue("the canvas should extend beyond the visible trail", initialCanvasHeight > initialHeight)
+            assertEquals(initialCanvasHeight, staticCanvasHeight())
+        }
     }
 
     // ---- the subpage ----
