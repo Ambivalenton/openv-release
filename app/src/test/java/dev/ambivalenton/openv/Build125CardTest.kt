@@ -4,15 +4,22 @@ package dev.ambivalenton.openv
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.ui.components.PinnedJourneyCard
@@ -130,7 +137,7 @@ class Build125CardTest {
         save("change-soon")
     }
 
-    @Test fun theExpandedCardKeepsTheLongStopAboveTheClockAndUsesTheMiddle() {
+    @Test fun theExpandedCardKeepsTheStopAndClockInOneWideColumn() {
         val journey = trip(22 * min).let { it.copy(segments = it.segments.take(1)) }
         val session = PinnedJourneySession(favorite = Favorite("bfw", "Ziel", hbf), query = JourneyQuery(start, hbf, now),
             initialTrip = journey, routing = AppSettings())
@@ -143,11 +150,54 @@ class Build125CardTest {
         val body = compose.onNodeWithTag("pinned-journey-body", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val place = compose.onNodeWithTag("card-next-place", useUnmergedTree = true).assertTextEquals("Dortmund Hbf").fetchSemanticsNode().boundsInRoot
         val clock = compose.onNodeWithTag("pinned-expanded-clock", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("the title can use the whole row", place.width >= body.width - 1f)
+        assertEquals("the stop can use the same wide area as the clock", clock.width, place.width, 1f)
         assertTrue("the clock has its own row", place.bottom < clock.top)
-        assertTrue("the journey information sits in the middle when there are no choices", place.top > body.top + body.height * .1f)
+        assertTrue("the key information starts in the upper part of the card", place.top in body.top..(body.top + body.height * .35f))
         compose.onNodeWithTag("card-upcoming-stop", useUnmergedTree = true).assertExists()
         save("expanded")
+    }
+
+    @Test
+    @Config(qualifiers = "de-rDE-w320dp-h690dp-xhdpi")
+    fun aLongStationAndTransferStayReadableOnANarrowDarkScreenWithLargeType() {
+        val brief = PinnedJourneyBrief(
+            kind = BriefStepKind.ALIGHT, place = "Recklinghausen Hauptbahnhof", time = now + min,
+            approximate = true, line = "S2", platform = null, delayMinutes = 5, stopsLeft = 1,
+            next = BriefBoarding("SB20", LineType.BUS, "Herne Wanne-Eickel Hauptbahnhof", "Bussteig 12",
+                now + 9 * min, TransferStatus.AT_RISK, null),
+            arrival = now + 30 * min, arrivalApproximate = true, arrivalChange = 5, alert = null,
+        )
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.65f)) {
+                OpenVTheme(AppSettings(appTheme = AppTheme.AMOLED_BLACK, quietMode = true)) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
+                            ExpandedPinnedJourneyBrief(brief, Color(0xFFFF9D69), Color(0xFFFF9D69), now)
+                        }
+                    }
+                }
+            }
+        }
+        save("expanded-dark-large-font")
+        fun checkText(node: SemanticsNodeInteraction): TextLayoutResult {
+            val result = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(result) }
+            val layout = result.single()
+            assertFalse(layout.layoutInput.text.text, layout.hasVisualOverflow)
+            return layout
+        }
+        val station = checkText(compose.onNodeWithTag("card-next-place", useUnmergedTree = true))
+        assertTrue(station.lineCount > 1)
+        val time = checkText(compose.onNodeWithTag("card-time", useUnmergedTree = true))
+        assertEquals(1, time.lineCount)
+        checkText(compose.onNodeWithTag("card-delay", useUnmergedTree = true))
+        checkText(compose.onNodeWithText("Richtung Herne Wanne-Eickel Hauptbahnhof", useUnmergedTree = true))
+        checkText(compose.onNodeWithTag("card-platform", useUnmergedTree = true))
+        checkText(compose.onNodeWithTag("card-transfer", useUnmergedTree = true))
+        checkText(compose.onNodeWithTag("card-arrival", useUnmergedTree = true))
+        val arrivalChange = checkText(compose.onNodeWithTag("card-arrival-change", useUnmergedTree = true))
+        assertEquals(1, arrivalChange.lineCount)
     }
 
     @Test fun aBriefExactForecastDoesNotBlinkTheEstimateMarkerOrMoveTheClock() {

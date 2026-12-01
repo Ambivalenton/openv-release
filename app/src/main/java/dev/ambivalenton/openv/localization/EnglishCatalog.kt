@@ -67,6 +67,7 @@ internal val englishStrings: Map<String, String> = buildMap {
     put("%1\$s Min. Fußweg%2\$s", "%1\$s min walk%2\$s")
     put("%1\$s Min. Umstieg", "%1\$s min to change")
     put("%1\$s Min. am Zwischenstopp", "%1\$s min at intermediate stop")
+    put("%1\$s Min. später", "%1\$s min later")
     put("%1\$s Minuten", "%1\$s minutes")
     put("%1\$s Minuten später", "%1\$s minutes later")
     put("%1\$s Minuten verspätet", "%1\$s minutes late")

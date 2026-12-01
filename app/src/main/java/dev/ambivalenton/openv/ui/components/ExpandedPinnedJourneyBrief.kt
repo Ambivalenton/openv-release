@@ -6,9 +6,9 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.AppContrast
@@ -98,18 +100,28 @@ internal fun ExpandedPinnedJourneyBrief(
                     style = type.labelLarge, maxLines = 2)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(action, Modifier.testTag("card-action"), style = type.titleMedium, color = scheme.onSurfaceVariant)
-            FittedText(brief.place, Modifier.fillMaxWidth().testTag("card-next-place"), style = type.headlineLarge,
-                fontWeight = FontWeight.SemiBold, maxLines = 3)
-            if (detail.isNotEmpty()) Text(detail.joinToString(" · "), Modifier.testTag("card-step-detail"),
-                style = type.bodyMedium, color = scheme.onSurfaceVariant)
-            if (brief.kind == BriefStepKind.BOARD) brief.platform?.let { platform ->
-                FittedText(platform, Modifier.testTag("card-platform"), style = type.titleLarge, fontWeight = FontWeight.Bold,
-                    color = scheme.primary)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = scheme.surfaceContainerHighest,
+            shape = appCorner(20.dp),
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = .7f)),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FittedText(action, Modifier.testTag("card-action"), style = type.labelLarge, color = scheme.onSurfaceVariant)
+                    FittedText(brief.place, Modifier.fillMaxWidth().semantics { heading() }.testTag("card-next-place"),
+                        style = type.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                    if (detail.isNotEmpty()) FittedText(detail.joinToString(" · "), Modifier.testTag("card-step-detail"),
+                        style = type.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3)
+                    if (brief.kind == BriefStepKind.BOARD) brief.platform?.let { platform ->
+                        FittedText(platform, Modifier.testTag("card-platform"), style = type.titleLarge, fontWeight = FontWeight.Bold,
+                            color = scheme.primary)
+                    }
+                }
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = .65f))
+                ExpandedPinnedClock(brief, departure, accent, now)
             }
         }
-        ExpandedPinnedClock(brief, departure, accent, now)
         brief.next?.let { OnwardBox(it, accent, expanded = true) }
         if (brief.kind != BriefStepKind.ARRIVE) {
             val arrival = rememberPinnedTime(brief.arrival, brief.arrivalChange)
@@ -132,28 +144,29 @@ private fun ExpandedPinnedClock(brief: PinnedJourneyBrief, departure: Boolean, a
     val scheme = MaterialTheme.colorScheme
     val ground = scheme.surfaceContainerHighest
     val minimumContrast = if (settings.readability.contrast == AppContrast.HIGH) HIGH_CONTRAST_TEXT_RATIO else 4.5
-    val ink = Color(readableForeground(accent.toArgb().toLong(), ground.toArgb().toLong(), minimumContrast).toInt())
+    val ink = remember(accent, ground, minimumContrast) {
+        Color(readableForeground(accent.toArgb().toLong(), ground.toArgb().toLong(), minimumContrast).toInt())
+    }
     val note = if (estimate.delayMinutes > 0) tr("+%1\$s Min.", estimate.delayMinutes)
         else if (departure) countdown(estimate.time, now).orEmpty() else ""
-    Surface(
-        modifier = Modifier.fillMaxWidth().testTag("pinned-expanded-clock"),
-        color = ground,
-        shape = appCorner(20.dp),
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            // Reserve the confidence marker's space and expose it to TalkBack only when it applies.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FittedText(if (departure) tr("Abfahrtszeit") else tr("Ankunftszeit"), Modifier.weight(1f),
-                    color = scheme.onSurfaceVariant, style = type.labelLarge)
-                val marker = if (approximate) Modifier.testTag("card-time-estimate") else Modifier.clearAndSetSemantics {}
-                Text(tr("ca."), marker.graphicsLayer { alpha = markerOpacity },
-                    style = type.labelLarge, color = scheme.onSurfaceVariant)
-            }
-            FittedText(clockTime(estimate.time), Modifier.fillMaxWidth().testTag("card-time"),
-                style = type.displayLarge.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
-            Text(note.ifEmpty { " " }, Modifier.testTag(if (estimate.delayMinutes > 0) "card-delay" else "card-time-note"),
-                style = type.labelLarge, color = if (estimate.delayMinutes > 0) scheme.error else scheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth().testTag("pinned-expanded-clock"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // The arrival heading already names the clock on the final leg. A transfer calls out
+        // arrival explicitly to distinguish it from the departure further down the card.
+        if (brief.kind != BriefStepKind.ARRIVE) {
+            FittedText(if (departure) tr("Abfahrt") else tr("Ankunft"),
+                style = type.labelLarge, color = scheme.onSurfaceVariant)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FittedText(clockTime(estimate.time), Modifier.weight(1f, fill = false).testTag("card-time"),
+                style = type.displayMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1)
+            // Reserve the marker's width through its fade so the time keeps a fixed position.
+            val marker = if (approximate) Modifier.testTag("card-time-estimate") else Modifier.clearAndSetSemantics {}
+            FittedText(tr("ca."), marker.graphicsLayer { alpha = markerOpacity },
+                style = type.labelLarge, color = scheme.onSurfaceVariant)
+        }
+        val noteModifier = if (note.isBlank()) Modifier.clearAndSetSemantics {}
+            else Modifier.testTag(if (estimate.delayMinutes > 0) "card-delay" else "card-time-note")
+        FittedText(note.ifEmpty { " " }, noteModifier, style = type.labelLarge,
+            color = if (estimate.delayMinutes > 0) scheme.error else scheme.onSurfaceVariant)
     }
 }

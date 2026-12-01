@@ -1,0 +1,1 @@
+Die Unterwegs-Karte gruppiert Haltestelle und Zeit. Umstieg, lange Haltestellennamen und große Schrift bekommen mehr Platz.

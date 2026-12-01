@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.0] (152) · 2026-12-01
+
+- Unterwegs: Haltestelle, Fahrt und Uhrzeit bilden einen gemeinsamen Lesebereich. Lange Namen und der Anschluss bekommen mehr Breite, auch bei größerer Schrift. Der nächste Halt steht direkt am Reisefortschritt.
+
 ## [1.2.2.9] (151) · 2026-12-01
 
 - Balkendiagramm: Laufende Fußabdrücke passen ihre Schrittfolge an die Länge des Fußwegs an. Statische Spuren behalten ihre Proportionen und zeichnen beim Zoomen oder Scrollen das Ende weich nach.

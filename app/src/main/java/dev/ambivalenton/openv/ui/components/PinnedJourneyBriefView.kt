@@ -197,26 +197,35 @@ private fun transferNote(next: BriefBoarding, error: Color, quietInk: Color): Pa
 @Composable internal fun OnwardBox(next: BriefBoarding, accent: Color, expanded: Boolean) {
     val t = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainerHighest, shape = appCorner(16.dp), modifier = Modifier.fillMaxWidth().testTag("card-next")) {
-        Column {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = if (expanded) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FittedText(tr("Weiter mit %1\$s", next.line), style = if (expanded) t.titleLarge else t.titleMedium,
+        if (expanded) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FittedText(tr("Weiter mit %1\$s", next.line), Modifier.weight(1f), style = t.titleMedium, fontWeight = FontWeight.SemiBold)
+                    FittedText(clockTime(next.time), style = t.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                next.direction?.let { FittedText(tr("Richtung %1\$s", it), style = t.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3) }
+                next.platform?.let { FittedText(it, Modifier.testTag("card-platform"), style = t.titleMedium, fontWeight = FontWeight.Bold,
+                    color = accent) }
+                transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
+                    FittedText(text, Modifier.fillMaxWidth().testTag("card-transfer"), style = t.labelLarge,
+                        fontWeight = FontWeight.Medium, color = color)
+                }
+            }
+        } else {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FittedText(tr("Weiter mit %1\$s", next.line), style = t.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     next.direction?.let { FittedText(tr("Richtung %1\$s", it), style = t.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2) }
-                    next.platform?.let { FittedText(it, Modifier.testTag("card-platform"), style = if (expanded) t.headlineSmall else t.titleLarge,
+                    next.platform?.let { FittedText(it, Modifier.testTag("card-platform"), style = t.titleLarge,
                         fontWeight = FontWeight.Bold, color = accent, maxLines = 1) }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(clockTime(next.time), style = (if (expanded) t.headlineSmall else t.titleLarge).copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                    if (!expanded) transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
+                    Text(clockTime(next.time), style = t.titleLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                    transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
                         Text(text, Modifier.testTag("card-transfer"), style = t.labelMedium, color = color, maxLines = 1)
                     }
                 }
-            }
-            if (expanded) transferNote(next, scheme.error, scheme.onSurfaceVariant)?.let { (text, color) ->
-                // Stacked below the line and departure so a long warning leaves both readable.
-                Text(text, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp).testTag("card-transfer"),
-                    style = t.labelMedium, color = color)
             }
         }
     }
@@ -226,10 +235,22 @@ private fun transferNote(next: BriefBoarding, error: Color, quietInk: Color): Pa
 @Composable internal fun FinalArrival(brief: PinnedJourneyBrief, arrivalColor: Color, expanded: Boolean) {
     val t = MaterialTheme.typography; val scheme = MaterialTheme.colorScheme
     val later = brief.arrivalChange > 0
-    Text(tr("Am Ziel %1\$s", (if (brief.arrivalApproximate) tr("ca.") + " " else "") + clockTime(brief.arrival)) +
-        if (later) tr(" · %1\$s Min. später", brief.arrivalChange) else "",
-        Modifier.fillMaxWidth().testTag("card-arrival"), style = (if (expanded) t.titleMedium else t.titleSmall).copy(fontWeight = FontWeight.SemiBold),
-        color = if (later) scheme.error else arrivalColor, maxLines = 2)
+    val time = (if (brief.arrivalApproximate) tr("ca.") + " " else "") + clockTime(brief.arrival)
+    val arrival = tr("Am Ziel %1\$s", time)
+    val modifier = Modifier.fillMaxWidth().testTag("card-arrival")
+    if (expanded) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            FittedText(arrival, modifier, style = t.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (later) {
+                FittedText(tr("%1\$s Min. später", brief.arrivalChange), Modifier.testTag("card-arrival-change"),
+                    style = t.labelLarge, color = scheme.error)
+            }
+        }
+    } else {
+        Text(arrival + if (later) tr(" · %1\$s Min. später", brief.arrivalChange) else "",
+            modifier, style = t.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = if (later) scheme.error else arrivalColor, maxLines = 2)
+    }
 }
 
 /**
@@ -246,19 +267,24 @@ private fun transferNote(next: BriefBoarding, error: Color, quietInk: Color): Pa
     Column(Modifier.fillMaxWidth().testTag("journey-remaining"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(tr("Dein weiterer Weg"), style = t.labelLarge, color = scheme.onSurfaceVariant)
         segments.take(limit).forEach { (i, s) ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (s.isWalk) {
-                    dev.ambivalenton.openv.ui.components.AppIcon(dev.ambivalenton.openv.R.drawable.ic_walk, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
-                    Text(tr("%1\$s Min. Fußweg", ((s.endTime - s.startTime + 59_999) / 60_000).coerceAtLeast(1)), style = t.bodyMedium,
-                        color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                } else {
-                    Surface(color = if (i == fromIndex) scheme.primaryContainer else scheme.surfaceContainerHighest, shape = appCorner(8.dp)) {
-                        Text(s.lineName, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = t.labelLarge, fontWeight = FontWeight.Bold,
-                            color = if (i == fromIndex) scheme.onPrimaryContainer else scheme.onSurface, maxLines = 1)
+            if (s.isWalk) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppIcon(dev.ambivalenton.openv.R.drawable.ic_walk, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+                    Text(tr("%1\$s Min. Fußweg", ((s.endTime - s.startTime + 59_999) / 60_000).coerceAtLeast(1)),
+                        style = t.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        FittedText(s.lineName, Modifier.weight(1f), style = t.titleSmall, fontWeight = FontWeight.SemiBold,
+                            color = if (i == fromIndex) scheme.primary else scheme.onSurface)
+                        FittedText("${clockTime(s.effectiveDeparture())}–${clockTime(s.effectiveArrival())}",
+                            style = t.labelLarge.copy(fontFeatureSettings = "tnum"), color = scheme.onSurfaceVariant)
                     }
                     FittedText(tr("%1\$s → %2\$s", displayStopName(s.origin, s.lineType), displayStopName(s.destination, s.lineType)),
-                        Modifier.weight(1f), style = t.bodyMedium, maxLines = 1)
-                    Text("${clockTime(s.effectiveDeparture())}–${clockTime(s.effectiveArrival())}", style = t.labelLarge, maxLines = 1)
+                        Modifier.fillMaxWidth(), style = t.bodyMedium, maxLines = 3)
                 }
             }
         }

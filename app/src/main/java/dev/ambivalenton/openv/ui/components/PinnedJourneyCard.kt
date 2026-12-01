@@ -134,16 +134,17 @@ import dev.ambivalenton.openv.localization.tr
                 }
             }
             if (expanded) {
-                // Center the available information. On a short display or with suggestions, the body scrolls
-                // between the fixed header and progress instead of clipping the later information or the controls.
+                // Keep the facts in the upper part of the card. Long content scrolls between the header
+                // and progress, including the controls and any alternate connections.
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)
                     .testTag("pinned-journey-body"),
-                    verticalArrangement = Arrangement.spacedBy(14.dp, BiasAlignment.Vertical(-.30f)), content = body)
+                    verticalArrangement = Arrangement.spacedBy(14.dp, BiasAlignment.Vertical(-.66f)), content = body)
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp), content = body)
             }
             nextStop?.let {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    HorizontalDivider(Modifier.padding(bottom = 5.dp), color = scheme.outlineVariant.copy(alpha = .65f))
                     Text(tr("Nächster Halt"), style = t.labelLarge, color = scheme.onSurfaceVariant)
                     FittedText(it, Modifier.testTag("card-upcoming-stop"), style = t.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
