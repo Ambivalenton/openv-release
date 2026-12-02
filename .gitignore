@@ -47,19 +47,10 @@ __pycache__/
 Thumbs.db
 Desktop.ini
 
-# Werkzeuge und Notizen für KI-Assistenten – bleiben lokal
-.claude/
-CLAUDE.md
+# KI-Assistenten: die gemeinsamen Regeln (.claude/, AGENTS.md) gehören ins Repository,
+# nur persönliche lokale Einstellungen bleiben draußen.
 CLAUDE.local.md
-AGENTS.md
-GEMINI.md
-.codex/
-.cursor/
-.cursorrules
-.windsurf/
-.continue/
-.aider*
-.github/copilot-instructions.md
+.claude/settings.local.json
 
 # Lokale Konfiguration, Zwischenstände und private Notizen
 release-config.json

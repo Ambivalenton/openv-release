@@ -10,7 +10,7 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 - Hintergrund: Der Umschalter für Tag und Nacht entfällt. Bearbeitet wird immer der Hintergrund des gerade gezeigten Designs. Tag und Nacht behalten ihre Hintergründe unabhängig voneinander, und ein gespeichertes Theme nimmt beide mit. Fotos, die ein gespeichertes Theme zeigt, bleiben erhalten.
 - Tag & Nacht: Eine Wischgeste, die auf „Tag ab“ oder „Nacht ab“ beginnt, scrollt die Seite. Folgen die Zeiten der Sonne, sind beide Knöpfe nur noch ausgegraut und blockieren nichts mehr.
 - Farbfeld: Die Farbkreise sind am Rand und im gewählten Zustand nicht mehr abgeschnitten.
-- Projektseite: README und Projektseite sind neu gestaltet, mit aktuellen Bildern, und Notizen für KI-Werkzeuge bleiben außerhalb des öffentlichen Repositorys.
+- Projektseite: README und Projektseite sind neu gestaltet, mit aktuellen Bildern. Die gemeinsamen Regeln für KI-Assistenten liegen in `.claude/` und werden über `AGENTS.md` auch von anderen Werkzeugen gefunden.
 
 ## [1.2.3.0] (152) · 2026-12-01
 
