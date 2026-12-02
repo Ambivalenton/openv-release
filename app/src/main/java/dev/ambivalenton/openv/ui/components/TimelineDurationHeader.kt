@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -64,12 +67,17 @@ fun TimelineDurationHeader(trips: List<Trip>, state: LazyListState, onSelected: 
         }.mapNotNull {trips.getOrNull(it.index)?.id}
     }}
     val looks=remember(minutes,inView) {durationLooks(minutes,inView)}
-    Row(Modifier.fillMaxWidth().height(30.dp)
+    // Build 155: no band behind the badges any more – they float above the bars (drawn on top, with their shadow
+    // reaching down over the chart), in the design's own corners.
+    Row(Modifier.fillMaxWidth().height(30.dp).zIndex(1f)
         .onGloballyPositioned { anchor?.measured(it.positionInRoot().y+it.size.height) }
-        .background(MaterialTheme.colorScheme.background).testTag("trip-duration-header")) {
+        .testTag("trip-duration-header")) {
         Spacer(Modifier.width(timelineAxisWidth(scale)))
         val area = if (columns != null) Modifier.width(with(LocalDensity.current) { (columns.widthPx * columns.count).toDp() }) else Modifier.weight(1f)
-        SubcomposeLayout(area.fillMaxHeight().clipToBounds()) { constraints ->
+        // Clipped at the sides only (the badges scroll with the chart); their shadow may fall below.
+        SubcomposeLayout(area.fillMaxHeight().drawWithContent {
+            clipRect(0f, -size.height, size.width, size.height * 3f) { this@drawWithContent.drawContent() }
+        }) { constraints ->
             val width = columns?.widthPx ?: timelineColumnWidth(scale).roundToPx().coerceAtLeast(1)
             val first = state.firstVisibleItemIndex.coerceAtMost(trips.lastIndex.coerceAtLeast(0))
             val start = (first-1).coerceAtLeast(0)
@@ -140,6 +148,13 @@ internal fun DurationBadge(minutes: Long, description: String, modifier: Modifie
     val background by animateColorAsState(targetBackground, if (quiet) snap() else spring(dampingRatio = .82f, stiffness = 260f), label = "duration-background")
     val ink by animateColorAsState(targetInk, if (quiet) snap() else spring(dampingRatio = .82f, stiffness = 260f), label = "duration-ink")
     val scale by animateFloatAsState(look.scale, if (quiet) snap() else spring(dampingRatio = .62f, stiffness = 320f), label = "duration-scale")
+    // Build 155: the design's corners (rounded, cut, squircle …), the liquid capsule of the navigation bar in glass
+    // designs, and a soft shadow so the badge always floats above the bars.
+    val shape = dev.ambivalenton.openv.ui.theme.appCorner(10.dp)
+    val lang = dev.ambivalenton.openv.ui.theme.languageInk()
+    val liquid = lang.language == dev.ambivalenton.openv.data.model.DesignLanguage.GLASS && !lang.quiet
+    val dark = MaterialTheme.colorScheme.background.luminance() < .5f
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     Canvas(modifier.fillMaxSize()
         .clickable(onClickLabel=tr("Verbindungsdetails öffnen"),onClick=onClick)
         .semantics { contentDescription=description }) {
@@ -147,7 +162,16 @@ internal fun DurationBadge(minutes: Long, description: String, modifier: Modifie
         val fraction = (.86f * scale).coerceIn(.6f, 1f)
         val w = size.width * fraction; val h = size.height * fraction
         val boxLeft = (size.width - w) / 2f; val boxTop = (size.height - h) / 2f
-        drawRoundRect(background, Offset(boxLeft, boxTop), Size(w, h), CornerRadius(6.dp.toPx() * fraction))
+        val box = androidx.compose.ui.geometry.Rect(boxLeft, boxTop, boxLeft + w, boxTop + h)
+        val outline = themedPillPath(shape, box, this, direction)
+        // Shadow: several faint, widening strokes below the outline – soft on every renderer, no rectangular mask.
+        val drop = 2.5.dp.toPx()
+        withTransform({ translate(0f, drop) }) {
+            for (layer in 6 downTo 1) drawPath(outline, Color.Black.copy(alpha = if (dark) .05f else .03f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke((layer * 1.5f).dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(outline, Color.Black.copy(alpha = if (dark) .28f else .16f))
+        }
+        if (liquid) drawLiquidDrop(outline, box, background, dark, 0f, false) else drawPath(outline, background)
         numberPaint.color = ink.toArgb(); unitPaint.color = ink.toArgb()
         val gap = 2.dp.toPx() * fraction
         val availableWidth = (w-8.dp.toPx()*fraction).coerceAtLeast(1f)

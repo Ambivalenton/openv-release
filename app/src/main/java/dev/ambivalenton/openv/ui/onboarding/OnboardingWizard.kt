@@ -169,7 +169,7 @@ import kotlinx.coroutines.launch
     val quiet=studioQuiet()
     val colors=MaterialTheme.colorScheme
     val t=if(quiet) .999f else rememberInfiniteTransition(label="intro-journey").animateFloat(0f,1f,
-        infiniteRepeatable(tween(6400,easing=LinearEasing)),label="intro-journey-phase").value
+        infiniteRepeatable(tween(dev.ambivalenton.openv.ui.components.calmDurationMillis(6400),easing=LinearEasing)),label="intro-journey-phase").value
     Canvas(modifier.clearAndSetSemantics {}) {
         val w=size.width;val h=size.height;val stroke=h*.075f
         val track=Path().apply {
@@ -481,7 +481,7 @@ internal fun onboardingStopColors(accent: Color,count: Int): List<Color> {
     val colors=MaterialTheme.colorScheme
     val waiting=!granted && !quiet
     val t=if(!waiting) 0f else rememberInfiniteTransition(label="permission-glyph").animateFloat(0f,1f,
-        infiniteRepeatable(tween(if(location) 1800 else 2400,easing=LinearEasing)),label="permission-glyph-phase").value
+        infiniteRepeatable(tween(dev.ambivalenton.openv.ui.components.calmDurationMillis(if(location) 1800 else 2400),easing=LinearEasing)),label="permission-glyph-phase").value
     val settle by animateFloatAsState(if(granted) 1f else 0f,if(quiet) snap() else StudioPop,label="permission-glyph-settle")
     Box(modifier,contentAlignment=Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {

@@ -61,6 +61,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     var vibecoded by rememberSaveable {mutableStateOf(false)}
     var legalDocument by rememberSaveable {mutableStateOf<String?>(null)}
     BackHandler(page!=SettingsPage.ROOT) {navigation.back()}
+    CompositionLocalProvider(LocalCurrentAppLogo provides currentLogo) {
     Column(Modifier.fillMaxSize()) {
         if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
             settings=settings,onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings)
@@ -184,6 +185,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                 }
             }
         }
+    }
     }
     PersonalThemeSaveDialog(personalThemeUi,ui.store){name->vm.savePersonalTheme(name,currentLogo)}
     pendingPersonalTheme?.let{theme->dev.ambivalenton.openv.ui.components.AppAlertDialog(onDismissRequest={pendingPersonalTheme=null},title={Text(tr("Persönliches Theme anwenden?"))},

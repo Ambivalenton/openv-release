@@ -145,6 +145,12 @@ fun appColorFamily(theme:AppTheme):DesignColorFamily=when(theme) {
     AppTheme.NOCTURNE_BARRICADE->DesignColorFamily.PRIMARY
     AppTheme.NOCTURNE_WOLF->DesignColorFamily.EARTH
     AppTheme.NOCTURNE_ASYLUM->DesignColorFamily.NEON
+    // Build 155: "Facettenglas".
+    AppTheme.FACET_POLAR,AppTheme.FACET_JADE->DesignColorFamily.MEADOW
+    AppTheme.FACET_RUBY,AppTheme.FACET_ROSEQUARTZ->DesignColorFamily.CANDY
+    AppTheme.FACET_SAPPHIRE->DesignColorFamily.ICE
+    AppTheme.FACET_OBSIDIAN->DesignColorFamily.ORBIT
+    AppTheme.FACET_CITRINE->DesignColorFamily.AMBER
 }
 
 fun boardColorFamily(design:BoardDesign,app:AppTheme?):DesignColorFamily=when(design) {

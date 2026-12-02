@@ -154,7 +154,7 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
     val colors=MaterialTheme.colorScheme
     val still=!on||LocalAppSettings.current.reduceMotion
     val t=if(still) .7f else rememberInfiniteTransition(label="hint-picture").animateFloat(0f,1f,
-        infiniteRepeatable(tween(2200,easing=LinearEasing)),label="hint-phase").value
+        infiniteRepeatable(tween(calmDurationMillis(2200),easing=LinearEasing)),label="hint-phase").value
     Canvas(modifier) {
         val c=Offset(size.width/2,size.height/2);val r=size.minDimension*.16f
         drawCircle(colors.primary,r,c)
@@ -174,7 +174,7 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
     val phase = when {
         compact || calm -> 0f
         else -> rememberInfiniteTransition(label="quiet-dots").animateFloat(0f,1f,
-            infiniteRepeatable(tween(1100,easing=LinearEasing)),label="quiet-phase").value
+            infiniteRepeatable(tween(calmDurationMillis(1400),easing=LinearEasing)),label="quiet-phase").value
     }
     Canvas(modifier) {
         val base=size.height*.72f;val r=size.minDimension*.08f

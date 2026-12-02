@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -31,6 +33,7 @@ import dev.ambivalenton.openv.data.model.reduceMotion
 import dev.ambivalenton.openv.ui.components.FOOTPRINT_LENGTH_PX
 import dev.ambivalenton.openv.ui.components.FootstepGeometry
 import dev.ambivalenton.openv.ui.components.footprintShapesPath
+import dev.ambivalenton.openv.ui.components.calmDurationMillis
 import dev.ambivalenton.openv.ui.theme.appCorner
 import dev.ambivalenton.openv.ui.theme.LocalAppSettings
 import kotlinx.coroutines.delay
@@ -53,6 +56,9 @@ private fun SettingsPage.loopMillis()=when(this) {
 }
 
 /** The rounded badge with the category's picture; [index] staggers the drawing-in from tile to tile. */
+/** The launcher logo currently chosen, provided by the settings screen so the app-logo tile shows it (Build 155). */
+internal val LocalCurrentAppLogo=staticCompositionLocalOf<dev.ambivalenton.openv.data.model.AppLogo?> {null}
+
 @Composable internal fun SettingsGlyph(page:SettingsPage,modifier:Modifier=Modifier,index:Int=0,badge:Dp=56.dp) {
     val colors=MaterialTheme.colorScheme
     val still=LocalAppSettings.current.reduceMotion
@@ -64,11 +70,12 @@ private fun SettingsPage.loopMillis()=when(this) {
         intro.animateTo(1f,spring(dampingRatio=.62f,stiffness=170f))
     }
     val loop:State<Float> = if(still) remember {mutableFloatStateOf(.3f)} else rememberInfiniteTransition("settings-glyph-${page.name}")
-        .animateFloat(0f,1f,infiniteRepeatable(tween(page.loopMillis(),easing=LinearEasing)),"settings-glyph-loop")
+        .animateFloat(0f,1f,infiniteRepeatable(tween(calmDurationMillis(page.loopMillis()),easing=LinearEasing)),"settings-glyph-loop")
     val measurer=rememberTextMeasurer()
     val shape=appCorner(18.dp)
     val ground=Brush.linearGradient(listOf(colors.primaryContainer,lerp(colors.primaryContainer,colors.tertiaryContainer,.55f)))
     Box(modifier.size(badge).clip(shape).background(ground).testTag("settings-glyph-${page.name}")) {
+        if(page==SettingsPage.APP_LOGO) {CurrentLogoGlyph(badge,intro,loop);return@Box}
         Canvas(Modifier.matchParentSize()) {
             val ink=GlyphInk(colors.primary,colors.tertiary,colors.onPrimaryContainer,colors.primaryContainer)
             val t=intro.value;val p=loop.value
@@ -79,7 +86,6 @@ private fun SettingsPage.loopMillis()=when(this) {
                     SettingsPage.BUILDER->builderGlyph(ink,t,p)
                     SettingsPage.DESIGN->paletteGlyph(ink,t,p)
                     SettingsPage.TYPOGRAPHY->typeGlyph(ink,t,p,measurer)
-                    SettingsPage.APP_LOGO->logoGlyph(ink,t,p)
                     SettingsPage.FAVORITES->favouriteGlyph(ink,t,p)
                     SettingsPage.TRAVEL->routeGlyph(ink,t,p)
                     SettingsPage.SEARCH->searchGlyph(ink,t,p)
@@ -185,23 +191,28 @@ private fun DrawScope.typeGlyph(ink:GlyphInk,t:Float,p:Float,measurer:androidx.c
     }
 }
 
-/** An app symbol with a light that glides across it. */
-private fun DrawScope.logoGlyph(ink:GlyphInk,t:Float,p:Float) {
-    val s=size.minDimension*.86f*t.coerceAtMost(1.06f)
-    val tl=center-Offset(s/2,s/2)
-    val shape=RoundRect(Rect(tl,Size(s,s)),CornerRadius(s*.28f))
-    val path=Path().apply {addRoundRect(shape)}
-    drawPath(path,Brush.linearGradient(listOf(ink.main,ink.second),tl,tl+Offset(s,s)))
-    clipPath(path) {
-        val x=tl.x-s+(s*3f)*window(p,.05f,.45f)
-        drawRect(Brush.linearGradient(listOf(Color.Transparent,Color.White.copy(alpha=.45f),Color.Transparent),
-            Offset(x,tl.y),Offset(x+s*.6f,tl.y+s*.6f)),tl,Size(s,s))
+/**
+ * Build 155: the app-logo tile shows the logo actually chosen (the launcher's own picture), rounded like an app symbol;
+ * it grows in once and then a soft light glides across it now and then.
+ */
+@Composable private fun androidx.compose.foundation.layout.BoxScope.CurrentLogoGlyph(badge:Dp,intro:Animatable<Float,AnimationVector1D>,loop:State<Float>) {
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val logo=LocalCurrentAppLogo.current ?: remember(context) {dev.ambivalenton.openv.launcher.LauncherIconManager(context).current()}
+    val side=badge*.76f
+    val symbol=androidx.compose.foundation.shape.RoundedCornerShape(28)
+    Box(Modifier.align(androidx.compose.ui.Alignment.Center).size(side)
+        .graphicsLayer {val s=intro.value.coerceIn(0f,1.06f);scaleX=s;scaleY=s;alpha=intro.value.coerceIn(0f,1f)}
+        .shadow(3.dp,symbol,clip=false).clip(symbol).testTag("settings-glyph-logo-${logo.name}")) {
+        NativeAppLogoImage(logo,side.value.roundToInt(),null,Modifier.matchParentSize())
+        // The glint: a white core with a faint rim in the design's colour, so it also shows on a white logo.
+        val rim=MaterialTheme.colorScheme.primary
+        Canvas(Modifier.matchParentSize()) {
+            val s=size.minDimension
+            val x=-s+(s*3f)*window(loop.value,.05f,.45f)
+            drawRect(Brush.linearGradient(listOf(Color.Transparent,rim.copy(alpha=.24f),Color.White.copy(alpha=.6f),rim.copy(alpha=.24f),Color.Transparent),
+                Offset(x,0f),Offset(x+s*.7f,s*.7f)))
+        }
     }
-    // A little route inside: two stops and the line between them.
-    val a=Offset(tl.x+s*.3f,tl.y+s*.68f);val b=Offset(tl.x+s*.7f,tl.y+s*.32f)
-    val route=Path().apply {moveTo(a.x,a.y);cubicTo(a.x+s*.32f,a.y,b.x-s*.32f,b.y,b.x,b.y)}
-    drawPath(route,Color.White,style=Stroke(s*.08f,cap=StrokeCap.Round))
-    drawCircle(Color.White,s*.09f,a);drawCircle(Color.White,s*.09f,b)
 }
 
 /** A pin with a star that drops in and then hops gently. */
@@ -274,17 +285,19 @@ private fun DrawScope.orderGlyph(ink:GlyphInk,t:Float,p:Float) {
 
 /** Footprints in the person's chosen shape that come one after another, then fade. */
 private fun DrawScope.walkGlyph(ink:GlyphInk,t:Float,p:Float,style:FootprintStyle) {
-    val n=4;val scale=size.height*.36f/FOOTPRINT_LENGTH_PX
+    // Build 155: four prints of the chosen shape walk straight up, left and right in turn, each upright and a little apart;
+    // one after another they appear and the oldest fades, so the trail calmly moves on.
+    val n=4;val scale=size.height*.29f/FOOTPRINT_LENGTH_PX
+    val stride=size.height*.64f/(n-1)
     for(i in 0 until n) {
-        val f=i/(n-1f)
-        val born=.08f+.18f*i
-        val alpha=(stagger(t,i,n).coerceAtMost(1f))*(.35f+.65f*(window(p,born,born+.1f)-window(p,.82f,.97f)).coerceIn(0f,1f))
-        if(alpha<=0f) continue
         val left=i%2==0
-        val x=size.width*(.3f+.4f*f)+(if(left) -1f else 1f)*size.width*.1f
-        val y=size.height*(.84f-.68f*f)
-        val angle=PI.toFloat()-.55f
-        drawPath(footprintShapesPath(listOf(FootstepGeometry(x,y,angle,scale,left)),style),ink.main.copy(alpha=alpha))
+        val born=.06f+.16f*i
+        val shown=(window(p,born,born+.12f)-window(p,.78f+.04f*i,.9f+.03f*i)).coerceIn(0f,1f)
+        val alpha=stagger(t,i,n).coerceAtMost(1f)*(.25f+.75f*shown)
+        if(alpha<=0f) continue
+        val x=size.width*(if(left) .36f else .64f)
+        val y=size.height*.82f-stride*i
+        drawPath(footprintShapesPath(listOf(FootstepGeometry(x,y,PI.toFloat(),scale,left)),style),ink.main.copy(alpha=alpha))
     }
 }
 

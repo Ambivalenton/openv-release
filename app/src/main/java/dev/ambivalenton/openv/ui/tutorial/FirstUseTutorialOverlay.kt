@@ -178,7 +178,7 @@ val TutorialArrowKey=SemanticsPropertyKey<TutorialArrow>("TutorialArrow")
     DisposableEffect(state,fitOwner) {onDispose {fitCallback(false)}}
     val group=tutorialTargetGroup(target,targets,64f*density.density)
     val pulse=if(dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion) remember {mutableFloatStateOf(0f)} else rememberInfiniteTransition(label="tutorial-halo").animateFloat(0f,1f,
-        infiniteRepeatable(tween(1800,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="tutorial-halo")
+        infiniteRepeatable(tween(dev.ambivalenton.openv.ui.components.calmDurationMillis(1800),easing=FastOutSlowInEasing),RepeatMode.Reverse),label="tutorial-halo")
     fun next(skip:Boolean=false) {scope.launch {state.advance(skip)}}
     BackHandler(enabled=placed.value!=null) {next(true)}
     val input=if(placed.value==null) Modifier else Modifier.pointerInput(state.session?.id,state.stepIndex) {

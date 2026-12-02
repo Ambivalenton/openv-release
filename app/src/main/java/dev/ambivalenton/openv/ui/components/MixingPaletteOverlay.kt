@@ -111,8 +111,8 @@ private fun interpolate(a:Rect,b:Rect,t:Float)=Rect(interpolate(a.left,b.left,t)
         val spreadInk=remember(spreadColors){paletteLabelColor(spreadColors.maxByOrNull{Hct.fromInt(it).chroma}?:spreadColors.first())}
         // Build 140: the "Überall" jewel turns its colours slowly and breathes a soft halo (still in calm mode).
         val motion=rememberInfiniteTransition(label="palette-spread")
-        val shimmer=if(calm||!spreadWell)remember{mutableFloatStateOf(0f)}else motion.animateFloat(0f,360f,infiniteRepeatable(tween(14_000,easing=LinearEasing)),label="spread-turn")
-        val breath=if(calm||!spreadWell)remember{mutableFloatStateOf(.5f)}else motion.animateFloat(0f,1f,infiniteRepeatable(tween(2_600,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="spread-breath")
+        val shimmer=if(calm||!spreadWell)remember{mutableFloatStateOf(0f)}else motion.animateFloat(0f,360f,infiniteRepeatable(tween(calmDurationMillis(14_000),easing=LinearEasing)),label="spread-turn")
+        val breath=if(calm||!spreadWell)remember{mutableFloatStateOf(.5f)}else motion.animateFloat(0f,1f,infiniteRepeatable(tween(calmDurationMillis(2_600),easing=FastOutSlowInEasing),RepeatMode.Reverse),label="spread-breath")
         val tapScope=rememberCoroutineScope()
         val type=MaterialTheme.typography.labelMedium
         val face=LocalFontFamilyResolver.current.resolve(type.fontFamily,type.fontWeight?:FontWeight.Medium,FontStyle.Normal,FontSynthesis.All).value as Typeface

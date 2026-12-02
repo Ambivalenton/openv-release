@@ -120,7 +120,7 @@ fun DrawScope.drawRollingTrace(geometry:RollingTrackGeometry,color:Color,phase:F
                 val delta=previous?.let {frame-it}?:0L;previous=frame
                 val motionScale=coroutineContext[MotionDurationScale]?.scaleFactor?:1f
                 if(motionScale<=0f){moving=false;return@repeatOnLifecycle}
-                var phase=progress.floatValue+delta/(rollingCycleMillis(style)*1_000_000f)*speed.coerceIn(.25f,2f)/motionScale
+                var phase=progress.floatValue+delta/(rollingCycleMillis(style)*1_000_000f)*speed.coerceIn(.25f,2f)*CALM_PACE
                 if(phase>=1f){phase%=1f;cycle++}
                 progress.floatValue=phase
             }

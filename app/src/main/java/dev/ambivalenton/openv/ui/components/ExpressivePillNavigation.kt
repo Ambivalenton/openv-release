@@ -452,7 +452,7 @@ private const val DROP_LENS_MAGNIFICATION=1.14f
  * ahead while the drop travels ([strain]), a small sharp glint, and the light it focuses gathering along its lower
  * edge. Everything is vector paint in the drop's own outline, so it stretches with the elastic capsule.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLiquidDrop(drop:Path,r:Rect,tint:Color,dark:Boolean,strain:Float,lensed:Boolean) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLiquidDrop(drop:Path,r:Rect,tint:Color,dark:Boolean,strain:Float,lensed:Boolean) {
     val w=r.width;val h=r.height
     if(w<=0f || h<=0f) return
     val c=r.center

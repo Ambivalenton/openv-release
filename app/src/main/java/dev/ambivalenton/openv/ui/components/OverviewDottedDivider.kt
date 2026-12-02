@@ -39,7 +39,7 @@ fun OverviewDottedDivider(modifier: Modifier = Modifier, isLoading: Boolean = fa
             transition.animateFloat(
                 0f,
                 1f,
-                infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+                infiniteRepeatable(tween(calmDurationMillis(1400), easing = LinearEasing), RepeatMode.Restart),
                 label = tr("Punktwelle nach rechts"),
             )
         } else remember { mutableFloatStateOf(0f) }

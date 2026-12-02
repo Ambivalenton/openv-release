@@ -42,7 +42,7 @@ fun stopCutoutRadiusPx(fontSizePx: Float)=stopDotRadiusPx(fontSizePx)+STOP_RING_
                 val start=started ?: frame.also {started=it}
                 val scale=coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
                 if(scale<=0f) {phase.snapTo(0f);return@repeatOnLifecycle}
-                val duration=(durationMillis.coerceAtLeast(1)*1_000_000.0*scale).toLong().coerceAtLeast(1L)
+                val duration=(durationMillis.coerceAtLeast(1)*1_000_000.0/CALM_PACE).toLong().coerceAtLeast(1L)
                 phase.snapTo(((frame-start)%duration).toFloat()/duration*(2*PI).toFloat())
             }
         }

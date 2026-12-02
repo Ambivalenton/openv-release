@@ -243,7 +243,7 @@ private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.ver
                 val scale=coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
                 if(scale<=0f) {moving=false;return@repeatOnLifecycle}
                 val effective=(delta-remainingDelay).coerceAtLeast(0L);remainingDelay=(remainingDelay-delta).coerceAtLeast(0L)
-                var phase=progress.floatValue+effective.toFloat()/(latestDuration*1_000_000f)*(preference.speed.coerceIn(.25f,2f)/(scale*cadence)).toFloat()
+                var phase=progress.floatValue+effective.toFloat()/(latestDuration*1_000_000f)*(preference.speed.coerceIn(.25f,2f)*CALM_PACE/cadence).toFloat()
                 while(phase>=1f) {phase-=1f;current++}
                 cycle=current
                 progress.floatValue=phase

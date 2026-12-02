@@ -448,7 +448,7 @@ private fun Modifier.rollerHousing(look: WheelLook, colors: RollerColors, shape:
     val pulse = if (blinking) {
         rememberInfiniteTransition(label = "live-clock").animateFloat(
             initialValue = 1f, targetValue = 0f,
-            animationSpec = infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(calmDurationMillis(2200), easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "colon-radius",
         )
     } else null

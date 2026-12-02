@@ -34,6 +34,8 @@ enum class AppThemeGroup(val titleKey:String,private val descriptionKey:String) 
     TRAILS("Lichtspuren","Glas mit farbiger Lichtkante über leuchtenden Verläufen; Lichtbahnen, Tunnellampen und Lichtkegel liegen als Motive unter „Hintergrund“ bereit."),
     // Build 142: tubes of light.
     NEON("Neon","Leuchtröhren in satten Farben: zweifarbige Lichtkanten, weiches Glühen und tiefe Nächte – dazu ein heller Textmarker."),
+    // Build 155: glass cut like a gem.
+    FACETS("Facettenglas","Kantig geschliffene Ecken und klares Glas über Scherben aus farbigem Licht – wie Edelsteine, hell und dunkel."),
     BOLD("Raster & Grundform","Bauhaus, Swiss Style und Industrie: Grundformen, strenge Raster, Signalfarben und schwere Grotesk."),
     NATURE("Natur & Weite","Organische Blattformen, Leuchtkanten und ein weiter Horizont in Naturfarben."),
     PAPER("Papier & Satz","Editorial-Satz, feine Regeln, Tinte und geschichtete Papierlagen."),
@@ -86,6 +88,8 @@ internal val languageGroupMembers:Map<AppThemeGroup,List<AppTheme>> = mapOf(
         AppTheme.SATIN_ABYSS),
     AppThemeGroup.TRAILS to listOf(AppTheme.TRAIL_NIGHT,AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_STAGE,AppTheme.TRAIL_MORNING,AppTheme.TRAIL_HALL,
         AppTheme.TRAIL_SUN),
+    AppThemeGroup.FACETS to listOf(AppTheme.FACET_POLAR,AppTheme.FACET_RUBY,AppTheme.FACET_SAPPHIRE,AppTheme.FACET_OBSIDIAN,
+        AppTheme.FACET_CITRINE,AppTheme.FACET_ROSEQUARTZ,AppTheme.FACET_JADE),
     AppThemeGroup.NEON to listOf(AppTheme.TUBE_RAIN,AppTheme.TUBE_ACID,AppTheme.TUBE_DUSK,AppTheme.TUBE_ICE,AppTheme.TUBE_BAR,AppTheme.TUBE_MARKER),
     AppThemeGroup.BOLD to listOf(AppTheme.BAUHAUS,AppTheme.SWISS_METRO,AppTheme.TERRACOTTA,AppTheme.INDUSTRIAL),
     AppThemeGroup.NATURE to listOf(AppTheme.FOREST,AppTheme.BOTANICAL,AppTheme.CLAY_MOSAIC,AppTheme.SUNSET_POSTCARD,AppTheme.FIREFLY_NIGHT),
@@ -134,7 +138,7 @@ enum class DesignSection(private val titleKey:String,private val descriptionKey:
     QUIET("Schlicht & klar","Ruhige Flächen, viel Luft und nichts, was ablenkt.",
         listOf(AppThemeGroup.CLEAN,AppThemeGroup.TONAL,AppThemeGroup.OUTLINE,AppThemeGroup.JAPANDI,AppThemeGroup.BENTO)),
     MODERN("Modern & Material","Glas, Licht, Relief und weiche Formen von heute.",
-        listOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.TRAILS,AppThemeGroup.NEON,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
+        listOf(AppThemeGroup.GLASS,AppThemeGroup.FROST,AppThemeGroup.TRAILS,AppThemeGroup.FACETS,AppThemeGroup.NEON,AppThemeGroup.SOFT_RELIEF,AppThemeGroup.ORGANIC,AppThemeGroup.GLOW_EDGE,AppThemeGroup.TILES,AppThemeGroup.SOFT)),
     BOLD("Kräftig & grafisch","Harte Kanten, starke Kontraste und große Gesten.",
         listOf(AppThemeGroup.NEO_BRUTAL,AppThemeGroup.COLOR_BLOCK,AppThemeGroup.BOLD,AppThemeGroup.PRINT,AppThemeGroup.ARCHITECTURE,AppThemeGroup.CITY)),
     PLAYFUL("Verspielt & fröhlich","Knete, Spielzeug, Tiere und viel Farbe.",

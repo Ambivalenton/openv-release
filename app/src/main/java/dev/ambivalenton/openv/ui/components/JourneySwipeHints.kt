@@ -19,7 +19,7 @@ import dev.ambivalenton.openv.ui.theme.LocalAppSettings
     if(!hintsShown)return
     val quiet=LocalAppSettings.current.reduceMotion
     val phase=if(quiet)0f else rememberInfiniteTransition(label="journey-swipe-hints").animateFloat(0f,1f,
-        infiniteRepeatable(tween(1400),RepeatMode.Reverse),label="swipe-hint-travel").value
+        infiniteRepeatable(tween(calmDurationMillis(1400)),RepeatMode.Reverse),label="swipe-hint-travel").value
     Row(modifier.fillMaxWidth().height(22.dp).testTag("journey-swipe-hints"),verticalAlignment=Alignment.CenterVertically) {
         if(hasEarlier)AppIcon(R.drawable.ic_chevron_right,tr("Zur vorigen Verbindung wischen"),Modifier.size(18.dp).graphicsLayer{rotationZ=180f;translationX=-phase*3.dp.toPx();alpha=.28f+phase*.15f},tint=MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))

@@ -1,0 +1,4 @@
+• Gesamtminuten im Balkendiagramm schweben mit Schatten über den Balken, mit Ecken im Stil des Designs.
+• Neue Designgruppe „Facettenglas“: kantige Ecken und klares Glas in sieben Edelsteintönen.
+• Einstellungen: ruhigere Fußspur und das gewählte App-Logo mit Lichtschimmer.
+• Schmückende Animationen laufen ruhiger und auf jedem Gerät gleich schnell.

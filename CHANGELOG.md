@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.3] (155) · 2026-12-02
+
+- Balkendiagramm: Die Gesamtminuten stehen nicht mehr auf einem Band, sondern schweben mit weichem Schlagschatten über den Balken. Ihre Ecken folgen dem Design (rund, abgeschrägt, …). In Glas-Designs sehen sie aus wie die Kapsel der Navigationsleiste. Größe und Farbe richten sich wie bisher nach der Gesamtdauer.
+- Neue Designgruppe „Facettenglas“ unter „Modern“: kantig geschliffene Ecken und klares Glas über farbigem Licht, in sieben hellen und dunklen Edelsteintönen (Polarschliff, Rubinkante, Saphirfacette, Obsidian, Citrinlicht, Rosenquarz, Jadeschliff). Dazu kommen die Motive „Edelsteinschliff“ und „Quarzlicht“ unter „Hintergrund“.
+- Einstellungen: Das Bild für „Fußwege & Navigation“ zeigt eine ruhige, gerade Spur in der gewählten Fußabdruck-Form. Das Bild für „App-Logo“ zeigt das gewählte Logo mit wanderndem Lichtschimmer.
+- Ruhigere Animationen: Fußspuren, der blinkende Doppelpunkt der Uhrzeitwahl, die Bilder in den Einstellungen und weitere schmückende Bewegungen laufen langsamer und auf jedem Gerät gleich schnell, unabhängig von der Animationsgeschwindigkeit des Systems. Steht diese auf „aus“, bleiben sie weiterhin stehen. Funktionale Bewegungen wie das Öffnen der Karte oder die Suche bleiben schnell.
+
 ## [1.2.3.2] (154) · 2026-12-02
 
 - Gleiswechsel werden überall deutlich angezeigt, mit dem bisherigen Gleis zum Vergleich:

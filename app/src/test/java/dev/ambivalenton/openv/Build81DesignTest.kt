@@ -27,7 +27,8 @@ class Build81DesignTest {
         // Build 135: eight more (five ornaments, Himmelsglanz, Alte Bibliothek, Bauhaus).
         // Build 140: six more in "Mattglas"; build 141: six in "Lichtspuren"; build 142: six in "Neon".
         // Build 153: ten in "Nachtadel".
-        assertEquals(156,redesigned.size)
+        // Build 155: seven in "Facettenglas".
+        assertEquals(163,redesigned.size)
         val fontIds=appFonts.map {it.id}.toSet()
         redesigned.forEach {t->
             assertNotEquals(t.name,DesignLanguage.MATERIAL,t.language)

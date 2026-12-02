@@ -52,6 +52,9 @@ internal val wallpaperMotifs = listOf(
     motif("dew-veil", "Taunebel", SOFT, MotifForm.HAZE, 0xFFE9F4EB, 0xFF89BEA5, 0xFFB6A9DB, .27f, .50f, .69f),
     motif("liquid-opal", "Flüssiger Opal", GLASS, MotifForm.LENS, 0xFFE8DFF3, 0xFF62B9BA, 0xFFC59ADE, .22f, .38f, -.64f, 1.24f),
     motif("prism-rain", "Prismenregen", FROST, MotifForm.FACET, 0xFF263358, 0xFFA59EF3, 0xFF7AE2CD, .31f, .77f, -.81f, 1.26f),
+    // Build 155 · "Facettenglas".
+    motif("gem-facets", "Edelsteinschliff", FACETS, MotifForm.FACET, 0xFF141A2E, 0xFFB39CFF, 0xFF6FE0D2, .70f, .36f, .58f, 1.30f),
+    motif("quartz-light", "Quarzlicht", FACETS, MotifForm.FACET, 0xFFF4ECF2, 0xFFD196B8, 0xFF9FB8E8, .26f, .70f, -.46f, 1.12f),
     // Kräftig & grafisch
     motif("concrete-terrace", "Betonterrasse", ARCHITECTURE, MotifForm.TERRACES, 0xFFDBDBD8, 0xFF909EAF, 0xFFCAA585, .73f, .68f, .52f),
     motif("signal-coral", "Signalkoralle", NEO_BRUTAL, MotifForm.FACET, 0xFFF5C2B5, 0xFFD75265, 0xFFE5AD43, .82f, .59f, -.19f, 1.38f),

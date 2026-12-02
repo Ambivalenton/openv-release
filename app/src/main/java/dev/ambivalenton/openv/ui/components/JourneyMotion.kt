@@ -87,7 +87,7 @@ class ChartHaptics(private val view: View) {
                     val start=started ?: frame.also {started=it}
                     val scale=coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
                     if(scale<=0f) {motion.amplitude.snapTo(0f);return@repeatOnLifecycle}
-                    val duration=(2_600_000_000.0*scale).toLong().coerceAtLeast(1L)
+                    val duration=(2_600_000_000.0/CALM_PACE).toLong().coerceAtLeast(1L)
                     motion.phase.snapTo(((frame-start)%duration).toFloat()/duration*(2*PI).toFloat())
                 }
             } else {
@@ -120,7 +120,7 @@ class ChartHaptics(private val view: View) {
     val track=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.2f)
     val phase=if(active&&!quiet) {
         val animation=rememberInfiniteTransition(label="journey-motion")
-        animation.animateFloat(0f,(2*PI).toFloat(),infiniteRepeatable(tween(if(imminent)2600 else if(urgent)3600 else 7200,easing=LinearEasing),RepeatMode.Restart),label="journey-wave").value
+        animation.animateFloat(0f,(2*PI).toFloat(),infiniteRepeatable(tween(calmDurationMillis(if(imminent)2600 else if(urgent)3600 else 7200),easing=LinearEasing),RepeatMode.Restart),label="journey-wave").value
     }else 0f
     Canvas(modifier.fillMaxWidth().height(if(imminent)32.dp else 18.dp).progressSemantics(progress.coerceIn(0f,1f))) {
         val y=size.height/2;val path=Path();val end=if(imminent)size.width else size.width*progress.coerceIn(0f,1f)

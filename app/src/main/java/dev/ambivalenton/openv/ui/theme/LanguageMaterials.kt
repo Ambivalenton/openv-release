@@ -395,7 +395,11 @@ val AppTheme.glassField:GlassField get()=when(this) {
     AppTheme.AERO_SKY->GlassField.SKY
     AppTheme.SATIN_DAWN,AppTheme.SATIN_NIGHT->GlassField.ORBS
     AppTheme.SATIN_MEADOW,AppTheme.SATIN_EMBER->GlassField.RIBBONS
-    AppTheme.SATIN_GLACIER,AppTheme.SATIN_ABYSS,AppTheme.NOCTURNE_MIRROR->GlassField.SHARDS
+    AppTheme.SATIN_GLACIER,AppTheme.SATIN_ABYSS,AppTheme.NOCTURNE_MIRROR,AppTheme.FACET_RUBY,AppTheme.FACET_OBSIDIAN,AppTheme.FACET_CITRINE->GlassField.SHARDS
+    AppTheme.FACET_SAPPHIRE->GlassField.PRISM
+    AppTheme.FACET_POLAR->GlassField.AURORA
+    AppTheme.FACET_ROSEQUARTZ->GlassField.ORBS
+    AppTheme.FACET_JADE->GlassField.BEAMS
     AppTheme.TRAIL_NIGHT,AppTheme.TRAIL_MORNING->GlassField.TRAILS
     AppTheme.TRAIL_TUNNEL,AppTheme.TRAIL_HALL->GlassField.TUNNEL
     AppTheme.TRAIL_STAGE,AppTheme.TRAIL_SUN->GlassField.BEAMS

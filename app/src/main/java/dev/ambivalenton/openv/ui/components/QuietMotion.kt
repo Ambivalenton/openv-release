@@ -88,7 +88,7 @@ private class CalmSizeState {
 @Composable fun CalmLoadingRail(modifier:Modifier=Modifier,isLoading:Boolean=true,description:String=tr("Verbindungen werden geladen")) {
     val moving=isLoading && ValueAnimator.areAnimatorsEnabled()
     val progress=if(moving) rememberInfiniteTransition(label="calm-loading").animateFloat(0f,1f,
-        infiniteRepeatable(tween(4_800,easing=LinearEasing)),label="calm-loading-position").value else .5f
+        infiniteRepeatable(tween(calmDurationMillis(4_800),easing=LinearEasing)),label="calm-loading-position").value else .5f
     val base=MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha=.14f)
     val ink=MaterialTheme.colorScheme.primary.copy(alpha=.75f)
     Canvas(modifier.fillMaxWidth().height(18.dp).testTag("calm-loading-bar").semantics {
