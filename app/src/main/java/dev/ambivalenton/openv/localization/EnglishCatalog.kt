@@ -2428,6 +2428,7 @@ internal val englishStrings: Map<String, String> = buildMap {
     put("Puzzleblöcke", "Puzzle blocks")
     put("Pâtisserie Rosé", "Rosé pâtisserie")
     put("Pünktlich", "On time")
+    put("Quarzfacette", "Quartz facet")
     put("Quarzlicht", "Quartz light")
     put("Radioastronomie", "Radio astronomy")
     put("Rahmen & Hintergründe", "Frames & backgrounds")

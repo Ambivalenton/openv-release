@@ -436,7 +436,7 @@ import kotlinx.serialization.Serializable
     FACET_SAPPHIRE("Saphirfacette","Kühles Blau und Türkis durch ein Prisma aus Saphir",true,0xFF070F24,0xFF121C3A,0xFF9CC4FF,0xFF8FF0E0,1.1f,ThemeTexture.NONE,ThemeFont.SANS,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="spacegrotesk",bodyFont="inter"),
     FACET_OBSIDIAN("Obsidian","Schwarzes Glas mit perlweißen Kanten und einem warmen Funken",true,0xFF0A0A0C,0xFF17171C,0xFFE7E2F5,0xFFFFB86B,1.0f,ThemeTexture.NONE,ThemeFont.SANS,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="manrope",bodyFont="manrope"),
     FACET_CITRINE("Citrinlicht","Helles Glas im Honiglicht mit beerenfarbenen Akzenten",false,0xFFFBF5E6,0xFFFFFFFF,0xFF7A4F00,0xFF8C2F5A,1.1f,ThemeTexture.NONE,ThemeFont.SANS,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="lexend",bodyFont="lexend"),
-    FACET_ROSEQUARTZ("Rosenquarz","Zartrosa Glas mit kühlen blauen Reflexen",false,0xFFF8EEF3,0xFFFFFFFF,0xFF8E2856,0xFF3F55A0,1.1f,ThemeTexture.NONE,ThemeFont.ROUNDED,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="quicksand",bodyFont="quicksand"),
+    FACET_ROSEQUARTZ("Quarzfacette","Zartrosa Glas mit kühlen blauen Reflexen",false,0xFFF8EEF3,0xFFFFFFFF,0xFF8E2856,0xFF3F55A0,1.1f,ThemeTexture.NONE,ThemeFont.ROUNDED,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="quicksand",bodyFont="quicksand"),
     FACET_JADE("Jadeschliff","Klares Glas über Jadegrün mit einem Hauch Violett",false,0xFFEDF5F0,0xFFFFFFFF,0xFF1F6B4E,0xFF5A4B9E,1.0f,ThemeTexture.NONE,ThemeFont.SANS,ThemeShape.CUT,language=DesignLanguage.GLASS,headFont="worksans",bodyFont="worksans");
     val title get()=tr(titleKey)
     val description get()=tr(detailKey)
