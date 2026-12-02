@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.2] (154) · 2026-12-02
+
+- Gleiswechsel werden überall deutlich angezeigt, mit dem bisherigen Gleis zum Vergleich:
+  - **Balkendiagramm:** Die Fahrt bekommt das bernsteinfarbene Warnband und eine Plakette „⇄ 5“, oben für den Einstieg, unten für den Ausstieg. TalkBack sagt „Gleiswechsel bei der Abfahrt: jetzt Gleis 5 statt 3“.
+  - **Zeitstrahl und Umstiegskarte:** Unter dem Gleis steht „Gleiswechsel · statt 3“.
+  - **Reisebegleitung:** Eine eigene Benachrichtigung meldet den Gleiswechsel, sobald er bis zu einer Stunde vor dem Einstieg oder vor einem Umstieg bekannt wird; ein erneuter Wechsel wird wieder gemeldet. Einstiegs- und Umstiegsmeldungen, die angeheftete Karte und die Umstiegszeile nennen den Wechsel ebenfalls.
+- Auch ein geändertes Ankunftsgleis wird jetzt erkannt, nicht nur das Abfahrtsgleis.
+- Hinweistexte der Verkehrsunternehmen wie „Gleiswechsel“, „heute von Gleis 5“ oder „abweichend von Gleis 7“ werden erkannt und wie andere Hinweise markiert.
+
 ## [1.2.3.1] (153) · 2026-12-01
 
 - Neue Designgruppe „Nachtadel“ ganz unten unter „Prunk & Feste“: zehn Häuser einer ewigen Nacht, darunter Rose auf Marmor, Rosensalon, Kronsaal, Blutsiegel, Spiegelsplitter, Unterstadt, Barrikade, Wolfsmond, Abgrund und Asyl. Jedes Haus hat eigene Bauweise, Schrift und Farben. Dazu kommen die Motive „Rosenmarmor“ und „Blutmond“ unter „Hintergrund“.

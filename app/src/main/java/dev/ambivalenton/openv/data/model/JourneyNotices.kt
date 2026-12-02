@@ -20,7 +20,7 @@ import java.util.Locale
  * in a ride's own notice, and by direction and date mentioned in the text.
  */
 
-enum class NoticeEffect { STOP_MOVED, STOP_SKIPPED }
+enum class NoticeEffect { STOP_MOVED, STOP_SKIPPED, PLATFORM_CHANGED }
 enum class NoticeCall { BOARDING, ALIGHTING }
 
 /** One affected call: ride [segmentIndex], its boarding or alighting stop. */
@@ -38,6 +38,7 @@ data class NoticeHit(val text: String, val triggers: List<IntRange>, val effect:
     fun label(target: NoticeTarget = targets.first()): String = when (effect) {
         NoticeEffect.STOP_MOVED -> if (target.call == NoticeCall.BOARDING) tr("Einstieg verlegt") else tr("Ausstieg verlegt")
         NoticeEffect.STOP_SKIPPED -> if (target.call == NoticeCall.BOARDING) tr("Einstieg entfällt") else tr("Ausstieg entfällt")
+        NoticeEffect.PLATFORM_CHANGED -> if (target.call == NoticeCall.BOARDING) tr("Gleiswechsel beim Einstieg") else tr("Gleiswechsel beim Ausstieg")
     }
 }
 
@@ -60,6 +61,17 @@ private val skippedTerms = listOf(
     "nicht angefahren", "hält nicht in", "hält nicht an", "ohne halt in", "kein halt in", "kein halt an",
     "will not stop at", "will not call at", "does not stop at", "does not call at", "not served", "is not served",
     "stop is cancelled", "stop cancelled", "stop is canceled", "stop canceled", "no stop at", "skips",
+)
+/** Build 154: a changed platform or stand, as operators write it ("Gleiswechsel", "heute von Gleis 5", "abweichend …"). */
+private val platformTerms = listOf(
+    "gleiswechsel", "gleisänderung", "gleisaenderung", "geändertes gleis", "geänderte gleis", "geändertem gleis", "gleis geändert",
+    "gleis wurde geändert", "abweichendes gleis", "abweichenden gleis", "abweichend von gleis", "abweichend auf gleis",
+    "abweichend an gleis", "abweichend ab gleis", "heute von gleis", "heute ab gleis", "heute auf gleis", "heute an gleis",
+    "fährt heute von", "fährt heute ab gleis", "hält heute an gleis", "hält heute auf gleis", "anderes gleis", "anderen gleis",
+    "neues gleis", "neuen gleis", "bahnsteigwechsel", "steigwechsel", "bussteigwechsel", "geänderter bussteig",
+    "geänderter steig", "abweichender bussteig", "abweichender steig", "abweichend von bussteig", "abweichend von steig",
+    "heute von bussteig", "heute von steig", "platform change", "change of platform", "platform changed", "platform has changed",
+    "different platform", "departs today from platform", "now departs from platform", "now arrives at platform",
 )
 /** Words that turn a hit into its opposite or into a mere possibility (checked in the same sentence). */
 private val negations = listOf("nicht mehr", "nicht länger", "wieder", "kein ersatz", "entfällt nicht", "no longer", "again", "not be moved")
@@ -203,7 +215,8 @@ fun scanJourneyNotices(trip: Trip, dismissed: Set<String> = emptySet(), zone: Zo
         val targets = linkedSetOf<NoticeTarget>(); val ranges = mutableListOf<IntRange>(); var effect: NoticeEffect? = null
         for (sentence in sentences(text)) {
             val part = text.substring(sentence)
-            for ((terms, kind) in listOf(movedTerms to NoticeEffect.STOP_MOVED, skippedTerms to NoticeEffect.STOP_SKIPPED)) {
+            for ((terms, kind) in listOf(movedTerms to NoticeEffect.STOP_MOVED, skippedTerms to NoticeEffect.STOP_SKIPPED,
+                    platformTerms to NoticeEffect.PLATFORM_CHANGED)) {
                 val found = triggers(text, sentence, terms)
                 if (found.isEmpty()) continue
                 val candidates = if (source.leg != null) rides.filter { it.index == source.leg } else rides
@@ -218,6 +231,13 @@ fun scanJourneyNotices(trip: Trip, dismissed: Set<String> = emptySet(), zone: Zo
                     }
                     if (namesStop(part, leg.destination) || platformNamed(leg.arrivalPlatform)) {
                         targets += NoticeTarget(index, NoticeCall.ALIGHTING, leg.destination.name, stopKey(leg.destination)); matched = true
+                    }
+                }
+                // Build 154: a ride's own notice about a changed platform that names no stop and no platform of the
+                // ride is still about this ride – it matters most where you board, so that is where it is shown.
+                if (!matched && kind == NoticeEffect.PLATFORM_CHANGED && source.leg != null) {
+                    rides.firstOrNull { it.index == source.leg }?.let { (index, leg) ->
+                        targets += NoticeTarget(index, NoticeCall.BOARDING, leg.origin.name, stopKey(leg.origin)); matched = true
                     }
                 }
                 if (matched) { ranges += found; effect = effect ?: kind }

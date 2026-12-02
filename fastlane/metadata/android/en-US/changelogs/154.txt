@@ -1,0 +1,3 @@
+• Platform changes stand out everywhere: a badge in the bar chart, a tag in the timeline and at transfers.
+• A dedicated notification for platform changes during the journey companion.
+• Changed arrival platforms and notices such as “today from platform 5” are recognised.

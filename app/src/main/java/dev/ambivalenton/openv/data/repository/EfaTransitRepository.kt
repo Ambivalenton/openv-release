@@ -560,6 +560,10 @@ internal fun parseEfaTrip(raw: JsonElement, receivedAt: Long = System.currentTim
                 plannedDeparturePlatform=first.text("plannedPlatformName")?.trim()?.takeIf { planned ->
                     val current = first.text("platformName")?.trim()
                     planned.isNotBlank() && !current.isNullOrBlank() && !current.equals(planned, ignoreCase = true) },
+                // Build 154: the alighting platform, by the same rule (only a real, named change counts).
+                plannedArrivalPlatform=last.text("plannedPlatformName")?.trim()?.takeIf { planned ->
+                    val current = last.text("platformName")?.trim()
+                    planned.isNotBlank() && !current.isNullOrBlank() && !current.equals(planned, ignoreCase = true) },
             )
         }
     // The alighting stop is part of the offer: two results may share boarding stop, line and time

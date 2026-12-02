@@ -184,9 +184,11 @@ private fun OeffiTimelineGraphBody(
     // 2.5: sections whose boarding or alighting is named by a notice (hidden notices left out).
     val noticeActions=LocalJourneyNotices.current
     // The band stays even when a notice is no longer emphasised in the timeline.
+    // Build 154: changed platforms mark the bar as well (same amber band) and say so to TalkBack.
     val noticeMarksByTrip=remember(trips) {
-        trips.associate {it.id to dev.ambivalenton.openv.data.model.noticeMarks(dev.ambivalenton.openv.data.model.scanJourneyNotices(it))}
+        trips.associate {it.id to dev.ambivalenton.openv.data.model.journeyWarningMarks(it,dev.ambivalenton.openv.data.model.scanJourneyNotices(it))}
     }
+    val platformChangesByTrip=remember(trips) {trips.associate {it.id to it.platformChanges()}}
     val haptics=rememberChartHaptics()
     var moving by remember { mutableStateOf(false) }
     val movingNow by rememberUpdatedState(moving)
@@ -459,7 +461,16 @@ private fun OeffiTimelineGraphBody(
                                         showLabel=h>=4.dp,delayInfo=segment.timelineDelay(),showDelayLabel=h-insideTop-insideBottom>=44.dp,
                                         noticeMark=segmentIndex in marks,
                                         labelInsetTop=insideTop,labelInsetBottom=insideBottom,
-                                    )
+                                    ) {
+                                        // Build 154: a changed platform gets its plaque at the end it concerns – at the top for the
+                                        // boarding, at the bottom for the alighting – when the bar has room; the band shows it always.
+                                        val changes=platformChangesByTrip[trip.id].orEmpty().filter {it.segmentIndex==segmentIndex}
+                                        if(changes.isNotEmpty() && h-insideTop-insideBottom>=52.dp) changes.forEach {change->
+                                            val top=change.call==dev.ambivalenton.openv.data.model.PlatformCall.DEPARTURE
+                                            PlatformChangeBadge(change,Modifier.align(if(top) Alignment.TopCenter else Alignment.BottomCenter)
+                                                .padding(top=if(top) insideTop+3.dp else 0.dp,bottom=if(top) 0.dp else insideBottom+3.dp))
+                                        }
+                                    }
                                 }
                             }
                             // Frameless times inside long bars, 1 px contrast contour and a light shadow.

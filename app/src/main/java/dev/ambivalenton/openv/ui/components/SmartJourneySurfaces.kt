@@ -80,10 +80,13 @@ import kotlin.math.sin
             style=MaterialTheme.typography.bodyMedium,textAlign=centre)
         node.arrivalPlatform?.let {Text(dev.ambivalenton.openv.localization.tr("Ankunft %1\$s",it),Modifier.fillMaxWidth(),
             style=MaterialTheme.typography.bodyMedium,textAlign=centre)}
+        // Build 154: changed platforms at the transfer, each with its former platform.
+        node.arrivalChange?.let {PlatformChangeTag(it)}
         node.departurePlatform?.let {Text(dev.ambivalenton.openv.localization.tr("Nächster Umstieg"),Modifier.fillMaxWidth(),
             style=MaterialTheme.typography.labelMedium,textAlign=centre)
             Text(it,Modifier.fillMaxWidth().testTag("transfer-platform-${node.departingLegId}"),
             style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,
-            color=MaterialTheme.colorScheme.primary,textAlign=centre)}
+            color=MaterialTheme.colorScheme.primary,textAlign=centre)
+            node.departureChange?.let {change->PlatformChangeTag(change)}}
     }
 }

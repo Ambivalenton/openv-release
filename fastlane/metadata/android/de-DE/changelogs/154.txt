@@ -1,0 +1,3 @@
+• Gleiswechsel überall deutlich: Plakette im Balkendiagramm, Kennzeichnung im Zeitstrahl und an Umstiegen.
+• Eigene Benachrichtigung bei Gleiswechsel während der Reisebegleitung.
+• Geänderte Ankunftsgleise und Hinweistexte wie „heute von Gleis 5“ werden erkannt.

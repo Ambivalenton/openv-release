@@ -139,6 +139,8 @@ data class TripSegment(
     val forecastChangedAt:Long? = null,
     /** Build 122: the timetable's platform when the operator changed it (null: unchanged or unknown). */
     val plannedDeparturePlatform: String? = null,
+    /** Build 154: the same for the alighting platform. */
+    val plannedArrivalPlatform: String? = null,
 ) {
     val isWalk: Boolean
         get() = lineType == LineType.WALK

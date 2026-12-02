@@ -11,8 +11,12 @@ fun assistantTravelSummary(session:PinnedJourneySession,now:Long,focus:JourneyFo
     val ride=current ?: session.trip.segments.withIndex().firstOrNull {(_,s)->!s.isWalk && (focusedLeg==null && s.effectiveArrival()>=now || focusedLeg!=null && session.trip.segments.indexOf(s)>focusedLeg.index) && stationRideKey(s) !in session.completedRideKeys}
     val waiting=focus?.let {it.boarding || focusedLeg?.value?.isWalk==true} ?: ((session.hasRecentRouteEvidence(now) && session.gpsCursor?.departed==false && gpsCursorLeg(session)?.value?.isWalk==false) ||
         (session.gpsCursor==null && ride?.value?.effectiveDeparture()?.let {it>now}==true))
-    val change=if(waiting)ride?.value?.let {tr("Einstieg: %1\$s · %2\$s",displayStopName(it.origin,it.lineType),clockTime(it.effectiveDeparture()))}.orEmpty() else ride?.let {entry->
-        val onward=session.trip.segments.drop(entry.index+1).firstOrNull {!it.isWalk}
+    // Build 154: a changed platform is named right in the line that says where to board or change.
+    fun changed(change:PlatformChange?)=change?.let {tr(" · Gleiswechsel: %1\$s",it.text)}.orEmpty()
+    val change=if(waiting)ride?.let {entry->val it=entry.value
+        tr("Einstieg: %1\$s · %2\$s",displayStopName(it.origin,it.lineType),clockTime(it.effectiveDeparture()))+changed(it.departurePlatformChange(entry.index))}.orEmpty() else ride?.let {entry->
+        val onwardEntry=session.trip.segments.withIndex().drop(entry.index+1).firstOrNull {!it.value.isWalk}
+        val onward=onwardEntry?.value
         val place=displayStopName(entry.value.destination,entry.value.lineType)
         // Transfer reserve = connecting departure − own arrival − transfer walk − boarding reserve.
         val reserve=projectSessionTimes(session,now).transfers.firstOrNull {it.fromIndex==entry.index}
@@ -23,8 +27,10 @@ fun assistantTravelSummary(session:PinnedJourneySession,now:Long,focus:JourneyFo
             else->""
         }
         if(onward!=null)tr("Umstieg: %1\$s · %2\$s",place,clockTime(assistantRideArrival(session,entry,now)))+
-            tr(" · weiter %1\$s um %2\$s",onward.lineName,clockTime(onward.effectiveDeparture()))+risk
-        else tr("Ausstieg: %1\$s · %2\$s",place,clockTime(assistantRideArrival(session,entry,now)))
+            tr(" · weiter %1\$s um %2\$s",onward.lineName,clockTime(onward.effectiveDeparture()))+risk+
+            (entry.value.arrivalPlatformChange(entry.index)?.let {tr(" · Ankunft %1\$s",it.text)}.orEmpty())+
+            changed(onward.departurePlatformChange(onwardEntry.index))
+        else tr("Ausstieg: %1\$s · %2\$s",place,clockTime(assistantRideArrival(session,entry,now)))+changed(entry.value.arrivalPlatformChange(entry.index))
     }.orEmpty()
     val delay=arrivalChangeMinutes(session,now)
     // Carried, local or uncertain arrivals are marked instead of looking exact.

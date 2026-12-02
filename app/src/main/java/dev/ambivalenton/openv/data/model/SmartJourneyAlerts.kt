@@ -6,9 +6,14 @@ import dev.ambivalenton.openv.localization.tr
 /** One mapping supplies timeline cards, pinned cards and local Android notifications. */
 data class TransferNode(val arrivingLegId:String,val departingLegId:String,val arrivalPlatform:String?,
     val departurePlatform:String?,val nextLine:String,val nextDirection:String,
-    val changesMode:Boolean=false,val arrivalLocation:Location?=null,val departureLocation:Location?=null) {
-    fun snippet():String = listOfNotNull(arrivalPlatform?.let {tr("Ankunft %1\$s",it)},
-        tr("Weiter mit %1\$s Richtung %2\$s",nextLine,nextDirection),departurePlatform).joinToString(" · ")
+    val changesMode:Boolean=false,val arrivalLocation:Location?=null,val departureLocation:Location?=null,
+    /** Build 154: the arrival or the onward platform was changed by the operator. */
+    val arrivalChange:PlatformChange?=null,val departureChange:PlatformChange?=null) {
+    val platformChanged:Boolean get()=arrivalChange!=null || departureChange!=null
+    fun snippet():String = listOfNotNull(
+        arrivalChange?.let {tr("Ankunft – %1\$s",it.text)} ?: arrivalPlatform?.let {tr("Ankunft %1\$s",it)},
+        tr("Weiter mit %1\$s Richtung %2\$s",nextLine,nextDirection),
+        departureChange?.let {tr("Gleiswechsel: weiter %1\$s",it.text)} ?: departurePlatform).joinToString(" · ")
 }
 
 fun platformName(raw:String?,type:LineType):String? = raw?.trim()?.takeIf {it.isNotEmpty()}?.let {input->
@@ -25,7 +30,8 @@ fun transferNodes(trip:Trip):List<TransferNode> = trip.segments.withIndex().filt
             platformName(before.value.arrivalPlatform,before.value.lineType),
             platformName(after.value.departurePlatform,after.value.lineType),after.value.lineName,
             after.value.direction?.takeIf {it.isNotBlank()} ?: after.value.destination.name,
-            changesMode=transferModeGroup(before.value.lineType)!=transferModeGroup(after.value.lineType),arrivalLocation=before.value.destination,departureLocation=after.value.origin)
+            changesMode=transferModeGroup(before.value.lineType)!=transferModeGroup(after.value.lineType),arrivalLocation=before.value.destination,departureLocation=after.value.origin,
+            arrivalChange=before.value.arrivalPlatformChange(before.index),departureChange=after.value.departurePlatformChange(after.index))
     }
 
 enum class JourneyAlertKind { BOARD, EXIT, TRANSFER }
@@ -34,7 +40,36 @@ data class JourneyAlert(val key:String,val kind:JourneyAlertKind,val evidence:Al
     val title:String,val message:String,val transfer:TransferNode?=null)
 
 /** No boarding claim is inferred from time alone. Stale/inaccurate fixes cannot cause GPS alerts. */
-fun smartJourneyAlert(session:PinnedJourneySession,now:Long,presence:DevicePresence?,progress:VisualJourneyProgress?=null):JourneyAlert? {
+fun smartJourneyAlert(session:PinnedJourneySession,now:Long,presence:DevicePresence?,progress:VisualJourneyProgress?=null):JourneyAlert? =
+    movementAlert(session,now,presence,progress) ?: platformChangeAlert(session,now)
+
+/** Build 154: how long before a boarding a changed platform is announced on its own. */
+const val PLATFORM_CHANGE_ALERT_MILLIS=60*60_000L
+
+/**
+ * Build 154 · a changed platform of a boarding still ahead (within an hour), announced once per new platform: "Gleiswechsel:
+ * S1 Richtung Dortmund fährt jetzt von Gleis 5 statt 3". A changed arrival platform before a transfer is announced the same
+ * way. The board, exit and transfer alerts of the last minutes win; they name the changed platform themselves.
+ */
+fun platformChangeAlert(session:PinnedJourneySession,now:Long):JourneyAlert? {
+    val trip=session.trip
+    val rides=trip.segments.withIndex().filter {!it.value.isWalk && !it.value.delay.cancelled && stationRideKey(it.value) !in session.completedRideKeys}
+    for((index,leg) in rides) {
+        val change=leg.departurePlatformChange(index)?.takeIf {leg.startTime-now in 0..PLATFORM_CHANGE_ALERT_MILLIS}
+            ?: leg.arrivalPlatformChange(index)?.takeIf {leg.endTime-now in 0..PLATFORM_CHANGE_ALERT_MILLIS && rides.any {it.index>index}}
+            ?: continue
+        val towards=leg.direction ?: leg.destination.name
+        val message=if(change.call==PlatformCall.DEPARTURE)
+            tr("%1\$s Richtung %2\$s fährt in %4\$s %3\$s ab.",leg.lineName,towards,change.text,leg.origin.name)
+        else tr("%1\$s kommt in %2\$s %3\$s an. Plane den Umstieg danach.",leg.lineName,leg.destination.name,change.text)
+        return JourneyAlert("${session.id}:$index:${change.call}:platform:${platformValue(change.now)}",
+            if(change.call==PlatformCall.DEPARTURE) JourneyAlertKind.BOARD else JourneyAlertKind.TRANSFER,AlertEvidence.TIMETABLE,
+            tr("Gleiswechsel"),message)
+    }
+    return null
+}
+
+private fun movementAlert(session:PinnedJourneySession,now:Long,presence:DevicePresence?,progress:VisualJourneyProgress?):JourneyAlert? {
     val gps=if(session.usesServerProgress)null else currentJourneyGps(presence,now)
     if(gps!=null) return gpsJourneyAlert(session,now,gps,progress ?: resolvedJourneyProgress(advanceGpsJourney(session,gps,listOf(gps),now),now,gps))
     val trip=session.trip
@@ -65,7 +100,8 @@ fun smartJourneyAlert(session:PinnedJourneySession,now:Long,presence:DevicePrese
         return JourneyAlert("${session.id}:$actionId:board",JourneyAlertKind.BOARD,if(nearStart) AlertEvidence.GPS else AlertEvidence.TIMETABLE,
             tr("Einstieg steht bevor"),listOfNotNull(if(nearStart) tr("Jetzt Einstieg prüfen: %1\$s Richtung %2\$s",leg.lineName,leg.direction ?: leg.destination.name)
                 else tr("Gleich einsteigen: %1\$s Richtung %2\$s",leg.lineName,leg.direction ?: leg.destination.name),
-                platformName(leg.departurePlatform,leg.lineType)).joinToString(" · "))
+                // Build 154: a changed platform is said as such, not just the new number.
+                leg.departurePlatformChange(ride.index)?.let {tr("Gleiswechsel: %1\$s",it.text)} ?: platformName(leg.departurePlatform,leg.lineType)).joinToString(" · "))
     }
     val transfer=transfers.firstOrNull {it.arrivingLegId==id}
     val gpsExit=nearEnd && (active==id || (fix?.speedMetersPerSecond ?: 0f)>=2f || now>=leg.endTime-90_000)
@@ -99,7 +135,8 @@ private fun gpsJourneyAlert(session:PinnedJourneySession,now:Long,fix:DevicePres
     if(progress.boardingLegId!=null) {
         if(leg.effectiveDeparture()-now !in -90_000..90_000 || (distanceMeters(fix.location,leg.origin) ?: Double.MAX_VALUE)>STATION_EXIT_METERS) return null
         return JourneyAlert("$action:board",JourneyAlertKind.BOARD,AlertEvidence.GPS,tr("Einstieg steht bevor"),
-            listOfNotNull(tr("Jetzt Einstieg prüfen: %1\$s Richtung %2\$s",leg.lineName,leg.direction ?: leg.destination.name),platformName(leg.departurePlatform,leg.lineType)).joinToString(" · "))
+            listOfNotNull(tr("Jetzt Einstieg prüfen: %1\$s Richtung %2\$s",leg.lineName,leg.direction ?: leg.destination.name),
+                leg.departurePlatformChange(ride.index)?.let {tr("Gleiswechsel: %1\$s",it.text)} ?: platformName(leg.departurePlatform,leg.lineType)).joinToString(" · "))
     }
     val next=focusStops(session.trip).getOrNull(progress.nextIndex) ?: return null
     if(!sameLocation(next.location,leg.destination) || (distanceMeters(fix.location,leg.destination) ?: Double.MAX_VALUE)+fix.accuracyMeters>maxOf(400.0,(fix.speedMetersPerSecond ?: 0f)*90.0)) return null

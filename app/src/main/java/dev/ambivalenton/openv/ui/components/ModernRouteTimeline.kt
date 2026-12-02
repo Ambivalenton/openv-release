@@ -273,6 +273,8 @@ private fun RouteSegment(rail: TimelineRail, index: Int, segment: TripSegment, s
                 Text(platformLine(tr("Abfahrt: %1\$s", PLATFORM_MARK), it), Modifier.testTag("departure-platform"),
                     style = MaterialTheme.typography.labelLarge)
             }
+            // Build 154: a platform the operator changed is marked, with the former one, never just the new number.
+            segment.departurePlatformChange(index)?.let { PlatformChangeTag(it) }
             if (segment.stops.size > 2)
                 RailToggle(
                     stopsExpanded,
@@ -353,6 +355,7 @@ private fun RouteSegment(rail: TimelineRail, index: Int, segment: TripSegment, s
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        segment.arrivalPlatformChange(index)?.let { PlatformChangeTag(it, Modifier.padding(top = 4.dp)) }
         if (!segment.isWalk)
             Text(
                 tr("%1\$s Min. Fahrt", segment.durationMinutes),

@@ -149,6 +149,7 @@ internal fun Trip.atPositions(start: Location?, end: Location?): Trip {
 internal fun Trip.plannedOnly(): Trip = copy(refreshToken = null, notices = emptyList(), segments = segments.map { leg ->
     leg.copy(startTime = leg.plannedStartTime, endTime = leg.plannedEndTime, delay = DelayInfo(),
         departurePlatform = leg.plannedDeparturePlatform ?: leg.departurePlatform, plannedDeparturePlatform = null,
+        arrivalPlatform = leg.plannedArrivalPlatform ?: leg.arrivalPlatform, plannedArrivalPlatform = null,
         notices = emptyList(), routeShape = emptyList(), realtimeDeparture = false, serviceId = null,
         departureSource = TimeSource.PLANNED, arrivalSource = TimeSource.PLANNED,
         realtimeReceivedAt = null, realtimeGeneratedAt = null, forecastChangedAt = null,
