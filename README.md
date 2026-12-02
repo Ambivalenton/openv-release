@@ -51,19 +51,24 @@
     <td>
       <h3>Deine Orte als Netzplan</h3>
       Zuhause, Arbeit, Uni oder Lieblingscafé werden zu Stationen eines eigenen Liniennetzes. Ein Tipp auf eine Strecke sucht sofort die nächsten Fahrten, kleine Züge zeigen, was gerade unterwegs ist.
-      <h3>Suchen und Planen</h3>
-      Start und Ziel, Datum und Uhrzeit auf mechanischen Walzen, Abfahrt oder Ankunft mit einem Wisch. Im <b>Planermodus</b> kommen Zwischenstopps mit Aufenthalt und eine Streckenkarte dazu.
+      <h3>Verbindungen im Vergleich</h3>
+      Ein Balkendiagramm stellt kommende und gerade verpasste Verbindungen nebeneinander – mit Umstiegen, Fußwegen, Fahrtdauer und Warnungen wie Gleiswechseln auf einen Blick.
     </td>
   </tr>
   <tr>
     <td><img src="docs/images/planer.jpg" alt="Planer mit Start, Zwischenstopp mit 20 Minuten Aufenthalt, Ziel und Streckenkarte"></td>
     <td>
-      <h3>Verbindungen im Vergleich</h3>
-      Ein Balkendiagramm stellt kommende und gerade verpasste Verbindungen nebeneinander – mit Umstiegen, Fußwegen und Fahrtdauer auf einen Blick.
-      <h3>Reisebegleitung</h3>
-      Eine angeheftete Fahrt bleibt im Blick: mit Hinweisen zu Umstiegen, Verspätungen und Alternativen, auf Wunsch als schwebende Karte über anderen Apps.
+      <h3>Suchen und Planen</h3>
+      Start und Ziel, Datum und Uhrzeit auf mechanischen Walzen, Abfahrt oder Ankunft mit einem Wisch. Im <b>Planermodus</b> kommen Zwischenstopps mit Aufenthalt und eine Streckenkarte dazu.
       <h3>Gemerkter Fahrplan</h3>
       Was du an mehreren Tagen geladen hast, bleibt ohne Internet als Sollzeit sichtbar – nur auf dem Gerät, ohne zusätzliche Abrufe.
+    </td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/reisebegleitung.jpg" alt="Reisebegleitung: Ankunft am Ziel, nächster Einstieg mit Gleis, Umstieg und Zeitstrahl der laufenden Fahrt"><br><br><img src="docs/images/benachrichtigung.jpg" alt="Benachrichtigung der Reisebegleitung mit Ankunft, nächstem Einstieg und Gleis"></td>
+    <td>
+      <h3>Reisebegleitung</h3>
+      Eine angeheftete Fahrt bleibt im Blick: Ankunft am Ziel, nächster Einstieg mit Gleis, Umstieg und die verbleibenden Halte. Hinweise zu Umstiegen, Verspätungen, Gleiswechseln und Alternativen kommen rechtzeitig – in der App, als Benachrichtigung und auf Wunsch als schwebende Karte über anderen Apps.
     </td>
   </tr>
   <tr>
@@ -111,18 +116,19 @@ Deutsch und Englisch, große Schrift, hoher Kontrast und TalkBack werden durchge
 ## Bildergalerie
 
 <p align="center">
-  <img src="docs/images/netzplan.jpg" width="150" alt="Netzplan">
-  <img src="docs/images/planer.jpg" width="150" alt="Planer">
-  <img src="docs/images/uebersicht.jpg" width="150" alt="Übersicht">
-  <img src="docs/images/anzeigetafel.jpg" width="150" alt="Anzeigetafel">
-  <img src="docs/images/einstellungen.jpg" width="150" alt="Einstellungen">
+  <img src="docs/images/netzplan.jpg" width="130" alt="Netzplan">
+  <img src="docs/images/planer.jpg" width="130" alt="Planer">
+  <img src="docs/images/reisebegleitung.jpg" width="130" alt="Reisebegleitung">
+  <img src="docs/images/uebersicht.jpg" width="130" alt="Übersicht">
+  <img src="docs/images/anzeigetafel.jpg" width="130" alt="Anzeigetafel">
+  <img src="docs/images/einstellungen.jpg" width="130" alt="Einstellungen">
 </p>
 <p align="center">
-  <img src="docs/images/modi.jpg" width="150" alt="Modi und Verhalten">
-  <img src="docs/images/design.jpg" width="150" alt="Design und Darstellung">
-  <img src="docs/images/farbfeld.jpg" width="150" alt="Farbfeld">
-  <img src="docs/images/baukasten.jpg" width="150" alt="App-Baukasten">
-  <img src="docs/images/app-logo.jpg" width="150" alt="App-Logo">
+  <img src="docs/images/modi.jpg" width="130" alt="Modi und Verhalten">
+  <img src="docs/images/design.jpg" width="130" alt="Design und Darstellung">
+  <img src="docs/images/farbfeld.jpg" width="130" alt="Farbfeld">
+  <img src="docs/images/baukasten.jpg" width="130" alt="App-Baukasten">
+  <img src="docs/images/app-logo.jpg" width="130" alt="App-Logo">
 </p>
 
 ## Installieren
