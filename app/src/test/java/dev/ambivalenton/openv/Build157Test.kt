@@ -74,8 +74,8 @@ class Build157Test {
 
     @Test fun theMiddleOfALineLiesHalfwayAlongIt() {
         assertEquals(Offset(50f,0f),polylineMiddle(listOf(Offset(0f,0f),Offset(100f,0f))))
-        // Along a bend: 60 + 40, half of 100 is 10 into the second leg.
-        assertEquals(Offset(60f,10f),polylineMiddle(listOf(Offset(0f,0f),Offset(60f,0f),Offset(60f,40f))))
+        // Along a bend: 40 + 60, half of 100 lies 10 into the second leg.
+        assertEquals(Offset(40f,10f),polylineMiddle(listOf(Offset(0f,0f),Offset(40f,0f),Offset(40f,60f))))
     }
 
     private val now=java.time.ZonedDateTime.of(2027,1,15,9,0,0,0,ZoneId.of("Europe/Berlin"))
