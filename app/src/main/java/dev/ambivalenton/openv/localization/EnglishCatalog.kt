@@ -2192,6 +2192,8 @@ internal val englishStrings: Map<String, String> = buildMap {
     put("Nicht aktiv", "Not active")
     put("Nicht aktualisiert · %1\$s", "Not updated · %1\$s")
     put("Nicht ausgewählt", "Not selected")
+    put("Nicht eingestiegen · neue Verbindung mit %1\$s um %2\$s", "Not boarded · new connection: %1\$s at %2\$s")
+    put("Nicht eingestiegen · neue Verbindung, Ankunft %1\$s", "Not boarded · new connection, arriving %1\$s")
     put("Nicht mehr in der Übersicht anzeigen", "Stop showing in the overview")
     put("Nicht wechseln", "Do not cycle")
     put("Nichts", "Nothing")

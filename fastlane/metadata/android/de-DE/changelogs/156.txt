@@ -1,0 +1,4 @@
+• Nicht eingestiegen: Ist das Fahrzeug sicher ohne dich weg, sucht der Assistent sofort die nächste Verbindung ab deinem Standort und übernimmt sie.
+• Ausstieg und Ankunft werden auch ohne erkannte Schritte zuverlässiger erkannt.
+• Die Welle der angehefteten Karte springt nicht mehr zwischen Grün und Orange.
+• Flüssigerer Wechsel zwischen den Seiten.

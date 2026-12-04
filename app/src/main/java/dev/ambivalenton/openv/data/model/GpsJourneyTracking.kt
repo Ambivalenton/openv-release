@@ -74,10 +74,15 @@ fun advanceGpsJourney(session:PinnedJourneySession,fix:DevicePresence?,observati
     data class Match(val index:Int,val projection:RouteProjection,val stops:List<JourneyFocusStop>)
     val old=gpsCursorLeg(session)
     val cursor=session.gpsCursor.takeIf {old!=null}
+    // Build 156: from a ride, the ride after the transfer walk is looked at too – a missed alighting must not leave
+    // the cursor behind for the rest of the journey.
+    val walkThenRide=old!=null && !old.value.isWalk && session.trip.segments.getOrNull(old.index+1)?.isWalk==true &&
+        session.trip.segments.getOrNull(old.index+2)?.isWalk==false
+    val reach=if(walkThenRide)2 else 1
     val matches=session.trip.segments.indices.mapNotNull {index->
         val leg=session.trip.segments[index]
         if(leg.delay.cancelled || (!leg.isWalk && stationRideKey(leg) in session.completedRideKeys)) return@mapNotNull null
-        if(old!=null && (index<old.index || index>old.index+1)) return@mapNotNull null
+        if(old!=null && (index<old.index || index>old.index+reach)) return@mapNotNull null
         val stops=legStops(session.trip,index)
         val sameCursor=cursor?.takeIf {index==old?.index}
         val dt=sameCursor?.let {((measured.capturedAt-it.updatedAt)/1000.0).coerceAtLeast(0.0)} ?: 0.0
@@ -108,9 +113,28 @@ fun advanceGpsJourney(session:PinnedJourneySession,fix:DevicePresence?,observati
         !session.trip.segments[following.index].isWalk && gpsMovement.mode==JourneyMovementMode.ON_FOOT &&
         (distanceMeters(measured.location,old.value.destination)?:Double.MAX_VALUE)<=320+measured.accuracyMeters &&
         (distanceMeters(measured.location,session.trip.segments[following.index].origin)?:Double.MAX_VALUE)<=320+measured.accuracyMeters
+    // Build 156: slow, consecutive fixes in the alighting stop's 200 m area after the ride's arrival time end the ride
+    // even without detected steps (standing on the platform, a wheelchair, a phone in a bag). Reversible: moving on along
+    // the ride withdraws it (see reviseAlighting). Missing speed is unknown, never standstill.
+    val nextIndex=old?.index?.plus(1)
+    val settledAtAlighting=old!=null && cursor?.departed==true && !old.value.isWalk && nextIndex!=null && nextIndex<session.trip.segments.size &&
+        oldTotal!=null && cursor.alongMeters>=oldTotal*.5 && gpsMovement.mode!=JourneyMovementMode.VEHICLE &&
+        speed!=null && speed<2.8f && previous!=null && now>=old.value.effectiveArrival()+60_000 &&
+        session.stayAboard?.takeIf {now<it.until && it.rideKey==stationRideKey(old.value)}==null &&
+        (distanceMeters(measured.location,old.value.destination) ?: Double.MAX_VALUE)<=STATION_ENTER_METERS+measured.accuracyMeters &&
+        (distanceMeters(previous.location,old.value.destination) ?: Double.MAX_VALUE)<=STATION_ENTER_METERS+previous.accuracyMeters &&
+        (distanceMeters(previous.location,measured.location) ?: Double.MAX_VALUE)/((measured.capturedAt-previous.capturedAt)/1000.0)<2.8
+    // Build 156: clearly riding the ride after the transfer walk – the alighting in between went unnoticed.
+    val afterWalk=if(walkThenRide)matches.firstOrNull {it.index==old!!.index+2} else null
+    val skippedTransfer=afterWalk!=null && cursor?.departed==true && gpsMovement.mode==JourneyMovementMode.VEHICLE &&
+        afterWalk.projection.along>maxOf(300.0,measured.accuracyMeters*2.0) &&
+        (current==null || afterWalk.projection.cross+20<current.projection.cross || boundary)
     var chosen=when {
         implicitTransferWalk->following?.copy(projection=following.projection.copy(along=0.0))
         onFootNearAlighting || reachedAlighting->following
+        skippedTransfer->afterWalk
+        settledAtAlighting->following?.copy(projection=following.projection.copy(along=0.0))
+            ?: Match(nextIndex!!,RouteProjection(0,0.0,0.0,0.0),legStops(session.trip,nextIndex))
         current!=null && following!=null && boundary && following.projection.along>maxOf(35.0,measured.accuracyMeters*1.5) &&
             (following.projection.cross+20<current.projection.cross ||
                 (distanceMeters(measured.location,old!!.value.destination) ?: 0.0)>maxOf(60.0,measured.accuracyMeters*2.0))->following

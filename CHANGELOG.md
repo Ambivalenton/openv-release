@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.4] (156) · 2026-12-04
+
+- Reisebegleitung, nicht eingestiegen: Ist der Bus oder Zug sicher ohne dich abgefahren, sucht der Assistent sofort die nächstbeste Verbindung **von deinem aktuellen Standort** und übernimmt sie ohne Nachfrage. Die alte Fahrt lässt sich wiederherstellen. „Sicher“ heißt: Du bist nach der Abfahrt mehr als 450 m vom Einstiegshalt entfernt und fährst nicht in einem Fahrzeug auf seiner Strecke, oder du stehst weiter am Halt. Mit Echtzeit wartet der Assistent eine Minute, ohne Echtzeit sechs Minuten. Zwei frische Prüfungen im Abstand von etwa 20 Sekunden bestätigen es. Bisher begann die Suche fälschlich am Ziel des verpassten Fahrzeugs, als säße man darin.
+- Ausstieg und Ankunft werden zuverlässiger erkannt:
+  - Wer nach der Ankunftszeit ruhig im 200-m-Umfeld des Ausstiegshalts steht, gilt als ausgestiegen, auch ohne erkannte Schritte (Rollstuhl, Handy in der Tasche). Fährt man doch weiter, wird das zurückgenommen.
+  - Fährt man nach einem unbemerkten Umstieg schon im nächsten Zug, springt die Begleitung dorthin.
+  - Die Ankunft an einer Adresse zählt im Umkreis von 100 m statt 75 m, auch mit etwas ungenauerem Signal im Haus und auch dann, wenn die Begleitung noch beim letzten Fahrzeug stand.
+- Welle der angehefteten Karte: Sie springt nicht mehr zwischen Grün und Orange. Angezeigt wird ein gewichteter Mittelwert aus Live-Daten und eigener Standortschätzung. Bei kleinen Abweichungen zählen fast nur die Live-Daten, bei großen der Standort stärker. Ein Unterschied unter einer Minute bleibt unsichtbar. Ein Wechsel zwischen „pünktlich“ und „verspätet“ erscheint erst, wenn er eine Minute anhält. Karte, schwebende Karte, Zeitstrahl, Benachrichtigung und Bubble zeigen dieselben Zeiten.
+- Flüssigerer Seitenwechsel: Die Navigationsleiste baut sich beim Wischen nicht mehr in jedem Bild neu auf. Die Seiten werden ohne Zwischenpuffer leicht abgeblendet. Der weichgezeichnete Hintergrund hinter Glaskarten wird beim Wischen seltener neu berechnet.
+
 ## [1.2.3.3] (155) · 2026-12-02
 
 - Balkendiagramm: Die Gesamtminuten stehen nicht mehr auf einem Band, sondern schweben mit weichem Schlagschatten über den Balken. Ihre Ecken folgen dem Design (rund, abgeschrägt, …). In Glas-Designs sehen sie aus wie die Kapsel der Navigationsleiste. Größe und Farbe richten sich wie bisher nach der Gesamtdauer.

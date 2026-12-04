@@ -57,6 +57,8 @@ internal fun elasticCapsuleRect(width: Float,height: Float,slots: Int,inset: Flo
 internal const val PILL_LANDING_IMPULSE=5.4f
 /** A symbol counts as hit while the capsule's middle is this close (in slots). */
 internal const val PILL_HIT_RADIUS=.3f
+/** Build 156: the colour of symbols and words follows the capsule in steps of 1/16 of a tab (composing per step, not per frame). */
+internal const val PILL_INK_STEPS=16f
 /** A symbol's hop (spring .42/520): this impulse lifts it by one full hop height. */
 internal const val PILL_HOP_VELOCITY=38f
 /** A symbol the capsule only passes on its way hops lower. */

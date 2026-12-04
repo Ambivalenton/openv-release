@@ -129,23 +129,45 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
     var flashJob by remember {mutableStateOf<Job?>(null)}
     val select by rememberUpdatedState(onSelect)
     val selected=(selectedOverride ?: pager.currentPage).coerceIn(tabs.indices)
-    val position=(selectedOverride?.toFloat() ?: (pager.currentPage+pager.currentPageOffsetFraction)).coerceIn(0f,tabs.lastIndex.toFloat())
     // Build 118: dragged along the pill, the capsule leans towards the finger and clicks into each tab (a mechanical switch).
     var lean by remember {mutableFloatStateOf(0f)}
     var tabPx by remember {mutableFloatStateOf(0f)}
     val aimed=target
-    val destination=(aimed?.toFloat() ?: position)+lean
     var reduced by remember {mutableStateOf(!ValueAnimator.areAnimatorsEnabled())}
-    val head by animateFloatAsState(destination,if(quiet) snap() else spring(dampingRatio=PILL_HEAD_DAMPING,stiffness=650f),label="capsule-leading-edge")
-    val tail by animateFloatAsState(destination,if(quiet) snap() else spring(dampingRatio=PILL_TAIL_DAMPING,stiffness=285f),label="capsule-trailing-edge")
+    // Build 156: the pages' position is read where it is drawn, not while composing. Before, every frame of a swipe
+    // recomposed the whole bar (symbols, words, measuring) – the main cause of a stuttering page change.
+    val overrideNow by rememberUpdatedState(selectedOverride)
+    val aimedNow by rememberUpdatedState(aimed)
+    val lastTab by rememberUpdatedState(tabs.lastIndex)
+    val quietNow by rememberUpdatedState(quiet)
+    val destinationState=remember(pager) {derivedStateOf {
+        val position=(overrideNow?.toFloat() ?: (pager.currentPage+pager.currentPageOffsetFraction)).coerceIn(0f,lastTab.toFloat())
+        (aimedNow?.toFloat() ?: position)+lean
+    }}
+    val headEdge=remember {Animatable(destinationState.value)}
+    val tailEdge=remember {Animatable(destinationState.value)}
+    LaunchedEffect(destinationState,quiet) {
+        snapshotFlow {destinationState.value}.collect {d->
+            if(quiet) {headEdge.snapTo(d);tailEdge.snapTo(d)}
+            else {
+                launch {headEdge.animateTo(d,spring(dampingRatio=PILL_HEAD_DAMPING,stiffness=650f))}
+                launch {tailEdge.animateTo(d,spring(dampingRatio=PILL_TAIL_DAMPING,stiffness=285f))}
+            }
+        }
+    }
+    // What composing needs (the colour of symbols and words) changes in small steps only.
+    val inkMiddle by remember {derivedStateOf {
+        val m=if(reduced || quietNow) destinationState.value else (headEdge.value+tailEdge.value)/2
+        kotlin.math.round(m*PILL_INK_STEPS)/PILL_INK_STEPS
+    }}
     // Build 106: every symbol answers the capsule – a small hop where it passes underneath, a full hop
     // with a squash on landing where it arrives. Springs started by an impulse, drawn in the layer only.
     val hops=remember(tabs.size) {List(tabs.size) {Animatable(0f)}}
-    val aim by rememberUpdatedState(destination)
     LaunchedEffect(hops,quiet) {
         if(quiet) return@LaunchedEffect
-        val inside=BooleanArray(hops.size) {abs((head+tail)/2-it)<PILL_HIT_RADIUS}
-        snapshotFlow {(head+tail)/2}.collect {middle->
+        val inside=BooleanArray(hops.size) {abs((headEdge.value+tailEdge.value)/2-it)<PILL_HIT_RADIUS}
+        snapshotFlow {(headEdge.value+tailEdge.value)/2}.collect {middle->
+            val aim=destinationState.value
             for(i in hops.indices) {
                 val hit=abs(middle-i)<PILL_HIT_RADIUS
                 if(hit && !inside[i] && !reduced) launch {
@@ -197,7 +219,7 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
     val targetBg=if(xp)target.primary else with(targetLang) {fill(target.surfaceContainerHigh)}
     val tones=blendedCapsuleTones(rememberCapsuleTones(tabs.size,targetBg,target).takeIf {capsuleFill(targetLang,target)==target.primaryContainer}
         ?: rememberDestinationTones(tabs.size,targetBg,lang.language,grey,target),!quiet)
-    val selectedInk=tones?.at(if(reduced||quiet) destination else (head+tail)/2)?.ink ?: capsuleInk
+    val selectedInk=tones?.at(inkMiddle)?.ink ?: capsuleInk
     val touch=MaterialTheme.colorScheme.onSurface.copy(alpha=.11f)
     // The bar speaks the design language too (shadow, rim, material and selection).
     val language=visuals.theme.themeLanguageOrStandard
@@ -236,6 +258,7 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
             .gestureHint(dev.ambivalenton.openv.data.model.GestureHintKeys.PAGES,dev.ambivalenton.openv.ui.hints.HintKind.SWIPE,5200L)) {
             Canvas(Modifier.fillMaxSize().then(if(frost!=null) Modifier.onGloballyPositioned {barOrigin=it.positionInRoot()} else Modifier)) {
                 val inset=7.dp.toPx();val slot=(size.width-2*inset)/tabs.size
+                val destination=destinationState.value;val head=headEdge.value;val tail=tailEdge.value
                 val geometry=pillVisualGeometry(size.width,size.height,tabs.size,inset,
                     if(reduced || quiet) destination else head,if(reduced || quiet) destination else tail,if(reduced || quiet) 0f else shell.landing.value)
                 val amount=if(reduced || quiet) 0f else shell.amount.value.coerceIn(-.42f,1.15f)*8.5.dp.toPx()
@@ -367,7 +390,7 @@ internal val PillNavigationTop=PillNavigationPadding+PillNavigationInset
                         // System bars (e.g. silver Leopard) carry their own readable label colour.
                         val idle=if(os!=null)Color(systemHeaderForeground(os,surfacePalette)) else MaterialTheme.colorScheme.onSurfaceVariant
                         // Build 106: the colour follows the capsule – a symbol takes the capsule's ink as it slides underneath.
-                        val cover=if(reduced||quiet) (if(index==selected) 1f else 0f) else (1f-abs((head+tail)/2-index)*1.3f).coerceIn(0f,1f)
+                        val cover=if(reduced||quiet) (if(index==selected) 1f else 0f) else (1f-abs(inkMiddle-index)*1.3f).coerceIn(0f,1f)
                         val ink=androidx.compose.ui.graphics.lerp(idle,selectedInk,cover)
                         val hop=hops.getOrNull(index)
                         // Build 116: a tab that changes meaning ("Übersicht" → "Unterwegs") swaps symbol and word with a spring.

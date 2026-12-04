@@ -61,8 +61,12 @@ fun assistantReadyAt(session:PinnedJourneySession,now:Long):Long {
 fun assistantCurrentRide(session:PinnedJourneySession,now:Long):IndexedValue<TripSegment>? {
     gpsCursorLeg(session)?.takeIf {session.hasRecentRouteEvidence(now) && !it.value.isWalk && session.gpsCursor?.departed==true}?.let {return it}
     if(!session.usesServerProgress && session.hasRecentRouteEvidence(now))return null
+    // Build 156: a ride the passenger was seen to miss is never assumed to be ridden by the timetable – otherwise the
+    // new search started at that ride's destination instead of where the passenger is.
+    val missed=session.missedBoarding?.rideKey
     return session.trip.segments.withIndex().firstOrNull {(_,leg)->!leg.isWalk && !leg.delay.cancelled &&
-        now in leg.effectiveDeparture() until leg.effectiveArrival() && stationRideKey(leg) !in session.completedRideKeys}
+        now in leg.effectiveDeparture() until leg.effectiveArrival() && stationRideKey(leg) !in session.completedRideKeys &&
+        stationRideKey(leg)!=missed}
 }
 
 fun reachableAssistantAlternative(session:PinnedJourneySession,query:JourneyQuery,candidate:Trip,now:Long,presence:DevicePresence?):Trip? {

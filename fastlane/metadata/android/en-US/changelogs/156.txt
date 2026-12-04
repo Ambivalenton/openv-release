@@ -1,0 +1,4 @@
+• Missed boarding: once the vehicle has surely left without you, the assistant immediately finds the next connection from where you are and switches to it.
+• Alighting and arrival are recognised more reliably, even without detected steps.
+• The wave on the pinned card no longer flips between green and orange.
+• Smoother switching between pages.

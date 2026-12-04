@@ -180,7 +180,12 @@ fun appTypography(visuals: AppVisuals): Typography {
             val offset=if (followsPager) shift - motifPageCenter else 0f
             val spread=if (quiet) 1f else stage?.progress?.value ?: 1f
             paint(shift, offset, spread)
-            if (frost!=null && (shift!=lastShift || spread!=lastSpread) &&
+            // Build 156: while the pages are swiped, the blurred copy behind glass cards is renewed every quarter page
+            // (and once more where the pages come to rest) instead of every frame: blurring the whole screen per frame
+            // made the page change stutter, and a shift of a few pixels under a 30 dp blur cannot be seen.
+            val due=lastShift.isNaN() || spread!=lastSpread || kotlin.math.abs(shift-lastShift)>=FROST_REBLUR_PAGES ||
+                (shift!=lastShift && shift==kotlin.math.round(shift))
+            if (frost!=null && due &&
                 size.width>=1f && size.height>=1f && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                 val radius=FrostBackdropRadius.toPx()
                 frost.backdrop.record(this,layoutDirection,IntSize(kotlin.math.ceil(size.width).toInt(),kotlin.math.ceil(size.height).toInt())) {
@@ -197,3 +202,6 @@ fun appTypography(visuals: AppVisuals): Typography {
         }
     }
 }
+
+/** Build 156: how far (in pages) the backdrop may drift before the glass cards' blurred copy of it is renewed. */
+internal const val FROST_REBLUR_PAGES = .25f

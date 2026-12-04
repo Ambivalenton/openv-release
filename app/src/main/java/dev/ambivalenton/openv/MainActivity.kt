@@ -1111,6 +1111,9 @@ private fun OpenVNavigation(
                                                 homePager.currentPageOffsetFraction
                                         )
                                     alpha = 1f - .12f * offset.coerceIn(0f, 1f)
+                                    // Build 156: the slight fade is applied to each drawing, not through an offscreen copy
+                                    // of the whole page – two full-screen buffers per frame made the page change stutter.
+                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                                 }
                             ) {
                                 val pageTab = tabAt(page)

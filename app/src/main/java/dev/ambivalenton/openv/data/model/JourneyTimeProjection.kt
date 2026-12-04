@@ -47,6 +47,32 @@ object JourneyTimePolicy {
     const val HELD_STEP_MILLIS=60_000L
     /** Build 125: a held local estimate without any confirming fix is dropped after this. */
     const val HELD_MAX_AGE_MILLIS=20*60_000L
+    /**
+     * Build 156 · the shown arrival is a weighted mean of the live forecast and the passenger's own estimate. Up to the
+     * position uncertainty the own estimate weighs only this much (the live data lead) ...
+     */
+    const val LOCAL_WEIGHT_NEAR=.15
+    /** ... and from this much further disagreement on it weighs this much (the location clearly knows better). */
+    const val LOCAL_WEIGHT_SPAN_MILLIS=6*60_000L
+    const val LOCAL_WEIGHT_FAR=.85
+    /** A blended time closer than this to the live forecast is not shown at all: the live value stays, exact. */
+    const val BLEND_SHOWN_MILLIS=60_000L
+    /** A shown blend returns to the live value only once it comes this close again (hysteresis). */
+    const val BLEND_RELEASE_MILLIS=30_000L
+}
+
+/**
+ * Build 156 · the weighted mean of the live forecast [provider] and the own estimate [local]. Small disagreements
+ * (within [threshold], the position uncertainty) weigh the live data strongly; the further they part, the more the
+ * location counts – continuously, so no limit exists where the shown time could jump back and forth. A live
+ * prognosis is never made earlier by the own estimate ([mayShorten] false).
+ */
+fun blendedArrival(provider:Long,local:Long,threshold:Long,mayShorten:Boolean):Long {
+    val deviation=local-provider
+    if(deviation<0 && !mayShorten)return provider
+    val beyond=((abs(deviation)-threshold).toDouble()/JourneyTimePolicy.LOCAL_WEIGHT_SPAN_MILLIS).coerceIn(0.0,1.0)
+    val weight=JourneyTimePolicy.LOCAL_WEIGHT_NEAR+(JourneyTimePolicy.LOCAL_WEIGHT_FAR-JourneyTimePolicy.LOCAL_WEIGHT_NEAR)*beyond
+    return provider+kotlin.math.round(deviation*weight).toLong()
 }
 
 /**
@@ -81,19 +107,20 @@ fun holdLocalArrival(session:PinnedJourneySession,now:Long):PinnedJourneySession
 }
 
 /**
- * The decision itself (pure, unit-tested): switch to the own estimate [local] once it disagrees with the
- * [provider] by more than [threshold] (later; earlier only when [mayShorten]); while held, follow it only in
- * steps of [JourneyTimePolicy.HELD_STEP_MILLIS] (later) or twice that (earlier); release only in clear agreement
- * (a third of the threshold).
+ * The decision itself (pure, unit-tested). Since build 156 the held time is the weighted mean of [provider] and
+ * [local] ([blendedArrival]), never the own estimate alone. It is shown only once it differs from the live value by a
+ * minute ([JourneyTimePolicy.BLEND_SHOWN_MILLIS]) and goes back to it only when they come within half a minute again;
+ * while held it follows in steps of [JourneyTimePolicy.HELD_STEP_MILLIS] (later) or twice that (earlier).
  */
 fun decideLocalArrivalHold(held:LocalArrivalHold?,key:String,local:Long,provider:Long,threshold:Long,mayShorten:Boolean,now:Long):LocalArrivalHold {
     val heldTime=held?.time
-    val disagrees=local>provider+threshold || (mayShorten && provider-local>threshold)
+    val target=blendedArrival(provider,local,threshold,mayShorten)
+    val shift=abs(target-provider)
     return when {
-        heldTime==null->LocalArrivalHold(key,local.takeIf {disagrees},now)
-        abs(local-provider)<=threshold/3->LocalArrivalHold(key,null,now)
+        heldTime==null->LocalArrivalHold(key,target.takeIf {shift>=JourneyTimePolicy.BLEND_SHOWN_MILLIS},now)
+        shift<JourneyTimePolicy.BLEND_RELEASE_MILLIS->LocalArrivalHold(key,null,now)
         // A growing delay is followed from a minute on; catching up only from two (GPS noise mostly wavers back).
-        local-heldTime>=JourneyTimePolicy.HELD_STEP_MILLIS || heldTime-local>=2*JourneyTimePolicy.HELD_STEP_MILLIS->LocalArrivalHold(key,local,now)
+        target-heldTime>=JourneyTimePolicy.HELD_STEP_MILLIS || heldTime-target>=2*JourneyTimePolicy.HELD_STEP_MILLIS->LocalArrivalHold(key,target,now)
         else->held.copy(updatedAt=now)
     }
 }
@@ -197,7 +224,8 @@ internal fun positionSlackMillis(leg:TripSegment,stops:List<JourneyFocusStop>,ac
 /**
  * Local evidence may make a forecast later only; it never shortens a provider prognosis. A carried
  * departure delay may be shortened only once the vehicle clearly left; a pure timetable value in
- * both directions. [threshold] includes the position uncertainty.
+ * both directions. [threshold] includes the position uncertainty. Since build 156 the result is the
+ * weighted mean of both ([blendedArrival]); within a minute of the provider's value that value stays.
  */
 private fun combine(provider:ProjectedEvent,local:ProjectedEvent?,threshold:Long,departedClearly:Boolean):ProjectedEvent {
     if(local==null)return provider
@@ -206,11 +234,8 @@ private fun combine(provider:ProjectedEvent,local:ProjectedEvent?,threshold:Long
         TimeSource.CARRIED->departedClearly
         else->true
     }
-    return when {
-        local.time>provider.time+threshold->local
-        mayShorten && provider.time-local.time>threshold->local
-        else->provider
-    }
+    val blended=blendedArrival(provider.time,local.time,threshold,mayShorten)
+    return if(abs(blended-provider.time)<JourneyTimePolicy.BLEND_SHOWN_MILLIS)provider else local.copy(time=blended)
 }
 
 /** Pure projection of a trip. [evidence] is optional local progress on the current ride. */

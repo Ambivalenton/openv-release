@@ -238,5 +238,38 @@ fun pinnedWaveMood(session: dev.ambivalenton.openv.data.model.PinnedJourneySessi
         val walkLeft = (walk.endTime - maxOf(now, walk.startTime)).coerceAtLeast(0)
         ((ride.effectiveDeparture() - now - walkLeft) / 60_000L).toInt()
     }
-    return journeyWaveMood(brief.kind, status, imminent, disrupted, brief.delayMinutes, slack, focus.progress)
+    return WaveMoodMemory.steady(session.id, journeyWaveMood(brief.kind, status, imminent, disrupted, brief.delayMinutes, slack, focus.progress), now)
+}
+
+/** Build 156 · the calm moods of a ride: between them the wave changes only once the new one has held for a while. */
+private val CalmWaveMoods = setOf(WaveMood.RIDING, WaveMood.RIDING_LATE, WaveMood.ARRIVING)
+
+/** How long a new calm mood must hold before the wave shows it (a minute of delay that comes and goes stays unseen). */
+internal const val WAVE_MOOD_HOLD_MILLIS = 60_000L
+
+/** The mood shown, the mood waiting to be shown and since when it waits. */
+data class SteadyWave(val shown: WaveMood, val candidate: WaveMood, val since: Long)
+
+/**
+ * Build 156 · the wave never flickers between green and amber. A change between the calm moods of a ride (on time,
+ * late, arriving) is shown only once it has held for [WAVE_MOOD_HOLD_MILLIS]; every other change (boarding now, a
+ * disruption, a walk, a pause) is a real event and shows at once.
+ */
+fun steadyWaveMood(previous: SteadyWave?, mood: WaveMood, now: Long): SteadyWave = when {
+    previous == null || mood == previous.shown -> SteadyWave(mood, mood, now)
+    mood !in CalmWaveMoods || previous.shown !in CalmWaveMoods -> SteadyWave(mood, mood, now)
+    mood != previous.candidate -> previous.copy(candidate = mood, since = now)
+    now - previous.since >= WAVE_MOOD_HOLD_MILLIS -> SteadyWave(mood, mood, now)
+    else -> previous
+}
+
+/** One steady mood per journey, shared by the card, the floating card and every page that shows the wave. */
+internal object WaveMoodMemory {
+    private val moods = LinkedHashMap<String, SteadyWave>()
+    @Synchronized fun steady(key: String, mood: WaveMood, now: Long): WaveMood {
+        val next = steadyWaveMood(moods[key], mood, now)
+        moods.remove(key); moods[key] = next
+        while (moods.size > 4) moods.remove(moods.keys.first())
+        return next.shown
+    }
 }

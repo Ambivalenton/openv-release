@@ -211,7 +211,9 @@ fun pinnedRecoveryQuery(session: PinnedJourneySession, now: Long, presence: Devi
     // A short GNSS gap does not move recovery back to a timetable-selected origin.
     val cursorLeg=if(!session.usesServerProgress && (fix!=null || tracked.hasRecentRouteEvidence(now)))gpsCursorLeg(tracked)?.value else null
     val segment=cursorLeg ?: session.trip.segments.firstOrNull {it.endTime>now && (it.isWalk || stationRideKey(it) !in session.completedRideKeys)}
-    val station=cursorLeg?.takeIf {!it.isWalk && tracked.gpsCursor?.departed==false}
+    // Build 156: after a missed boarding away from that station the search starts where the passenger is now.
+    val station=cursorLeg?.takeIf {!it.isWalk && tracked.gpsCursor?.departed==false}?.takeUnless {ride->
+        session.missedBoarding!=null && fix!=null && (distanceMeters(fix.location,ride.origin) ?: 0.0)-fix.accuracyMeters>STATION_EXIT_METERS}
     val riding=assistantCurrentRide(tracked,now)?.value
     val origin=station?.origin ?: riding?.destination ?: fix?.location ?: segment?.origin ?: session.query.origin
     val gpsArrival=assistantCurrentRide(tracked,now)?.let {assistantRideArrival(tracked,it,now)} ?: now

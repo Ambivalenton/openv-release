@@ -391,7 +391,9 @@ class PinnedJourneyController(
                 catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }
         val sinceSearch=lastAlternativeSearchAt?.let {timestamp-it}
-        val searchInterval=if(needsRecovery && !session.usesServerProgress)45_000L else alternativeSearchIntervalMillis(session.routing.powerSaving)
+        // Build 156: while a missed boarding is being confirmed, the next best connection is looked up at every check.
+        val searchInterval=if(next.missedBoarding!=null && !session.usesServerProgress)MISSED_BOARDING_SEARCH_MILLIS
+            else if(needsRecovery && !session.usesServerProgress)45_000L else alternativeSearchIntervalMillis(session.routing.powerSaving)
         var searchResult:AlternativeSearchResult?=null
         if(deviation==null && liveFailureCount<=1 && (sinceSearch==null || sinceSearch<0 || sinceSearch>=searchInterval)) {
             lastAlternativeSearchAt=timestamp
@@ -452,6 +454,24 @@ class PinnedJourneyController(
                     }
                 }else if(!result.incomplete)committed=committed.copy(alternative=null,alternativeQuery=null)
             }
+            // Build 156: the vehicle has certainly left without the passenger. The best reachable connection from where
+            // they are now takes its place at once (the old one stays restorable), instead of waiting for a tap.
+            if(!committed.usesServerProgress) automaticallyReplaceMissedJourney(committed,timestamp,latest)?.let {auto->
+                val firstRide=auto.trip.segments.firstOrNull {!it.isWalk}
+                val replacement=auto.copy(query=committed.query,routeRevision=committed.routeRevision+1,minimized=committed.minimized,
+                    bubbleDismissed=committed.bubbleDismissed,lastSuccessAt=auto.trip.fetchedAt,
+                    assistantNotice=AssistantNotice(if(firstRide==null) tr("Nicht eingestiegen · neue Verbindung, Ankunft %1\$s",clockTime(auto.trip.effectiveArrival()))
+                        else tr("Nicht eingestiegen · neue Verbindung mit %1\$s um %2\$s",firstRide.lineName,clockTime(firstRide.effectiveDeparture())),timestamp))
+                if(archive(committed,latest)) {
+                    observations=emptyList()
+                    lastAlternativeSearchAt=null
+                    val storageError=save(replacement)
+                    publish {it.copy(session=replacement,presence=latest,weather=null,visualProgress=resolvedJourneyProgress(replacement,timestamp,latest),
+                        choices=null,alert=null,earlyBoarding=null,arrivalPhase=ArrivalPhase.TRACKING,refreshing=false,error=null,storageError=storageError)}
+                    wakeup.trySend(Unit)
+                    return@commit
+                }
+            }
             // Build 117: the other reachable connections of the same search, for the choice buttons (no extra request).
             val choices=searchResult?.let {result->JourneyChoices(committed.id,result.query,result.choices.mapNotNull {
                 reachableAssistantAlternative(committed,result.query,it,timestamp,latest)}.filterNot {samePinnedJourney(it,committed.trip)})}
@@ -493,6 +513,8 @@ class PinnedJourneyController(
             if (completeArrival(updated, timestamp)) return@withLock
             val progress=resolvedJourneyProgress(updated,timestamp,fix)
             if(upcomingRideUnreachableFromGps(updated,timestamp,fix) && timestamp-lastPollAttemptAt>=30_000) wakeup.trySend(Unit)
+            // Build 156: a vehicle that seems to have left without the passenger is confirmed by the provider within seconds.
+            else if(missedBoardingRide(updated,timestamp,fix)!=null && timestamp-lastPollAttemptAt>=MISSED_BOARDING_SEARCH_MILLIS) wakeup.trySend(Unit)
             val deviationConfirmed=confirmedRideDeviation(updated,timestamp)!=null && confirmedRideDeviation(current,timestamp)==null
             if(deviationConfirmed) wakeup.trySend(Unit)
             val transition=updated.gpsCursor?.legKey!=current.gpsCursor?.legKey || updated.gpsCursor?.departed!=current.gpsCursor?.departed || updated.completedRideKeys!=current.completedRideKeys ||

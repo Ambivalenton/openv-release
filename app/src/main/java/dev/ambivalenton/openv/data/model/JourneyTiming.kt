@@ -23,6 +23,10 @@ fun Trip.timeWindow(): JourneyTimeWindow {
 data class JourneyArrival(val sessionId: String, val text: String, val detectedAt: Long)
 
 const val ARRIVAL_DESTINATION_RADIUS_METERS = 250.0
+/** Build 156: fence around an address destination reached on foot. */
+const val ARRIVAL_WALK_RADIUS_METERS = 100.0
+/** Build 156: coarsest fix accepted for the arrival. */
+const val ARRIVAL_MAX_ACCURACY_METERS = 65f
 
 enum class ArrivalPhase { TRACKING, CANDIDATE, CONFIRMED }
 
@@ -35,13 +39,17 @@ fun pinnedArrivalPhase(session: PinnedJourneySession, now: Long, fixes: List<Dev
     val end = trip.timeWindow().arrival
     val lastLeg = trip.segments.last()
     if(session.gpsCursor!=null) {
-        if(gpsCursorLeg(session)?.index!=trip.segments.lastIndex) return ArrivalPhase.TRACKING
+        // Build 156: the cursor may lag behind (no steps detected at the last stop, a lost track). Once the last ride
+        // has left, being settled inside the destination fence is the arrival itself, wherever the cursor stands.
+        val lastRide = trip.segments.lastOrNull { !it.isWalk && !it.delay.cancelled }
+        if(gpsCursorLeg(session)?.index!=trip.segments.lastIndex && (lastRide == null || now < lastRide.effectiveDeparture())) return ArrivalPhase.TRACKING
     } else if (now < lastLeg.startTime || now < end - 120_000) return ArrivalPhase.TRACKING
     val fresh = fixes.distinctBy { it.capturedAt }.sortedBy { it.capturedAt }.filter {
         it.location.hasCoordinates && now - it.capturedAt in 0..30_000 &&
-            it.accuracyMeters.isFinite() && it.accuracyMeters in 0f..50f
+            it.accuracyMeters.isFinite() && it.accuracyMeters in 0f..ARRIVAL_MAX_ACCURACY_METERS
     }
-    val radius=if(lastLeg.isWalk)75.0 else ARRIVAL_DESTINATION_RADIUS_METERS
+    // Build 156: an address is a door, not a point – 100 m instead of 75 m, and fixes indoors may be a bit coarser.
+    val radius=if(lastLeg.isWalk)ARRIVAL_WALK_RADIUS_METERS else ARRIVAL_DESTINATION_RADIUS_METERS
     fun inside(fix: DevicePresence): Boolean =
         (distanceMeters(session.query.destination, fix.location) ?: Double.MAX_VALUE) + fix.accuracyMeters <= radius &&
             (fix.speedMetersPerSecond == null ||
