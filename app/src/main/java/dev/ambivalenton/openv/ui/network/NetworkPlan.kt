@@ -90,6 +90,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.roundToInt
+import dev.ambivalenton.openv.ui.tutorial.tutorialTarget
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -844,6 +845,16 @@ fun NetworkPlan(
                     )
                 }
             }
+            // Build 157: anchors of the plan's introduction – a real favourite and the middle of a real line (the
+            // longest, so its middle lies clear of the stations). Only outside the editing, where a tap searches.
+            if (!editing && preview == null && moving == null) {
+                val anchor = with(density) { 44.dp.toPx() }
+                @Composable fun at(point: Offset, tag: String) = Box(Modifier.offset { IntOffset((point.x - anchor / 2).roundToInt(), (point.y - anchor / 2).roundToInt()) }
+                    .size(44.dp).tutorialTarget(tag))
+                order.firstOrNull()?.let(::centerOf)?.let { at(it, "network-node") }
+                drawn.mapNotNull { edge -> routesPx[edge.id]?.takeIf { it.size >= 2 } }.maxByOrNull(::polylineLength)
+                    ?.let(::polylineMiddle)?.let { at(it, "network-line") }
+            }
             // Departure chips at the nearest node, each on its own outgoing line (build 69): sized to
             // their text (large system font included) and placed so that no chip covers another chip
             // or a node; lines leaving side by side used to stack their times. A dashed rim marks a
@@ -1143,4 +1154,18 @@ internal fun stationShapeFor(mark: StationMark, stationShape: StationShape?, fav
     stationShape == StationShape.DIAMOND -> DiamondShape
     mark == StationMark.LINE_TILE -> RoundedCornerShape(24)
     else -> GlanceThemeHelper.composeShape(favorite.shape)
+}
+
+/** Length of a polyline in pixels. */
+internal fun polylineLength(points: List<Offset>): Float = points.zipWithNext { a, b -> (b - a).getDistance() }.sum()
+
+/** The point halfway along a polyline. */
+internal fun polylineMiddle(points: List<Offset>): Offset {
+    var rest = polylineLength(points) / 2f
+    points.zipWithNext { a, b ->
+        val d = (b - a).getDistance()
+        if (d > 0f && rest <= d) return a + (b - a) * (rest / d)
+        rest -= d
+    }
+    return points.last()
 }

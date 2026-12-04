@@ -70,17 +70,19 @@ class Build98FavoriteFlowTest {
         }
     }
 
-    /** Student: picks "Arbeit" first, then searches the place; the role stays the name. */
-    @Test fun aRoleChosenFirstKeepsItsName() {
+    /** Student: searches the place first, then says it is "Arbeit"; the kind becomes the name. Build 157: the
+     *  search beat no longer offers roles of its own – the kind of place is chosen once, on the next beat. */
+    @Test fun theKindChosenAfterTheSearchBecomesTheName() {
         var saved: Favorite? = null
         open({ saved = it })
         // Build 101: saving belongs to the second beat; the search comes first.
         compose.onNodeWithTag("favorite-save").assertDoesNotExist()
-        compose.onNodeWithTag("favorite-intent-WORK").performClick()
+        compose.onNodeWithTag("favorite-intent-WORK").assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("favorite-place-search"))).performTextInput("Zoom")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Gelsenkirchen, Zoom Erlebniswelt").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Gelsenkirchen, Zoom Erlebniswelt").onFirst().performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("favorite-intent-WORK").performClick()
         compose.onNodeWithTag("favorite-save").performClick()
         compose.runOnIdle {
             assertEquals("Arbeit", saved!!.label)

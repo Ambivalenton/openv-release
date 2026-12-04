@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.5] (157) · 2026-12-04
+
+- Favorit hinzufügen: Unter dem Suchfeld steht keine Reihe „Zuhause, Arbeit …“ mehr. Was für ein Ort es ist, wählst du nur noch im nächsten Schritt, gleich nach der Suche. Das gilt auch in der Ersteinrichtung.
+- Ersteinrichtung, Design: Neben den bisherigen sechs Designs steht jetzt ein Design aus jeder weiteren Designgruppe zur Wahl, zweispaltig und scrollbar. Unter jedem Namen steht die Gruppe. Die Vorschauen zeigen Glas, Relief, Clay und andere Materialien so, wie sie in der App aussehen; bisher wirkten Glas-Designs dort flach. Ein Tipp lässt die Kachel federnd nachgeben, das Häkchen springt hinein.
+- Neue Einführung zum Netzplan unter „Suchen“: Ein Tipp auf einen Favoriten sucht sofort Verbindungen von deinem Standort dorthin, mit dem Stift gestaltest du den Plan. Sobald es eine Linie gibt, erklärt ein weiterer Hinweis: Ein Tipp auf eine Linie sucht zwischen genau diesen beiden Favoriten.
+- Mehr Schwung: Die Hinweiskarten der Einführung springen federnd herein, Einstellungsseiten federn aus der Richtung, in die du gehst, und Haltestellen in der Nähe gleiten an ihren neuen Platz, wenn sich die Reihenfolge ändert. Mit Ruhemodus oder Stromsparen bleibt alles still.
+
 ## [1.2.3.4] (156) · 2026-12-04
 
 - Reisebegleitung, nicht eingestiegen: Ist der Bus oder Zug sicher ohne dich abgefahren, sucht der Assistent sofort die nächstbeste Verbindung **von deinem aktuellen Standort** und übernimmt sie ohne Nachfrage. Die alte Fahrt lässt sich wiederherstellen. „Sicher“ heißt: Du bist nach der Abfahrt mehr als 450 m vom Einstiegshalt entfernt und fährst nicht in einem Fahrzeug auf seiner Strecke, oder du stehst weiter am Halt. Mit Echtzeit wartet der Assistent eine Minute, ohne Echtzeit sechs Minuten. Zwei frische Prüfungen im Abstand von etwa 20 Sekunden bestätigen es. Bisher begann die Suche fälschlich am Ziel des verpassten Fahrzeugs, als säße man darin.

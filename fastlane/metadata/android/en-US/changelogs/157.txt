@@ -1,0 +1,4 @@
+• Add favourite: no duplicate "Home, Work …" row under the search field any more.
+• First-run setup: one design from every collection, scrollable, with real glass looks.
+• New introduction to the network plan: tap a favourite or a line to search straight away.
+• More springy transitions.

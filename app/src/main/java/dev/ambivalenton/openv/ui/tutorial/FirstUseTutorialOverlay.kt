@@ -230,7 +230,16 @@ val TutorialArrowKey=SemanticsPropertyKey<TutorialArrow>("TutorialArrow")
         }
         val p=chosen
         val card=if(p!=null) subcompose("visible-card") {
-            TutorialExplanationCard(state,selectedMode,{next()},{next(true)})
+            // Build 157: each explanation springs into place (a little overshoot), also from one step to the next.
+            val calm=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
+            val pop=remember(state.session?.id,state.stepIndex) {Animatable(if(calm) 1f else 0f)}
+            LaunchedEffect(pop) {if(!calm) pop.animateTo(1f,spring(dampingRatio=.6f,stiffness=420f))}
+            Box(Modifier.graphicsLayer {
+                val v=pop.value;val grow=.86f+.14f*v
+                scaleX=grow;scaleY=grow;alpha=v.coerceIn(0f,1f);translationY=(1f-v)*14.dp.toPx()
+            },propagateMinConstraints=true) {
+                TutorialExplanationCard(state,selectedMode,{next()},{next(true)})
+            }
         }.single().measure(Constraints.fixedWidth(p.bubbleWidth.roundToInt())) else null
         val backdrop=if(p!=null) subcompose("backdrop") {
             val arrow=remember(p,density.density) {tutorialArrow(p,p.bubbleBounds,density.density)}

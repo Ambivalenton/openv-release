@@ -25,7 +25,18 @@ object TutorialPaths {
     val search=TutorialPath("search-destination-v1",listOf(TutorialStep("search-destination","Ziel suchen",
         "Gib eine Haltestelle, Adresse oder einen Ort ein.")))
     val waypointStay=TutorialPath("waypoint-stay-v1",listOf(TutorialStep("waypoint-stay","Zeit am Zwischenstopp","Ziehe den Slider für deinen Aufenthalt: von 0 bis 120 Minuten. Danach berechnet Öpen-V auch die weiteren Verbindungen.")))
-    val all=listOf(overview,timeline,search,waypointStay)
+    /** Build 157: what the plan does on a tap – a favourite searches from here, the pencil shapes the plan. */
+    val networkPlan=TutorialPath("network-plan-v1",listOf(
+        TutorialStep("network-node","Favorit antippen",
+            "Ein Tipp auf einen Favoriten sucht sofort die nächsten Verbindungen von deinem Standort dorthin."),
+        TutorialStep("network-edit","Netzplan gestalten",
+            "Mit dem Stift verschiebst du Favoriten und ziehst Linien zwischen ihnen – wie auf einem echten Liniennetz.")))
+    /** Build 157: shown once the plan has a line. */
+    val networkLine=TutorialPath("network-line-v1",listOf(TutorialStep("network-line","Linie antippen",
+        "Ein Tipp auf eine Linie sucht eine Verbindung zwischen genau diesen beiden Favoriten. Die Richtung legst du beim Bearbeiten fest.")))
+    /** The search page introduces itself in this order, one path at a time. */
+    val searchPage=listOf(search,networkPlan,networkLine)
+    val all=listOf(overview,timeline,search,waypointStay,networkPlan,networkLine)
 }
 
 @Stable class TutorialState {

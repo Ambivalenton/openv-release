@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import dev.ambivalenton.openv.ui.tutorial.tutorialTarget
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -166,6 +167,7 @@ fun NetworkEditBar(
                 .then(
                     if (!editing) Modifier.clickable(pencilInteraction, ripple(), role = Role.Button, onClickLabel = tr("Bearbeiten"), onClick = onEdit)
                         .semantics { contentDescription = tr("Bearbeiten") }.testTag("network-edit")
+                        .tutorialTarget("network-edit")
                     else Modifier
                 ),
         ) {

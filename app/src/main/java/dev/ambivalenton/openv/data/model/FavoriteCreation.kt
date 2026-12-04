@@ -171,14 +171,6 @@ data class FavoriteDraft(
         location = requireNotNull(location), icon = icon ?: FavoriteIcon.PLACE, accentSeed = accentSeed, shape = shape)
 }
 
-/** The roles a place can be asked for first ("Wo ist Arbeit?"); ones already used go to the end. */
-fun favoriteRoleChoices(existing: List<Favorite>): List<FavoriteIcon> {
-    val roles = listOf(FavoriteIcon.HOME, FavoriteIcon.WORK, FavoriteIcon.SCHOOL, FavoriteIcon.FRIENDS,
-        FavoriteIcon.PARENTS, FavoriteIcon.PARTNER, FavoriteIcon.FITNESS_CENTER, FavoriteIcon.SHOPPING_BAG)
-    val used = existing.map { it.icon }.toSet()
-    return roles.filter { it !in used } + roles.filter { it in used }
-}
-
 /** A suggestion of the add-favourite sheet: a destination searched [searches] times. */
 data class FavoritePlaceSuggestion(val place: Location, val searches: Long)
 

@@ -952,11 +952,14 @@ private fun OpenVNavigation(
     if (startPicker && !needsIntroduction) ManualLocationPicker(ui.store,vm::findLocations,
         { place -> vm.setManualLocation(place); startPicker = false; overviewVm.refresh() }, { startPicker = false })
     if (coverageDocument) LegalDocumentSheet("coverage") { coverageDocument = false }
+    val tutorialState=dev.ambivalenton.openv.ui.tutorial.LocalTutorialState.current
     val tutorialPath=when {
         // The first-use hints are hints as well; the minimalist mode shows none.
         needsIntroduction || isPinned || overviewPreview!=null || ui.selectedTripId!=null || ui.store.settings.minimalistMode->null
         destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.OVERVIEW->TutorialPaths.overview
-        destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.SEARCH->TutorialPaths.search
+        // Build 157: after the search field, the plan explains its taps (favourite, then line).
+        destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.SEARCH->
+            TutorialPaths.searchPage.firstOrNull {tutorialState?.canStart(it)==true} ?: TutorialPaths.search
         else->null
     }
     // Build 136: with a single page (planner, or all others hidden) there is nothing to switch to: no pill.

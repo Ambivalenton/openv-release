@@ -16,6 +16,9 @@ import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -180,7 +183,12 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
             item { Text(tr("Keine Haltestellen im gewählten Umkreis gefunden.")) }
         items(stops, key = { "nearby:${it.provider}:${it.id}" }) { stop ->
             val key = "nearby:${stop.provider}:${stop.id}"
-            DepartureStationCard(key, stop.name, stop, ui.boards[key], ui, vm)
+            // Build 157: when walking reorders the nearby stops, the cards glide to their new place with a soft spring.
+            Box(if (settings.reduceMotion) Modifier else Modifier.animateItem(fadeInSpec = tween(220),
+                placementSpec = spring(dampingRatio = .82f, stiffness = 380f, visibilityThreshold = IntOffset.VisibilityThreshold),
+                fadeOutSpec = tween(140))) {
+                DepartureStationCard(key, stop.name, stop, ui.boards[key], ui, vm)
+            }
         }
         }
         fun otherBlock() {

@@ -10,6 +10,8 @@ import dev.ambivalenton.openv.ui.components.AppModalBottomSheet as ModalBottomSh
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,8 +68,15 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
         if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
             settings=settings,onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings)
         AnimatedContent(page,modifier=Modifier.weight(1f),label="settings-page",
-            transitionSpec={ if(settings.reduceMotion) (EnterTransition.None togetherWith ExitTransition.None) else (fadeIn(tween(180))+slideInHorizontally(tween(220)){it/12}) togetherWith
-                (fadeOut(tween(120))+slideOutHorizontally(tween(180)){-it/12}) }) {destination ->
+            // Build 157: pages spring in from the side they lie on – deeper pages from the right, the way back from the left.
+            transitionSpec={
+                val deeper=targetState!=SettingsPage.ROOT
+                val side=if(deeper) 1 else -1
+                if(settings.reduceMotion) (EnterTransition.None togetherWith ExitTransition.None)
+                else (fadeIn(tween(160))+slideInHorizontally(spring(dampingRatio=.8f,stiffness=420f,
+                    visibilityThreshold=androidx.compose.ui.unit.IntOffset.VisibilityThreshold)){side*it/7}+
+                    scaleIn(spring(dampingRatio=.8f,stiffness=420f),initialScale=.98f)) togetherWith
+                    (fadeOut(tween(110))+slideOutHorizontally(tween(180)){-side*it/12}) }) {destination ->
             savedPages.SaveableStateProvider(destination.name) {
                 val pageScroll = rememberScrollState()
                 LaunchedEffect(navigation.anchor) {

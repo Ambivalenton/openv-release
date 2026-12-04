@@ -72,6 +72,12 @@ import dev.ambivalenton.openv.ui.screens.OverviewSentenceSettings
 import dev.ambivalenton.openv.ui.screens.SettingsRadioRow
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import dev.ambivalenton.openv.ui.theme.appThemeBackground
+import dev.ambivalenton.openv.ui.theme.appSurfaceShape
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -287,6 +293,14 @@ import kotlinx.coroutines.launch
                     }.testTag("onboarding-progress"))
                     AnimatedContent(stage,modifier=Modifier.weight(1f),label="onboarding-step",
                         transitionSpec={studioTransition(quiet,targetState.ordinal>initialState.ordinal)}) {shown->
+                        // Build 157: the designs scroll in a grid of their own under a fixed title; the other steps scroll as a whole.
+                        if(shown==OnboardingStage.DESIGN) Column(Modifier.fillMaxSize().testTag("onboarding-step-design"),
+                            verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                            FittedText(tr(shown.titleKey),Modifier.semantics {heading()},style=MaterialTheme.typography.headlineMedium,maxLines=1)
+                            DesignChoices(draft.settings,enabled=!busy,Modifier.weight(1f)) {theme->
+                                change {it.copy(settings=it.settings.withSetupDesign(theme))}
+                            }
+                        } else
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("onboarding-step-${shown.name.lowercase()}"),
                             verticalArrangement=Arrangement.spacedBy(16.dp)) {
                             FittedText(tr(shown.titleKey),Modifier.semantics {heading()},style=MaterialTheme.typography.headlineMedium,maxLines=1)
@@ -297,9 +311,7 @@ import kotlinx.coroutines.launch
                                 OnboardingStage.FAVORITE->OnboardingFavorites(draft,store,studio,studioLook,search,busy,canAddFavorite,
                                     onStudio={studio=it},onLook={studioLook=it},onAdd={addFavorite()})
                                 OnboardingStage.MODES->OnboardingModes(draft.settings,!busy) {edit->change {it.copy(settings=edit(it.settings))}}
-                                OnboardingStage.DESIGN->DesignChoices(draft.settings,enabled=!busy) {theme->
-                                    change {it.copy(settings=it.settings.withSetupDesign(theme))}
-                                }
+                                OnboardingStage.DESIGN->Unit
                             }
                             Spacer(Modifier.height(8.dp))
                         }
@@ -553,47 +565,81 @@ internal fun onboardingStopColors(accent: Color,count: Int): List<Color> {
     }
 }
 
-/** Build 102: a few designs of different moods instead of all; the whole setup changes with a tap. */
-internal val onboardingDesigns: List<AppTheme?> = listOf(null,AppTheme.SEA_GLASS,AppTheme.FOREST,AppTheme.SUNSET_POSTCARD,
+/**
+ * Build 102: a few designs of different moods instead of all. Build 157: those six first, then one design of every
+ * further collection, in the order of the design picker – so the setup already shows how wide the choice is.
+ */
+private val onboardingMoods: List<AppTheme> = listOf(AppTheme.SEA_GLASS,AppTheme.FOREST,AppTheme.SUNSET_POSTCARD,
     AppTheme.BLUE_HOUR,AppTheme.SYNTHWAVE)
+/** Build 157: the face of a collection where its first design does not show the material best. */
+private val onboardingGroupFaces: Map<AppThemeGroup,AppTheme> = mapOf(
+    AppThemeGroup.CLEAN to AppTheme.LINEA_LIGHT,AppThemeGroup.FROST to AppTheme.SATIN_NIGHT,
+    AppThemeGroup.TRAILS to AppTheme.TRAIL_NIGHT,AppThemeGroup.FACETS to AppTheme.FACET_SAPPHIRE,
+    AppThemeGroup.NEON to AppTheme.TUBE_RAIN,AppThemeGroup.ORNATE to AppTheme.ORNATE_MARBLE,
+    AppThemeGroup.NOCTURNE to AppTheme.NOCTURNE_ROSE,AppThemeGroup.FESTIVALS to AppTheme.FESTIVAL_LUNAR,
+)
+internal val onboardingDesigns: List<AppTheme?> by lazy {
+    val covered=onboardingMoods.map(::appThemeGroup).toSet()
+    val faces=groupedAppThemes().filter {(group,_)->group !in covered}.map {(group,themes)->
+        onboardingGroupFaces[group]?.takeIf {it in themes} ?: themes.first()}
+    listOf<AppTheme?>(null)+onboardingMoods+faces
+}
 
-@Composable private fun DesignChoices(settings: AppSettings,enabled: Boolean,onSelect: (AppTheme?)->Unit) {
-    Text(tr("Weitere Designs findest du später in den Einstellungen."),style=MaterialTheme.typography.bodyLarge,
-        color=MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable private fun DesignChoices(settings: AppSettings,enabled: Boolean,modifier: Modifier,onSelect: (AppTheme?)->Unit) {
     val selected = settings.appTheme
     val choices = if (settings.quietMode) listOf(null) + quietAppThemes else onboardingDesigns
-    val shown = if (selected in choices) choices else listOf(selected) + choices.dropLast(1)
-    Column(Modifier.fillMaxWidth().selectableGroup().testTag("onboarding-designs"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        shown.chunked(2).forEach {row->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                row.forEach {theme->DesignTile(theme,theme==selected,enabled,Modifier.weight(1f)) {onSelect(theme)}}
-                if(row.size==1) Spacer(Modifier.weight(1f))
-            }
+    val shown = if (selected in choices) choices else listOf(selected) + choices
+    val quiet = studioQuiet()
+    // Tiles rise into place once; scrolling back does not play it again.
+    val risen = remember { mutableSetOf<String>() }
+    // Build 157: one collection each, scrolling in two columns; only the tiles in view are built.
+    LazyVerticalGrid(GridCells.Fixed(2),modifier.fillMaxWidth().selectableGroup().testTag("onboarding-designs"),
+        contentPadding=PaddingValues(bottom=12.dp),
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        item(key="hint",span={GridItemSpan(maxLineSpan)}) {
+            Text(tr("Weitere Designs findest du später in den Einstellungen."),style=MaterialTheme.typography.bodyLarge,
+                color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        itemsIndexed(shown,key={_,theme->theme?.name ?: "STANDARD"}) {index,theme->
+            val name=theme?.name ?: "STANDARD"
+            val rise=!quiet && risen.add(name)
+            DesignTile(theme,theme==selected,enabled,settings,
+                if(rise) Modifier.staggeredRise(index.coerceAtMost(6),false) else Modifier) {onSelect(theme)}
         }
     }
 }
 
-/** A small live sample of a design: its background, a card, the accent and three capsule colours. */
-@Composable private fun DesignTile(theme: AppTheme?,chosen: Boolean,enabled: Boolean,modifier: Modifier,onClick: ()->Unit) {
+/**
+ * A small live sample of a design: its own background, a card in its material (glass with sheen and edge light,
+ * clay, relief, outline …) and three capsule colours. Build 157: drawn with motion on, so glass shows its light
+ * field and sheen (the calm rendering used before left glass flat), and it gives a little when pressed.
+ */
+@Composable private fun DesignTile(theme: AppTheme?,chosen: Boolean,enabled: Boolean,setup: AppSettings,modifier: Modifier,onClick: ()->Unit) {
     val quiet=studioQuiet()
-    val scale by animateFloatAsState(if(chosen) 1.04f else 1f,if(quiet) snap() else StudioPop,label="design-${theme?.name}")
+    val press=remember {androidx.compose.foundation.interaction.MutableInteractionSource()}
+    val pressed by press.collectIsPressedAsState()
+    val scale by animateFloatAsState(when {pressed->.95f;chosen->1.03f;else->1f},if(quiet) snap() else StudioPop,label="design-${theme?.name}")
     val ring by animateColorAsState(if(chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         if(quiet) snap() else spring(stiffness=400f),label="design-ring-${theme?.name}")
+    val check by animateFloatAsState(if(chosen) 1f else 0f,if(quiet) snap() else spring(dampingRatio=.5f,stiffness=500f),label="design-check-${theme?.name}")
     val title=theme?.title ?: tr("Standard")
+    val group=theme?.let {appThemeGroup(it).title}
     Column(modifier.graphicsLayer {scaleX=scale;scaleY=scale}.clip(MaterialTheme.shapes.large)
-        .selectable(chosen,enabled=enabled,role=Role.RadioButton,onClick=onClick).semantics {contentDescription=title}
-        .testTag("onboarding-design-${theme?.name ?: "STANDARD"}"),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(104.dp).border(if(chosen) 3.dp else 1.dp,ring,MaterialTheme.shapes.large)
+        .selectable(chosen,interactionSource=press,indication=androidx.compose.material3.ripple(),enabled=enabled,role=Role.RadioButton,onClick=onClick)
+        .semantics {contentDescription=if(group==null) title else "$title · $group"}
+        .testTag("onboarding-design-${theme?.name ?: "STANDARD"}"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().height(112.dp).border(if(chosen) 3.dp else 1.dp,ring,MaterialTheme.shapes.large)
             .padding(if(chosen) 3.dp else 1.dp).clip(MaterialTheme.shapes.large)) {
-            OpenVTheme(AppSettings(appTheme=theme,quietMode=true)) {
+            OpenVTheme(AppSettings(appTheme=theme,themeMode=setup.themeMode,quietMode=setup.quietMode)) {
                 val scheme=MaterialTheme.colorScheme
                 Column(Modifier.fillMaxSize().appThemeBackground().padding(10.dp),verticalArrangement=Arrangement.SpaceBetween) {
-                    Row(Modifier.fillMaxWidth().background(scheme.secondaryContainer,MaterialTheme.shapes.small).padding(8.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.size(18.dp).background(scheme.primary,CircleShape))
-                        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                            Box(Modifier.width(54.dp).height(5.dp).background(scheme.onSecondaryContainer.copy(alpha=.7f),CircleShape))
-                            Box(Modifier.width(34.dp).height(5.dp).background(scheme.onSecondaryContainer.copy(alpha=.4f),CircleShape))
+                    AppCard(Modifier.fillMaxWidth(),shape=appSurfaceShape(16.dp)) {
+                        Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(18.dp).background(scheme.primary,CircleShape))
+                            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Box(Modifier.width(54.dp).height(5.dp).background(scheme.onSurface.copy(alpha=.7f),CircleShape))
+                                Box(Modifier.width(34.dp).height(5.dp).background(scheme.onSurface.copy(alpha=.4f),CircleShape))
+                            }
                         }
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -601,13 +647,15 @@ internal val onboardingDesigns: List<AppTheme?> = listOf(null,AppTheme.SEA_GLASS
                     }
                 }
             }
-            if(chosen) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).background(MaterialTheme.colorScheme.primary,CircleShape),
-                contentAlignment=Alignment.Center) {
+            if(check>0f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).graphicsLayer {scaleX=check;scaleY=check;alpha=check.coerceIn(0f,1f)}
+                .background(MaterialTheme.colorScheme.primary,CircleShape),contentAlignment=Alignment.Center) {
                 AppIcon(R.drawable.ic_check,null,Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onPrimary)
             }
         }
-        Text(title,Modifier.padding(start=10.dp,end=10.dp,bottom=6.dp),style=MaterialTheme.typography.labelLarge,maxLines=1,
+        Text(title,Modifier.padding(start=10.dp,end=10.dp),style=MaterialTheme.typography.labelLarge,maxLines=1,
             overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(group ?: tr("Folgt dem System"),Modifier.padding(start=10.dp,end=10.dp,bottom=6.dp),style=MaterialTheme.typography.labelSmall,
+            color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -640,7 +688,7 @@ internal val onboardingDesigns: List<AppTheme?> = listOf(null,AppTheme.SEA_GLASS
     }
     AnimatedContent(look,label="onboarding-favorite-beat",transitionSpec={studioTransition(quiet,targetState)}) {lookStep->
         if(!lookStep) FavoritePlaceStep(studio,providerKey,search,remember(store.history,store.favorites) {store.favoritePlaceSuggestions()},
-            favoriteRoleChoices(known),onRole={onStudio(studio.withIcon(it))},onPlace={onStudio(studio.withPlace(it));onLook(true)},
+            onPlace={onStudio(studio.withPlace(it));onLook(true)},
             autoFocus=false,tagPrefix="onboarding",enabled=!busy)
         else Column(verticalArrangement=Arrangement.spacedBy(14.dp)) {
             FavoriteLookStep(studio,known,onIcon={onStudio(studio.withIcon(it))},onName={onStudio(studio.withName(it))},

@@ -11,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
@@ -137,8 +136,6 @@ internal fun studioTransition(quiet: Boolean, forward: Boolean, landing: Boolean
     providerKey: String,
     search: suspend (String) -> List<Location>,
     suggestions: List<FavoritePlaceSuggestion>,
-    roles: List<FavoriteIcon>,
-    onRole: (FavoriteIcon?) -> Unit,
     onPlace: (Location) -> Unit,
     autoFocus: Boolean,
     tagPrefix: String,
@@ -151,39 +148,22 @@ internal fun studioTransition(quiet: Boolean, forward: Boolean, landing: Boolean
     LaunchedEffect(Unit) { if (autoFocus) { delay(if (quiet) 0 else 360); runCatching { focus.requestFocus() } } }
     val role = draft.icon?.takeIf { draft.iconChosen }
     // Build 102: the search comes first, right under the title, so its results stay above the keyboard.
-    // While typing only the results show; roles and frequent places step aside.
+    // While typing only the results show; frequent places step aside. Build 157: no role chips here – the
+    // next beat asks for the kind of place right after the search, two places for one choice only confused.
     Column(Modifier.fillMaxWidth().testTag("$tagPrefix-step-place"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PlaceSearchField(if (role == null) tr("Adresse oder Haltestelle") else tr("Ort für „%1\$s“", draft.label.ifBlank { role.title }),
             null, providerKey, search, { picked -> if (picked?.routable == true) onPlace(picked) },
             Modifier.fillMaxWidth().testTag("$tagPrefix-place-search"), enabled = enabled, expressive = true,
             // The other favourites are no suggestions for a new one.
             favorites = emptyList(), focusRequester = focus, onTextChange = { typed = it }, chooseHint = false)
-        CalmVisibility(typed.isBlank(), enter = fadeIn(tween(180)) + expandVertically(spring(dampingRatio = .86f, stiffness = 380f)),
+        CalmVisibility(typed.isBlank() && suggestions.isNotEmpty(), enter = fadeIn(tween(180)) + expandVertically(spring(dampingRatio = .86f, stiffness = 380f)),
             exit = fadeOut(tween(110)) + shrinkVertically(tween(160))) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                RoleChips(roles, role, onRole, tagPrefix, enabled)
-                if (suggestions.isNotEmpty()) Column(Modifier.fillMaxWidth().testTag("$tagPrefix-suggestions"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tr("Oft gesucht"), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
-                    suggestions.forEachIndexed { index, suggestion ->
-                        SuggestionRow(suggestion, Modifier.staggeredRise(index, quiet).testTag("$tagPrefix-suggestion-$index"), enabled) { onPlace(suggestion.place) }
-                    }
+            Column(Modifier.fillMaxWidth().testTag("$tagPrefix-suggestions"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tr("Oft gesucht"), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+                suggestions.forEachIndexed { index, suggestion ->
+                    SuggestionRow(suggestion, Modifier.staggeredRise(index, quiet).testTag("$tagPrefix-suggestion-$index"), enabled) { onPlace(suggestion.place) }
                 }
             }
-        }
-    }
-}
-
-/** "Zuhause", "Arbeit" …: tap one first and the search asks for that place. A second tap lets go. */
-@Composable private fun RoleChips(roles: List<FavoriteIcon>, selected: FavoriteIcon?, onRole: (FavoriteIcon?) -> Unit, tagPrefix: String, enabled: Boolean) {
-    val quiet = studioQuiet()
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().testTag("$tagPrefix-roles"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        roles.forEach { choice ->
-            val chosen = choice == selected
-            val scale by animateFloatAsState(if (chosen) 1.06f else 1f, if (quiet) snap() else StudioPop, label = "role-${choice.name}")
-            FilterChip(chosen, { onRole(if (chosen) null else choice) }, enabled = enabled, label = { Text(choice.title) },
-                modifier = Modifier.heightIn(min = 44.dp).graphicsLayer { scaleX = scale; scaleY = scale }.testTag("$tagPrefix-intent-${choice.name}"),
-                leadingIcon = { AppIcon(choice.resource(), null, Modifier.size(20.dp)) })
         }
     }
 }
@@ -584,8 +564,8 @@ private fun placeLine(place: Location): String = listOfNotNull(place.name.takeIf
                     studioTransition(settings.reduceMotion, targetState.ordinal > initialState.ordinal, targetState == FavoriteStudioPhase.SAVED)
                 }) { step ->
                     when (step) {
-                        FavoriteStudioPhase.PLACE -> FavoritePlaceStep(draft, providerKey, search, suggestions, favoriteRoleChoices(otherFavorites),
-                            onRole = { draft = draft.withIcon(it) }, onPlace = ::pick, autoFocus = initialLocation == null || searched, tagPrefix = "favorite")
+                        FavoriteStudioPhase.PLACE -> FavoritePlaceStep(draft, providerKey, search, suggestions,
+                            onPlace = ::pick, autoFocus = initialLocation == null || searched, tagPrefix = "favorite")
                         FavoriteStudioPhase.LOOK -> FavoriteLookStep(draft, otherFavorites, onIcon = { draft = draft.withIcon(it) },
                             onName = { draft = draft.withName(it) }, onColor = { draft = draft.copy(accentSeed = it) },
                             onShape = { draft = draft.copy(shape = it) }, onChangePlace = { searched = true; go(FavoriteStudioPhase.PLACE) }, tagPrefix = "favorite")

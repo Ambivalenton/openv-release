@@ -1,0 +1,4 @@
+• Favorit hinzufügen: keine doppelte Auswahl „Zuhause, Arbeit …“ mehr unter dem Suchfeld.
+• Ersteinrichtung: ein Design aus jeder Gruppe, scrollbar, mit echter Glasoptik.
+• Neue Einführung zum Netzplan: Favorit oder Linie antippen sucht sofort eine Verbindung.
+• Mehr federnde Übergänge.

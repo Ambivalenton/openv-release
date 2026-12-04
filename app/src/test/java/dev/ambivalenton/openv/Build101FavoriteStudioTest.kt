@@ -70,11 +70,6 @@ class Build101FavoriteStudioTest {
         assertFalse(FavoriteDraft().withIcon(FavoriteIcon.HOME).ready)
     }
 
-    @Test fun rolesThatAreTakenMoveToTheEnd() {
-        val roles = favoriteRoleChoices(listOf(home))
-        assertEquals(FavoriteIcon.WORK, roles.first()); assertEquals(FavoriteIcon.HOME, roles.last())
-    }
-
     // ---- the sheet -----------------------------------------------------------------------------------
 
     private fun openSheet(saved: MutableList<Favorite>, partner: () -> Favorite? = { null }, connect: (String, String) -> Boolean = { _, _ -> true },
@@ -129,12 +124,13 @@ class Build101FavoriteStudioTest {
     /** Build 102: with the keyboard open (a short window) the results stand right under the field, in view. */
     @Test fun typingShowsTheResultsRightUnderTheFieldAboveTheKeyboard() {
         openSheet(mutableListOf(), theme = AppTheme.SPACE_TERMINAL, window = 430.dp)
-        compose.onNodeWithTag("favorite-roles").assertExists()
+        // Build 157: no role chips on the search beat at all.
+        compose.onNodeWithTag("favorite-roles").assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("favorite-place-search"))).performTextInput("Zoom")
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Gelsenkirchen, Zoom Erlebniswelt").fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
-        // Roles and frequent places step aside while typing; no hint text pushes the results down.
-        compose.onNodeWithTag("favorite-roles").assertDoesNotExist()
+        // Frequent places step aside while typing; no hint text pushes the results down.
+        compose.onNodeWithTag("favorite-suggestions").assertDoesNotExist()
         compose.onNodeWithTag("place-choose-hint").assertDoesNotExist()
         val result = compose.onNodeWithText("Gelsenkirchen, Zoom Erlebniswelt").fetchSemanticsNode().boundsInRoot
         val window = with(compose.density) { 430.dp.toPx() }
@@ -144,15 +140,19 @@ class Build101FavoriteStudioTest {
 
     @Test fun backReturnsToThePlaceAndKeepsTheChosenRole() {
         openSheet(mutableListOf())
-        compose.onNodeWithTag("favorite-intent-WORK").performClick()
-        compose.onNodeWithText("Ort für „Arbeit“").assertExists()
         compose.onNodeWithTag("favorite-suggestion-0").performClick()
         compose.waitForIdle()
+        compose.onNodeWithTag("favorite-intent-WORK").performClick()
         compose.onNodeWithTag("favorite-name").assertTextContains("Arbeit")
         compose.onNodeWithTag("favorite-studio-back").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("favorite-step-place").assertExists()
+        // The search now asks for the chosen kind, and a new place keeps it.
+        compose.onNodeWithText("Ort für „Arbeit“").assertExists()
+        compose.onNodeWithTag("favorite-suggestion-0").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("favorite-intent-WORK").assertIsSelected()
+        compose.onNodeWithTag("favorite-name").assertTextContains("Arbeit")
     }
 
     @Test fun aHandedOverPlaceStartsWithItsLookAndAllSymbolsUnfoldInPlace() {
