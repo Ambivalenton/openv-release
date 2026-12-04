@@ -51,16 +51,18 @@ class Build125CardTest {
         val provider = now + 20 * min
         val threshold = 120_000L
         fun step(held: LocalArrivalHold?, local: Long) = decideLocalArrivalHold(held, "k", local, provider, threshold, false, now)
-        // 2.5 min later than the forecast: switch to the own estimate.
+        // Build 156: a slight disagreement (2.5 min) is not shown at all – the live value stays.
         var h = step(null, provider + 150_000)
-        assertEquals(provider + 150_000, h.time)
-        // Wavering around the limit (1.7 min, 2.8 min, 1.5 min): the shown time stays where it is.
-        for (local in listOf(provider + 100_000, provider + 170_000, provider + 90_000)) {
-            h = step(h, local); assertEquals("held at $local", provider + 150_000, h.time)
+        assertNull(h.time)
+        // Ten minutes behind: the weighted mean (85 % location) is shown.
+        h = step(h, provider + 10 * min); assertEquals(provider + 510_000, h.time)
+        // Wavering around it (9, 10.5, 9.5 min): the shown time stays where it is.
+        for (local in listOf(provider + 9 * min, provider + 630_000, provider + 570_000)) {
+            h = step(h, local); assertEquals("held at $local", provider + 510_000, h.time)
         }
         // A real change of a minute and more is followed.
-        h = step(h, provider + 240_000); assertEquals(provider + 240_000, h.time)
-        // Clear agreement again (within 40 s): back to the provider – and it stays there below the threshold.
+        h = step(h, provider + 14 * min); assertEquals(provider + 714_000, h.time)
+        // Clear agreement again: back to the provider – and it stays there for small differences.
         h = step(h, provider + 30_000); assertNull(h.time)
         h = step(h, provider + 100_000); assertNull(h.time)
         // An own estimate never makes a provider forecast earlier.

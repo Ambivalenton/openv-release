@@ -139,7 +139,8 @@ class Build65TimesTest {
         // At 12:20 the passenger is still at the first quarter of the route: clearly behind.
         val behind=RideProgressEvidence(0,(distanceMeters(a,c) ?: 0.0)*.25,at(12,20))
         val later=projectJourneyTimes(trip,at(12,20),behind).finalArrival
-        assertEquals(TimeSource.LOCAL,later.source);assertEquals(at(12,50),later.time)
+        // Build 156: shown is the weighted mean – 10 min behind weighs the location 85 %.
+        assertEquals(TimeSource.LOCAL,later.source);assertEquals(at(12,48)+30_000,later.time)
         // Ahead of the schedule: a monitored forecast is not shortened by local evidence.
         val ahead=RideProgressEvidence(0,(distanceMeters(a,c) ?: 0.0)*.9,at(12,20))
         assertEquals(at(12,40),projectJourneyTimes(trip,at(12,20),ahead).finalArrival.time)
@@ -152,10 +153,10 @@ class Build65TimesTest {
         assertEquals(at(12,48),projectJourneyTimes(trip,at(12,20)).finalArrival.time)
         val onSchedule=RideProgressEvidence(0,(distanceMeters(a,c) ?: 0.0)*.5,at(12,20))
         val local=projectJourneyTimes(trip,at(12,20),onSchedule).finalArrival
-        assertEquals(TimeSource.LOCAL,local.source);assertEquals(at(12,40),local.time)
+        assertEquals(TimeSource.LOCAL,local.source);assertEquals(at(12,41)+12_000,local.time)
         // Rail does not arrive more than one minute before its timetable.
         val ahead=RideProgressEvidence(0,(distanceMeters(a,c) ?: 0.0)*.95,at(12,20))
-        assertEquals(at(12,39),projectJourneyTimes(trip,at(12,20),ahead).finalArrival.time)
+        assertEquals(at(12,40)+21_000,projectJourneyTimes(trip,at(12,20),ahead).finalArrival.time)
     }
 
     @Test fun aLongStopWithoutNewStopObservationsStillMovesTheArrival() {
@@ -163,7 +164,8 @@ class Build65TimesTest {
         val along=(distanceMeters(a,c) ?: 0.0)*.5
         val early=projectJourneyTimes(trip,at(12,24),RideProgressEvidence(0,along,at(12,24))).finalArrival.time
         val stillStanding=projectJourneyTimes(trip,at(12,30),RideProgressEvidence(0,along,at(12,30))).finalArrival.time
-        assertEquals(at(12,44),early);assertEquals(at(12,50),stillStanding)
+        // Build 156: weighted means (4 min apart: 38 % location; 10 min apart: 85 %).
+        assertEquals(at(12,41)+32_000,early);assertEquals(at(12,48)+30_000,stillStanding)
     }
 
     @Test fun oldOrRestoredEvidenceIsNotFresh() {

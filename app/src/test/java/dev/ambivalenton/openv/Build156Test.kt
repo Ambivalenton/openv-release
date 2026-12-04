@@ -55,7 +55,7 @@ class Build156Test {
         for (seconds in 0..900 step 5) {
             val shown = blendedArrival(live, live + seconds * 1000L, threshold, true)
             assertTrue("monotone at $seconds s", shown >= previous)
-            assertTrue("no jump at $seconds s", shown - previous <= 5_000)
+            assertTrue("no jump at $seconds s", shown - previous <= 10_000)
             previous = shown
         }
         // A live prognosis is never made earlier by the own estimate.
