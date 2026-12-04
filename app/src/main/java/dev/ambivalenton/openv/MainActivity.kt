@@ -957,9 +957,10 @@ private fun OpenVNavigation(
         // The first-use hints are hints as well; the minimalist mode shows none.
         needsIntroduction || isPinned || overviewPreview!=null || ui.selectedTripId!=null || ui.store.settings.minimalistMode->null
         destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.OVERVIEW->TutorialPaths.overview
-        // Build 157: after the search field, the plan explains its taps (favourite, then line).
+        // Build 157: after the search field, the plan explains its taps (favourite, then line). Always the first one
+        // not yet finished: one put aside by leaving the page stays aside for this visit, and no other jumps in for it.
         destinationRoute=="search" && tabAt(homePager.settledPage)==HomeTab.SEARCH->
-            TutorialPaths.searchPage.firstOrNull {tutorialState?.canStart(it)==true} ?: TutorialPaths.search
+            TutorialPaths.searchPage.firstOrNull {it.id !in tutorialState?.completed.orEmpty()} ?: TutorialPaths.search
         else->null
     }
     // Build 136: with a single page (planner, or all others hidden) there is nothing to switch to: no pill.

@@ -69,7 +69,7 @@ class Build157Test {
         assertEquals(listOf("network-line"),TutorialPaths.networkLine.steps.map {it.target})
         assertTrue(TutorialPaths.all.containsAll(TutorialPaths.searchPage))
         val state=TutorialState().apply {configure(setOf(TutorialPaths.search.id),true) {true}}
-        assertEquals(TutorialPaths.networkPlan,TutorialPaths.searchPage.first {state.canStart(it)})
+        assertEquals(TutorialPaths.networkPlan,TutorialPaths.searchPage.first {it.id !in state.completed})
     }
 
     @Test fun theMiddleOfALineLiesHalfwayAlongIt() {
