@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.8] (160) · 2026-12-05
+
+- Neue Leiste unter der Anzeigetafel: Links sitzt der Stift wie über dem Netzplan. Ein Tipp klappt ihn federnd über die ganze Zeile auf und bietet „Liste bearbeiten“ und „Design“, „Fertig“ klappt ihn wieder zu. Daneben wechselt ein Schalter zwischen „Haltestellen-Liste“ und „In der Nähe“, gebaut wie „Abfahrt | Ankunft“ (Tippen oder Wischen). Der sichtbare Countdown entfällt: „In der Nähe“ gilt weiter höchstens fünf Minuten, danach kehrt die Tafel still zur Liste zurück.
+- „In der Nähe“ ruhiger: Solange die nächste Haltestelle noch gesucht wird, behält die Tafel kurz ihr Bild, statt leer aufzublitzen, und sie wird beim Wechsel nicht kleiner.
+- Haltestellen-Liste neu: eine klare, gruppierte Liste ohne Farbkreise. Oben wählst du, was die Tafel zeigt (automatisch oder eine feste Haltestelle), darunter stehen deine Haltestellen mit Schalter (auf der Tafel zeigen oder ausblenden) und Papierkorb. Ausgeblendete Haltestellen sammeln sich in einer eigenen Gruppe.
+- Sechs neue Anzeigetypen: VFD-Anzeige, 16-Segment-LED, Plasma-Panel, Vollfarb-LED, Farb-E-Paper und Glühlampen-Matrix.
+- Alle Tafeln sehen aus wie echte Geräte. Punkt-Displays (LED, Klapppunkte, VFD, Plasma, Glühlampen, LCD) stehen in einem durchgehenden Raster mit unbeleuchteten Punkten, Leuchthof und Glas; Segment- und LCD-Uhrzeiten sitzen in eigenen Ziffernmodulen. Bildschirme haben schwarzen Rand, Pixelraster und Deckglas, Röhrenbildschirme leuchten nach und zeigen Zeilen und gewölbtes Glas. E-Paper und Aushang tragen Papierstruktur und Rahmenschatten, der Zielfilm der Straßenbahn ist von hinten beleuchtet und biegt sich um seine Rollen. Nixie-Röhren zeigen Kathodenstapel und Anodengitter, 16-Segment-Zeichen bestehen aus echten Segmentformen.
+- „Display“ wählt für jedes App-Theme einen passenden echten Anzeigetyp in den Farben des Themes, vom Fallblatt bis zur Nixie-Röhre.
+- Gehäuse: Der Rahmen der Tafel nimmt die Farben des App-Themes auf und hebt sich mit Schlagschatten von der Seite ab.
+- Ruhigere, echtere Übergänge: Zeilen, die vorher und nachher zu sehen sind, wechseln gemeinsam an ihrem Platz; nur neue Zeilen bauen sich danach nacheinander auf. Jede Technik wechselt wie ihr Vorbild: LED-Zeilen rollen im Punktraster, VFD, Plasma und Glühlampen glimmen ab und wieder auf (Glühlampen träger), LCD dunkelt langsam um, der Zielfilm spult zum nächsten Ziel und rastet ein. Mit Ruhemodus oder Stromsparen wechselt die Tafel ohne Bewegung.
+
 ## [1.2.3.7] (159) · 2026-12-05
 
 - Anzeigetafel, neuer Knopf „In der Nähe“: Er ersetzt „Design“ in der Leiste unter der Tafel (das Design wählst du weiter in den Einstellungen). Ein Tipp zeigt die Abfahrten der Haltestelle, die dir am nächsten liegt, unabhängig von deiner Haltestellen-Liste. Die Kapsel fließt dabei über die Leiste und federt unter dem neuen Knopf „Zur Liste“ ein; links zeigt die Leiste „In der Nähe · noch 5 Min.“. Nach fünf Minuten oder mit „Zur Liste“ kehrt die Tafel zu deiner Haltestellen-Liste zurück. Ohne Standortfreigabe gilt dein Startort.

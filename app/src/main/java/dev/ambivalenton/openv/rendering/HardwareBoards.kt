@@ -15,8 +15,9 @@ import kotlin.math.*
 /*
  * Build 160 · six display types modelled on real hardware: vacuum fluorescent modules (ticket machines, tills), the
  * alphanumeric 16-segment display, the orange gas-plasma panel, today's full-colour LED passenger information, colour
- * e-paper at bus stops and the incandescent lamp matrix of old station and stadium boards. Each one draws its text in
- * its own cells (dots, bars, bulbs or ink) on its own material; nothing animates and nothing is downloaded.
+ * e-paper at bus stops and the incandescent lamp matrix of old station and stadium boards. The dot displays among them
+ * (and the older LED, flip-dot, 7-segment and LCD boards) are drawn by [drawDotPanelBoard]; this file draws the
+ * 16-segment and colour e-paper boards and holds the shared helpers.
  */
 
 /** The display types drawn by [drawHardwareBoard]. */
@@ -126,51 +127,24 @@ internal class HardwareText(private val canvas: Canvas, val technology: BoardDis
     companion object { const val START = 0; const val CENTER = 1; const val END = 2 }
 }
 
-/** The material behind the cells. */
+/** The material behind the cells (segment filter or e-paper). */
 private fun drawHardwarePanel(c: Canvas, design: BoardDesign, w: Float, h: Float, bg: Int, signal: Int) {
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     when (design) {
-        BoardDesign.VFD -> {
-            // Filter glass tinted like the phosphor, darker towards the edges, with the fine control grid in front.
-            p.shader = RadialGradient(w * .5f, h * .42f, max(w, h) * .78f,
-                intArrayOf(ColorUtils.blendARGB(bg, signal, .07f), bg, ColorUtils.blendARGB(bg, Color.BLACK, .5f)), floatArrayOf(0f, .62f, 1f),
-                Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p); p.shader = null
-            p.color = ColorUtils.setAlphaComponent(signal, 10); p.strokeWidth = .35f
-            var x = 1.3f; while (x < w) { c.drawLine(x, 0f, x, h, p); x += 2.4f }
-        }
         BoardDesign.SIXTEEN_SEGMENT -> {
             // Smoked filter in the segments' colour.
             p.shader = LinearGradient(0f, 0f, 0f, h, ColorUtils.blendARGB(bg, signal, .06f), ColorUtils.blendARGB(bg, Color.BLACK, .35f),
                 Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, w, h, p); p.shader = null
         }
-        BoardDesign.PLASMA -> drawTechnologyGlass(c, BoardDisplayTechnology.PLASMA, w, h, bg, signal)
-        BoardDesign.RGB_LED -> {
-            // Open LED modules: black, with the faint seams between the tiles.
-            p.shader = LinearGradient(0f, 0f, 0f, h, ColorUtils.blendARGB(bg, Color.WHITE, .025f), ColorUtils.blendARGB(bg, Color.BLACK, .4f),
-                Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p); p.shader = null
-            p.color = ColorUtils.setAlphaComponent(Color.WHITE, 9); p.strokeWidth = .5f
-            var x = 64f; while (x < w) { c.drawLine(x, 0f, x, h, p); x += 64f }
-            var y = 32f; while (y < h) { c.drawLine(0f, y, w, y, p); y += 32f }
-        }
         BoardDesign.COLOR_E_PAPER -> drawTechnologyGlass(c, BoardDisplayTechnology.E_INK, w, h, bg, signal)
-        BoardDesign.LAMP_MATRIX -> {
-            // Painted sheet metal behind the reflectors, lit from above.
-            p.shader = LinearGradient(0f, 0f, 0f, h, ColorUtils.blendARGB(bg, Color.WHITE, .06f), ColorUtils.blendARGB(bg, Color.BLACK, .35f),
-                Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p); p.shader = null
-            p.color = ColorUtils.setAlphaComponent(Color.BLACK, 22)
-            var y = 2f; while (y < h) { c.drawRect(0f, y, w, y + .4f, p); y += 3f }
-        }
         else -> Unit
     }
 }
 
-/** The glass in front of filtered displays: one broad reflection. */
+/** The filter glass in front of the segments: one broad reflection. */
 private fun drawHardwareGlass(c: Canvas, design: BoardDesign, w: Float, h: Float) {
-    if (design !in setOf(BoardDesign.VFD, BoardDesign.SIXTEEN_SEGMENT, BoardDesign.PLASMA)) return
+    if (design != BoardDesign.SIXTEEN_SEGMENT) return
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.shader = LinearGradient(0f, 0f, w * .7f, h * .6f, intArrayOf(0x14ffffff, 0x00ffffff), null, Shader.TileMode.CLAMP)
     val shine = Path().apply { moveTo(0f, 0f); lineTo(w * .78f, 0f); lineTo(w * .26f, h * .34f); lineTo(0f, h * .42f); close() }
@@ -180,6 +154,7 @@ private fun drawHardwareGlass(c: Canvas, design: BoardDesign, w: Float, h: Float
 /** Draws [m] when its design is one of [hardwareBoardDesigns]; false otherwise. */
 internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Float, l: BoardLayout, fontScale: Float,
     headerAction: Boolean): Boolean {
+    if (dotStyle(m.design) != null) return drawDotPanelBoard(c, m, w, h, l, headerAction)
     val technology = hardwareTechnology(m.design) ?: return false
     val bg = m.colors.background.toInt(); val ink = m.colors.foreground.toInt(); val signal = m.colors.accent.toInt()
     val pad = l.padding
@@ -189,28 +164,15 @@ internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     val text = HardwareText(c, technology, bg, face)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     fun fill(color: Int, alpha: Int = 255) { p.shader = null; p.style = Paint.Style.FILL; p.color = ColorUtils.setAlphaComponent(color, alpha) }
-    val rgb = m.design == BoardDesign.RGB_LED
     val paper = m.design == BoardDesign.COLOR_E_PAPER
-    // Coarse cells (bars, bulbs) carry one line per row; the platform follows the destination when it fits.
-    val oneLine = m.design == BoardDesign.SIXTEEN_SEGMENT || m.design == BoardDesign.LAMP_MATRIX
-    // Full-colour LED and plasma print line numbers inverse, e-paper as a coloured label; the others in the signal colour.
-    val blocks = rgb || paper || m.design == BoardDesign.PLASMA
+    // Segment characters are wide: one line per row, the platform after the destination when it fits.
+    val oneLine = m.design == BoardDesign.SIXTEEN_SEGMENT
+    // E-paper prints line numbers as coloured labels; segments show them in the signal colour.
+    val blocks = paper
     val dim = ColorUtils.blendARGB(ink, bg, if (paper) .3f else .34f)
-    val late = when {
-        rgb -> 0xffffb02e.toInt()
-        paper -> ePaperInk(0xffc4241c).toInt()
-        else -> signal
-    }
-    val cancelled = when {
-        rgb -> 0xffff5a4a.toInt()
-        paper -> ePaperInk(0xffc4241c).toInt()
-        else -> readableForeground(signal.toLong() and 0xffffffffL, m.colors.background).toInt()
-    }
-    fun lineColor(row: Departure) = when {
-        rgb -> ledColor(row.lineType.argb)
-        paper -> ePaperInk(row.lineType.argb).toInt()
-        else -> signal
-    }
+    val late = if (paper) ePaperInk(0xffc4241c).toInt() else signal
+    val cancelled = if (paper) ePaperInk(0xffc4241c).toInt() else readableForeground(signal.toLong() and 0xffffffffL, m.colors.background).toInt()
+    fun lineColor(row: Departure) = if (paper) ePaperInk(row.lineType.argb).toInt() else signal
     drawHardwarePanel(c, m.design, w, h, bg, signal)
     val actionRoom = if (headerAction) 28f else 0f
     if (!m.isDesignPreview) {
@@ -218,7 +180,7 @@ internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
         if (paper) {
             fill(ePaperInk(m.colors.accent).toInt()); c.drawRect(pad + 2f, cy - l.header * .26f, pad + 5f, cy + l.header * .26f, p)
             text.draw(m.title, pad + 10f, cy, w - 2 * pad - 10f - actionRoom, 15 * scale, l.header * .72f, ink, true)
-        } else text.draw(m.title, pad + 2f, cy, w - 2 * pad - 2f - actionRoom, 14 * scale, l.header * .7f, if (rgb) ink else signal, true)
+        } else text.draw(m.title, pad + 2f, cy, w - 2 * pad - 2f - actionRoom, 14 * scale, l.header * .7f, signal, true)
         val y = pad + l.header - 2.5f
         if (paper) { fill(ink); c.drawRect(pad, y, w - pad, y + 1.1f, p) } else { fill(signal, 36); c.drawRect(pad, y, w - pad, y + .7f, p) }
     }
@@ -264,7 +226,12 @@ internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
             }
             oneLine -> {
                 val cy = top + rh / 2f; val fh = rh * .66f
-                val lineW = min(52 * scale, cw * .2f); val clockW = min(96 * scale, cw * .32f)
+                // The time field is as wide as its own characters (and the delay after them), never cut.
+                val size = 13 * scale
+                val clockW = min(cw * .42f, if (off) text.width(tr("Fällt aus"), size * .9f, fh, true) + 2f
+                    else text.width(clockTime(row.time), size, fh, true) + (delay?.let { text.width(it, size * .82f, fh * .8f, true) + size * .3f } ?: 0f) + 2f)
+                // Line field as wide as the longest line number shown (segment characters are wide).
+                val lineW = min(cw * .24f, max(52 * scale, rows.maxOf { text.width(it.lineName, size, fh, true) } + 8f))
                 line(left, cy, lineW - 6f, fh, 13 * scale)
                 val destW = cw - lineW - clockW - 6f
                 val used = text.draw(row.destination, left + lineW, cy, destW, 13 * scale, fh, ink)
@@ -290,7 +257,7 @@ internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     }
     if (!m.isDesignPreview && l.footer > 0) text.draw(m.caption, pad + 2f, h - pad - l.footer / 2f, w - 2 * pad - 4f - actionRoom,
         10 * scale, l.footer * .8f, dim)
-    if (headerAction) { fill(if (rgb || paper) ink else signal); repeat(3) { c.drawCircle(w - 16f, 11f + it * 5.5f, 1.4f, p) } }
+    if (headerAction) { fill(if (paper) ink else signal); repeat(3) { c.drawCircle(w - 16f, 11f + it * 5.5f, 1.4f, p) } }
     drawHardwareGlass(c, m.design, w, h)
     return true
 }

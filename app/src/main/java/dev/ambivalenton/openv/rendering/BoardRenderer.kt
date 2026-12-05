@@ -41,6 +41,9 @@ data class BoardPresentation(
     val appPalette:BoardAppPalette?=null,
     /** Build 160: keeps the room of the journey links although no row has one (the rows stay where they were). */
     val journeyRows:Boolean=false,
+    /** Build 160: the board shows the physical screen of its display type (border, glass, grain, glow); off for the
+     * plain in-app Material board and with high contrast. */
+    val physicalScreen:Boolean=true,
 ) {
     fun description(limit: Int = rows.size): String =
         title +
@@ -183,6 +186,7 @@ fun boardPresentation(
         appRoles=if(languageBoard) scheme.boardLanguageRoles() else null,
         themeTypeface=themeTypeface.takeIf {following && displayDesign==null},
         appPalette=palette,
+        physicalScreen=!(inApp&&options.forceMaterialInApp&&!following) && state.settings.readability.contrast!=AppContrast.HIGH,
     )
 }
 
@@ -236,6 +240,30 @@ object BoardRenderer {
          * blurred); widgets keep the small bounded budget (0). */
         density: Float = 0f,
     ): Bitmap {
+        val image = renderContent(model, width, height, fontScale, headerAction, clipCorners, density)
+        // Build 160: the physical screen of the display type in front of the picture.
+        val shown = if (model.design == BoardDesign.APP_THEME) model.resolvedDisplay() else model
+        if (shown.physicalScreen) {
+            val clipped = clipCorners && shown.appStyle == null && !shown.design.followsAppTheme
+            finishScreen(image, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f),
+                if (!clipped) 0f else if (shown.design in squareBoards) 3f else 20f)
+        }
+        return image
+    }
+
+    /** Designs with nearly square corners (terminals, tubes, mechanical and printed boards). */
+    private val squareBoards = setOf(BoardDesign.DOS, BoardDesign.TELETEXT, BoardDesign.SEVEN_SEGMENT,
+        BoardDesign.SPLIT_FLAP, BoardDesign.E_PAPER, BoardDesign.DEPARTURE_TICKET, BoardDesign.RETRO_CRT, BoardDesign.CYBERPUNK)
+
+    private fun renderContent(
+        model: BoardPresentation,
+        width: Float,
+        height: Float,
+        fontScale: Float,
+        headerAction: Boolean,
+        clipCorners: Boolean,
+        density: Float,
+    ): Bitmap {
         // A model built directly with "Display" (previews, tests) resolves to its theme's display type.
         val model = if (model.design == BoardDesign.APP_THEME) model.resolvedDisplay() else model
         val w = width.coerceIn(40f, 1000f)
@@ -257,9 +285,7 @@ object BoardRenderer {
         val accent = model.colors.accent.toInt()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val matrix = model.design in setOf(BoardDesign.DOT_MATRIX, BoardDesign.FLIP_DOT, BoardDesign.MODERN_MATRIX)
-        val mono =
-            model.design in listOf(BoardDesign.DOS, BoardDesign.TELETEXT, BoardDesign.SEVEN_SEGMENT,
-                BoardDesign.SPLIT_FLAP, BoardDesign.E_PAPER, BoardDesign.DEPARTURE_TICKET, BoardDesign.RETRO_CRT, BoardDesign.CYBERPUNK)
+        val mono = model.design in squareBoards
         val typeface =
             model.typeface ?: if (mono) Typeface.MONOSPACE else Typeface.create("sans-serif", Typeface.NORMAL)
         val path =

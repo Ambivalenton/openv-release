@@ -20,35 +20,16 @@ fun nixieClockLayout(left:Float,top:Float,width:Float,height:Float):NixieClockLa
  * Text and glow are clipped to their tube; narrow widgets retain one clear information baseline. */
 fun drawNixieDepartureRow(canvas:Canvas,row:Departure,left:Float,top:Float,width:Float,height:Float,
     colors:BoardColors,fontScale:Float,compact:Boolean,customTypeface:Typeface?=null) {
-    val ink=colors.foreground.toInt();val accent=colors.accent.toInt();val bg=colors.background.toInt()
+    val ink=colors.foreground.toInt();val accent=colors.accent.toInt()
     fun alpha(c:Int,a:Int)=(c and 0xffffff) or (a.coerceIn(0,255) shl 24)
     val clockWidth=minOf(maxOf(68f,height*1.8f),width*.42f)
     val tubeHeight=(height-6).coerceIn(8f,48f*fontScale.coerceIn(1f,2f))
     val geometry=nixieClockLayout(left,top+(height-tubeHeight)/2,clockWidth,tubeHeight)
     val digits=clockTime(row.time).filter {it.isDigit()}.takeLast(4).padStart(4,'0')
-    val fill=Paint(Paint.ANTI_ALIAS_FLAG);val text=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {typeface=customTypeface?:Typeface.MONOSPACE;textAlign=Paint.Align.CENTER}
-    geometry.tubes.forEachIndexed {i,r->
-        canvas.save();canvas.clipRect(r)
-        val bright=Color.red(ink)*.2126+Color.green(ink)*.7152+Color.blue(ink)*.0722>135
-        fill.color=if(bright) Color.rgb(Color.red(bg)/2,Color.green(bg)/2,Color.blue(bg)/2) else Color.rgb(246,242,234)
-        fill.style=Paint.Style.FILL;canvas.drawRoundRect(r,4f,4f,fill)
-        fill.style=Paint.Style.STROKE;fill.strokeWidth=.8f;fill.color=alpha(ink,65)
-        canvas.drawRoundRect(RectF(r).apply {inset(.6f,.6f)},4f,4f,fill)
-        fill.style=Paint.Style.FILL
-        text.textSize=1f;val unit=text.measureText("8").coerceAtLeast(.1f)
-        text.textSize=minOf(tubeHeight*.7f,(r.width()-3).coerceAtLeast(2f)/unit)
-        val baseline=r.centerY()-(text.fontMetrics.ascent+text.fontMetrics.descent)/2
-        text.color=alpha(ink,15);canvas.drawText("8",r.centerX(),baseline,text)
-        text.color=alpha(ink,if(row.delay.cancelled) 90 else 55);text.style=Paint.Style.STROKE;text.strokeWidth=2f
-        canvas.drawText(digits[i].toString(),r.centerX(),baseline,text)
-        text.style=Paint.Style.FILL;text.color=alpha(ink,if(row.delay.cancelled) 150 else 255)
-        canvas.drawText(digits[i].toString(),r.centerX(),baseline,text)
-        fill.color=alpha(Color.WHITE,24);canvas.drawRoundRect(r.left+1.5f,r.top+2,r.left+2.8f,r.bottom-3,1f,1f,fill)
-        canvas.restore()
-    }
-    fill.color=ink
-    val centre=top+height/2;val dot=maxOf(.8f,tubeHeight*.027f)
-    canvas.drawCircle(geometry.colonX,centre-tubeHeight*.12f,dot,fill);canvas.drawCircle(geometry.colonX,centre+tubeHeight*.12f,dot,fill)
+    // Build 160: real tubes (glass, mesh, stacked cathodes, neon glow) and two neon lamps as the colon.
+    geometry.tubes.forEachIndexed {i,r-> drawNixieTube(canvas,r,digits[i],ink,!row.delay.cancelled)}
+    val centre=top+height/2
+    drawNeonColon(canvas,geometry.colonX,centre,tubeHeight,if(row.delay.cancelled) alpha(ink,120) else ink)
     val x=left+clockWidth+8f;val available=(left+width-x).coerceAtLeast(1f)
     fun label(value:String,cy:Float,size:Float,color:Int,maxHeight:Float,bold:Boolean) {
         val p=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {this.color=color;textSize=size;typeface=Typeface.create(customTypeface?:Typeface.create("sans-serif-condensed",Typeface.NORMAL),if(bold) Typeface.BOLD else Typeface.NORMAL)}

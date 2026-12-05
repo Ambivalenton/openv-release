@@ -250,32 +250,75 @@ internal fun drawFlapText(c:Canvas,value:String,x:Float,cy:Float,width:Float,siz
 /** Nixie tubes for a clock time: dark glass, the unlit digit stack and one glowing numeral. */
 internal fun drawNixieTime(c:Canvas,value:String,x:Float,cy:Float,height:Float,color:Int) {
     val tube=height*.62f;val gap=height*.08f
-    val p=Paint(Paint.ANTI_ALIAS_FLAG)
-    val tp=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface=Typeface.create(Typeface.SERIF,Typeface.NORMAL);textAlign=Paint.Align.CENTER;textSize=height*.78f
-        style=Paint.Style.STROKE;strokeWidth=max(.8f,height*.045f)
-    }
     var xx=x;val top=cy-height/2f
     value.forEach {ch->
-        if(ch==':') {
-            p.color=color;p.setShadowLayer(height*.08f,0f,0f,color)
-            c.drawCircle(xx+gap,cy-height*.14f,height*.035f,p);c.drawCircle(xx+gap,cy+height*.14f,height*.035f,p)
-            p.clearShadowLayer();xx+=gap*2;return@forEach
-        }
-        // Glass envelope and mesh.
-        p.color=0x28ffd9b0;c.drawRoundRect(xx,top,xx+tube,top+height,tube*.45f,tube*.45f,p)
-        p.color=0x14ffb070;p.strokeWidth=.5f
-        var mx=xx+tube*.2f;while(mx<xx+tube*.85f){c.drawLine(mx,top+height*.12f,mx,top+height*.88f,p);mx+=max(1.5f,tube*.14f)}
-        val baseline=cy-(tp.fontMetrics.ascent+tp.fontMetrics.descent)/2f
-        // The unlit cathodes behind.
-        tp.color=0x1fff9a4a;tp.clearShadowLayer()
-        c.drawText("8",xx+tube/2f,baseline,tp)
-        tp.color=color;tp.setShadowLayer(height*.12f,0f,0f,color)
-        c.drawText(ch.toString(),xx+tube/2f,baseline,tp)
-        tp.clearShadowLayer()
-        if(BoardCellRecorder.recording) BoardCellRecorder.record(c,BoardCellKind.TUBE,xx,top,xx+tube,top+height,technology=BoardDisplayTechnology.NIXIE)
+        if(ch==':') { drawNeonColon(c,xx+gap,cy,height,color);xx+=gap*2;return@forEach }
+        drawNixieTube(c,RectF(xx,top,xx+tube,top+height),ch,color)
         xx+=tube+gap
     }
+}
+
+/** Two small neon lamps between hours and minutes. */
+internal fun drawNeonColon(c:Canvas,x:Float,cy:Float,height:Float,color:Int) {
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color=ColorUtils.setAlphaComponent(color,150);p.maskFilter=BlurMaskFilter(max(.5f,height*.06f),BlurMaskFilter.Blur.NORMAL)
+    c.drawCircle(x,cy-height*.12f,height*.05f,p);c.drawCircle(x,cy+height*.12f,height*.05f,p)
+    p.maskFilter=null;p.color=ColorUtils.blendARGB(color,Color.WHITE,.35f)
+    c.drawCircle(x,cy-height*.12f,height*.026f,p);c.drawCircle(x,cy+height*.12f,height*.026f,p)
+}
+
+/**
+ * Build 160 · one real nixie tube in [r]: a smoky glass cylinder with a domed top on a black socket, the anode mesh in
+ * front, the stacked cathode wires behind, and the numeral [ch] glowing through the neon ([lit] false: a dim glow, as a
+ * cancelled time). Recorded as a tube cell for the transition.
+ */
+internal fun drawNixieTube(c:Canvas,r:RectF,ch:Char,color:Int,lit:Boolean=true) {
+    val height=r.height();val tube=r.width();val l=r.left;val right=r.right;val top=r.top;val cx=r.centerX()
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    val tp=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface=Typeface.create(Typeface.SERIF,Typeface.NORMAL);textAlign=Paint.Align.CENTER
+        textSize=min(height*.64f,tube*1.05f)
+        style=Paint.Style.STROKE;strokeWidth=max(.7f,textSize*.066f);strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
+    }
+    val glassBottom=top+height*.88f
+    val glass=Path().apply {
+        addRoundRect(RectF(l,top,right,glassBottom),floatArrayOf(tube*.5f,tube*.5f,tube*.5f,tube*.5f,tube*.1f,tube*.1f,tube*.1f,tube*.1f),Path.Direction.CW)
+    }
+    // Socket.
+    p.shader=LinearGradient(0f,glassBottom-height*.02f,0f,top+height,0xff1c1814.toInt(),0xff050403.toInt(),Shader.TileMode.CLAMP)
+    c.drawRoundRect(l-tube*.04f,glassBottom-height*.03f,right+tube*.04f,top+height,tube*.08f,tube*.08f,p);p.shader=null
+    // Inside of the tube.
+    p.shader=RadialGradient(cx,r.centerY(),tube*.8f,intArrayOf(ColorUtils.blendARGB(0xff120b07.toInt(),color,if(lit).10f else .03f),0xff0a0705.toInt()),
+        null,Shader.TileMode.CLAMP)
+    c.drawPath(glass,p);p.shader=null
+    c.save();c.clipPath(glass)
+    val baseline=top+height*.44f-(tp.fontMetrics.ascent+tp.fontMetrics.descent)/2f
+    // The stacked cathodes, unlit: thin grey wires one behind the other.
+    tp.color=ColorUtils.setAlphaComponent(0xff9a8a78.toInt(),34)
+    for(d in charArrayOf('0','8','3','6'))c.drawText(d.toString(),cx,baseline,tp)
+    if(ch!=' ') {
+        // The lit numeral: neon glow, the orange discharge and its hotter core.
+        val w0=tp.strokeWidth
+        tp.color=ColorUtils.setAlphaComponent(color,if(lit)170 else 60);tp.maskFilter=BlurMaskFilter(max(.5f,height*.09f),BlurMaskFilter.Blur.NORMAL)
+        tp.strokeWidth=w0*2.2f;c.drawText(ch.toString(),cx,baseline,tp)
+        tp.maskFilter=null;tp.strokeWidth=w0;tp.color=if(lit)color else ColorUtils.blendARGB(0xff3a2c22.toInt(),color,.45f)
+        c.drawText(ch.toString(),cx,baseline,tp)
+        if(lit){tp.strokeWidth=w0*.42f;tp.color=ColorUtils.blendARGB(color,0xfffff1d6.toInt(),.55f);c.drawText(ch.toString(),cx,baseline,tp)}
+        tp.strokeWidth=w0
+    }
+    // The anode mesh in front: a fine honeycomb of diagonal wires.
+    p.color=ColorUtils.setAlphaComponent(0xff201a14.toInt(),85);p.strokeWidth=max(.25f,height*.008f);p.style=Paint.Style.STROKE
+    val step=max(1.4f,tube*.11f)
+    var k=-height;while(k<tube+height){c.drawLine(l+k,top,l+k+height*.6f,glassBottom,p);c.drawLine(l+k+height*.6f,top,l+k,glassBottom,p);k+=step}
+    p.style=Paint.Style.FILL
+    c.restore()
+    // The glass: reflections on the cylinder and its outline.
+    p.shader=LinearGradient(l,0f,right,0f,intArrayOf(0x00ffffff,0x30ffffff,0x06ffffff,0x00ffffff,0x14ffffff,0x00ffffff),
+        floatArrayOf(0f,.14f,.3f,.62f,.84f,1f),Shader.TileMode.CLAMP)
+    c.drawPath(glass,p);p.shader=null
+    p.style=Paint.Style.STROKE;p.strokeWidth=max(.4f,height*.012f);p.color=0x38ffe8d0
+    c.drawPath(glass,p);p.style=Paint.Style.FILL
+    if(BoardCellRecorder.recording) BoardCellRecorder.record(c,BoardCellKind.TUBE,r.left,r.top,r.right,r.bottom,technology=BoardDisplayTechnology.NIXIE)
 }
 
 /** Width the nixie row needs for [value] at [height]. */

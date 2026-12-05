@@ -1,0 +1,4 @@
+• Departure board: pencil with "Edit list" and "Design", switch "Stop list | Nearby", no countdown any more.
+• Stop list redesigned, clear and without colour dots.
+• Six new display types; every board looks like real hardware, "Display" matches the app theme.
+• Calmer, realistic transitions: rows already shown change together, new ones build up.

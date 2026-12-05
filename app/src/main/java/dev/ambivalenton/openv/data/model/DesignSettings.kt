@@ -71,7 +71,7 @@ enum class BoardDesign(private val titleKey: String, private val descriptionKey:
     COLOR_E_PAPER("Farb-E-Paper","Elektronisches Papier mit wenigen kräftigen Druckfarben und feinem Raster"),
     LAMP_MATRIX("Glühlampen-Matrix","Warme Glühlampen hinter Reflektoren wie an alten Bahnhofs- und Stadiontafeln"),
     // Serialized name kept from the original adaptive board; shown as "Display".
-    APP_THEME("Display","Ein echtes Display passend zu deinem App-Theme: hell zu dunklen Designs, dunkel zu hellen, bei Kunst und Retro auch als Gemälde oder Spiel"),
+    APP_THEME("Display","Ein echtes Anzeigegerät passend zu deinem App-Theme, vom Fallblatt bis zur Nixie-Röhre, in den Farben des Themes"),
     APP_INTEGRATED("App-Theme","Fügt sich mit Farben, Formen, Schrift und Motiven nahtlos in dein App-Theme ein");
 
     /** Both follow the active app theme; custom board colours do not apply. */

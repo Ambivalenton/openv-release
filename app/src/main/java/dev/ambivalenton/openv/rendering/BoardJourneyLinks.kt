@@ -11,7 +11,8 @@ import dev.ambivalenton.openv.data.model.BoardDesign
 
 /** Functional row action is shared even by custom theme painters. Never obscures their content. */
 internal fun drawBoardJourneyLinks(canvas:Canvas,model:BoardPresentation,width:Float,layout:BoardLayout,fontScale:Float) {
-    if(layout.journeyLinkHeight<=0 || model.isDesignPreview)return
+    // Dot panels write the link into their own grid.
+    if(layout.journeyLinkHeight<=0 || model.isDesignPreview || dotStyle(model.design)!=null)return
     val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color=model.colors.accent.toInt();textSize=9f*fontScale.coerceIn(1f,2f)
         typeface=Typeface.create(model.typeface ?: model.themeTypeface ?: Typeface.SANS_SERIF,Typeface.NORMAL)

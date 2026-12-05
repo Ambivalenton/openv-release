@@ -111,6 +111,7 @@ internal fun DrawScope.drawBoardTransition(plan: TransitionPlan, old: ImageBitma
             BoardMotion.TELETEXT -> Unit
             BoardMotion.TERMINAL -> drawTyping(unit, local, plan, plate)
             BoardMotion.SLIDE -> drawGlide(unit, old, new, local, plate)
+            BoardMotion.ROLL -> drawRoll(unit, old, new, local, plate)
         }
     }
 }
@@ -292,6 +293,28 @@ private fun DrawScope.drawGlide(u: TransitionUnit, old: ImageBitmap, new: ImageB
         if (plate != null) region(plate, u) else drawRect(Color(u.fill), Offset(u.left.toFloat(), u.top.toFloat()), Size(u.width.toFloat(), u.height.toFloat()))
         part(old, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + p.oldShift, u.width.toFloat(), u.height.toFloat(), p.oldAlpha)
         part(new, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + p.newShift, u.width.toFloat(), u.height.toFloat(), p.newAlpha)
+    }
+}
+
+/**
+ * Build 160 · a rollsign winds its film: the old text runs up out of the window, blank film and the new text follow,
+ * the motor slows down and stops on the mark. While the film runs fast its print blurs along the motion.
+ */
+private fun DrawScope.drawRoll(u: TransitionUnit, old: ImageBitmap, new: ImageBitmap, local: Float, plate: ImageBitmap?) {
+    val height = u.height.toFloat()
+    val travel = height * (1f + ROLL_GAP)
+    val p = local / u.duration
+    val at = rollPosition(p, travel, height)
+    val speed = abs(rollPosition(p + .012f, travel, height) - at)
+    clipRect(u.left.toFloat(), u.top.toFloat(), u.right.toFloat(), u.bottom.toFloat()) {
+        if (plate != null) region(plate, u) else drawRect(Color(u.fill), Offset(u.left.toFloat(), u.top.toFloat()), Size(u.width.toFloat(), height))
+        val copies = if (speed > 2f) 3 else 1
+        for (k in 0 until copies) {
+            val d = at + (k - (copies - 1) / 2f) * speed * .5f
+            val alpha = 1f / copies + if (k == copies / 2) .12f else 0f
+            part(old, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top - d, u.width.toFloat(), height, alpha.coerceAtMost(1f))
+            part(new, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + travel - d, u.width.toFloat(), height, alpha.coerceAtMost(1f))
+        }
     }
 }
 

@@ -1,0 +1,4 @@
+• Anzeigetafel: Stift mit „Liste bearbeiten“ und „Design“, Schalter „Haltestellen-Liste | In der Nähe“, kein Countdown mehr.
+• Haltestellen-Liste neu und übersichtlich, ohne Farbkreise.
+• Sechs neue Anzeigetypen; alle Tafeln sehen aus wie echte Geräte, „Display“ passt zum App-Theme.
+• Ruhigere, echte Übergänge: bestehende Zeilen wechseln gemeinsam, neue bauen sich auf.

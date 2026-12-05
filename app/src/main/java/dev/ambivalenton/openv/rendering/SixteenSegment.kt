@@ -5,6 +5,7 @@ package dev.ambivalenton.openv.rendering
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import androidx.core.graphics.ColorUtils
 import dev.ambivalenton.openv.data.model.BoardDisplayTechnology
 
@@ -46,8 +47,9 @@ internal object SixteenSegment {
     fun mask(ch: Char): Int = glyphs[ch] ?: 0
 
     /** Characters are this much wider than tall: a cell of [height] is [ADVANCE] × height wide (gap included). */
-    const val ADVANCE = .62f
-    private const val NARROW = .26f
+    const val ADVANCE = .7f
+    private const val NARROW = .3f
+    private const val SLANT = .08f
 
     fun advance(ch: Char, height: Float) = height * if (ch == ':' || ch == '.' || ch == ',') NARROW else ADVANCE
     fun width(text: String, height: Float) = normalize(text).sumOf { advance(it, height).toDouble() }.toFloat()
@@ -55,7 +57,8 @@ internal object SixteenSegment {
     /** At most the characters that fit into [width], with an ellipsis-like ".." when cut. */
     fun fit(text: String, height: Float, width: Float): String {
         val shown = normalize(text)
-        if (width(shown, height) <= width) return shown
+        // A little tolerance: a field sized for exactly this text must not lose its last character to rounding.
+        if (width(shown, height) <= width + height * .05f) return shown
         var used = height * NARROW * 2
         val out = StringBuilder()
         for (ch in shown) {
@@ -67,53 +70,65 @@ internal object SixteenSegment {
     }
 
     /**
-     * Draws [text] from [x], the characters [height] tall from [top], slanted like most such displays. Returns the
-     * width used. Unlit segments glow faintly, lit ones bloom; each character is recorded as a segment cell.
+     * Draws [text] from [x], the characters [height] tall from [top], slightly slanted like most such displays. Returns
+     * the width used. Segments are the real bar shapes (pointed ends, a small gap between them); unlit ones stay barely
+     * visible behind the filter, lit ones bloom. Each character is recorded as a segment cell.
      */
     fun draw(c: Canvas, text: String, x: Float, top: Float, height: Float, width: Float, color: Int, background: Int): Float {
         val shown = fit(text, height, width)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-        val t = height * .085f
-        p.strokeWidth = t
-        val slant = .1f
-        val off = ColorUtils.blendARGB(background, color, .10f)
+        val t = height * .1f
+        val off = ColorUtils.blendARGB(background, color, .075f)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = ColorUtils.setAlphaComponent(color, 110); maskFilter = BlurMaskFilter(t * 1.4f, BlurMaskFilter.Blur.NORMAL) }
+        val lit = Path(); val dark = Path()
         var cx = x
-        val glow = Paint(p).apply { this.color = ColorUtils.setAlphaComponent(color, 120); maskFilter = BlurMaskFilter(t * 1.6f, BlurMaskFilter.Blur.NORMAL) }
         for (ch in shown) {
             val adv = advance(ch, height)
+            val y0 = top + t * .5f; val y1 = top + height - t * .5f; val ym = (y0 + y1) / 2f
+            fun sx(px: Float, py: Float) = px + (ym - py) * SLANT
             if (ch == ':' || ch == '.' || ch == ',') {
-                val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-                val dx = cx + adv / 2
-                if (ch == ':') { c.drawCircle(dx + slant * height * .2f, top + height * .32f, t * .7f, dot); c.drawCircle(dx - slant * height * .2f, top + height * .74f, t * .7f, dot) }
-                else c.drawCircle(dx - slant * height * .5f, top + height - t * .6f, t * .7f, dot)
+                val dx = cx + adv / 2f
+                val r = t * .62f
+                if (ch == ':') { lit.addCircle(sx(dx, top + height * .34f), top + height * .34f, r, Path.Direction.CW); lit.addCircle(sx(dx, top + height * .7f), top + height * .7f, r, Path.Direction.CW) }
+                else lit.addCircle(sx(dx, y1), y1, r, Path.Direction.CW)
                 cx += adv; continue
             }
             val m = mask(ch)
-            val w = height * .46f
-            val x0 = cx + t; val x1 = x0 + w; val xm = (x0 + x1) / 2
-            val y0 = top + t * .7f; val y1 = top + height - t * .7f; val ym = (y0 + y1) / 2
-            fun sx(px: Float, py: Float) = px + (ym - py) * slant
-            val gap = t * .9f
-            fun seg(index: Int, ax: Float, ay: Float, bx: Float, by: Float) {
-                val len = kotlin.math.hypot(bx - ax, by - ay).coerceAtLeast(.01f)
-                val ux = (bx - ax) / len * gap; val uy = (by - ay) / len * gap
-                val sxa = sx(ax + ux, ay + uy); val sya = ay + uy; val sxb = sx(bx - ux, by - uy); val syb = by - uy
-                val on = m and (1 shl index) != 0
-                if (on) c.drawLine(sxa, sya, sxb, syb, glow)
-                p.color = if (on) color else off
-                c.drawLine(sxa, sya, sxb, syb, p)
+            val cw = height * .5f
+            val x0 = cx + t * .5f + height * .06f; val x1 = x0 + cw - t; val xm = (x0 + x1) / 2f
+            val g = t * .22f; val h2 = t / 2f
+            fun target(index: Int) = if (m and (1 shl index) != 0) lit else dark
+            fun poly(path: Path, vararg pts: Float) {
+                path.moveTo(sx(pts[0], pts[1]), pts[1])
+                var k = 2; while (k < pts.size) { path.lineTo(sx(pts[k], pts[k + 1]), pts[k + 1]); k += 2 }
+                path.close()
             }
-            seg(0, x0, y0, xm, y0); seg(1, xm, y0, x1, y0)
-            seg(2, x1, y0, x1, ym); seg(3, x1, ym, x1, y1)
-            seg(4, xm, y1, x1, y1); seg(5, x0, y1, xm, y1)
-            seg(6, x0, ym, x0, y1); seg(7, x0, y0, x0, ym)
-            seg(8, x0, ym, xm, ym); seg(9, xm, ym, x1, ym)
-            seg(10, x0, y0, xm, ym); seg(11, xm, y0, xm, ym); seg(12, x1, y0, xm, ym)
-            seg(13, x1, y1, xm, ym); seg(14, xm, ym, xm, y1); seg(15, x0, y1, xm, ym)
+            fun horizontal(index: Int, a: Float, b: Float, y: Float) = poly(target(index),
+                a + g, y, a + g + h2, y - h2, b - g - h2, y - h2, b - g, y, b - g - h2, y + h2, a + g + h2, y + h2)
+            fun vertical(index: Int, xx: Float, a: Float, b: Float) = poly(target(index),
+                xx, a + g, xx + h2, a + g + h2, xx + h2, b - g - h2, xx, b - g, xx - h2, b - g - h2, xx - h2, a + g + h2)
+            fun diagonal(index: Int, ax: Float, ay: Float, bx: Float, by: Float) {
+                // A slim bar between two corners, kept clear of the frame and the middle.
+                val dx = bx - ax; val dy = by - ay; val len = kotlin.math.hypot(dx, dy)
+                val ux = dx / len; val uy = dy / len; val nx = -uy * t * .36f; val ny = ux * t * .36f
+                val sa = t * .95f; val sb = t * .75f
+                val px = ax + ux * sa; val py = ay + uy * sa; val qx = bx - ux * sb; val qy = by - uy * sb
+                poly(target(index), px + nx, py + ny, qx + nx, qy + ny, qx - nx, qy - ny, px - nx, py - ny)
+            }
+            horizontal(0, x0, xm, y0); horizontal(1, xm, x1, y0)
+            vertical(2, x1, y0, ym); vertical(3, x1, ym, y1)
+            horizontal(4, xm, x1, y1); horizontal(5, x0, xm, y1)
+            vertical(6, x0, ym, y1); vertical(7, x0, y0, ym)
+            horizontal(8, x0, xm, ym); horizontal(9, xm, x1, ym)
+            diagonal(10, x0, y0, xm, ym); vertical(11, xm, y0, ym); diagonal(12, x1, y0, xm, ym)
+            diagonal(13, x1, y1, xm, ym); vertical(14, xm, ym, y1); diagonal(15, x0, y1, xm, ym)
             if (BoardCellRecorder.recording && ch != ' ')
                 BoardCellRecorder.record(c, BoardCellKind.SEGMENT, cx, top, cx + adv, top + height, glyph = ch, technology = BoardDisplayTechnology.SEGMENT_LED)
             cx += adv
         }
+        fill.color = off; c.drawPath(dark, fill)
+        c.drawPath(lit, glow)
+        fill.color = color; c.drawPath(lit, fill)
         return cx - x
     }
 }

@@ -73,6 +73,9 @@ private val themeDisplays: Map<AppTheme, BoardDesign> = listOf(
     themes(BoardDesign.FLIP_DOT, AppTheme.BAUHAUS), themes(BoardDesign.SIXTEEN_SEGMENT, AppTheme.INDUSTRIAL),
     // Café
     themes(BoardDesign.NIXIE, AppTheme.CAFE_ESPRESSO, AppTheme.CAFE_CACAO), themes(BoardDesign.LAMP_MATRIX, AppTheme.CAFE_RAMEN),
+    // Shop displays: e-paper price labels, the till's LCD, the plasma menu screen and the order number sign.
+    themes(BoardDesign.COLOR_E_PAPER, AppTheme.CAFE_PATISSERIE), themes(BoardDesign.RETRO_LCD, AppTheme.CAFE_PISTACHIO),
+    themes(BoardDesign.PLASMA, AppTheme.CAFE_HIBISCUS), themes(BoardDesign.SIXTEEN_SEGMENT, AppTheme.CAFE_UDON),
     // City
     themes(BoardDesign.RGB_LED, AppTheme.CYBERPUNK_NEON, AppTheme.NEON_ORIGAMI), themes(BoardDesign.SEVEN_SEGMENT, AppTheme.COPPER_CIRCUIT),
     themes(BoardDesign.PLASMA, AppTheme.ORBIT_ATLAS), themes(BoardDesign.VFD, AppTheme.SOLAR_MAP),

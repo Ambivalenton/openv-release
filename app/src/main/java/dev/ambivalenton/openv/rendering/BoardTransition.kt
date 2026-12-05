@@ -18,7 +18,7 @@ import kotlin.math.*
  * a CRT beam writes, teletext builds up line by line, a terminal types and modern screens let the
  * rows glide in on a spring.
  */
-enum class BoardMotion { FLAP, SEGMENT, VFD, LCD, NIXIE, LED_ROLL, FLIP_DOT, E_INK, CRT, TELETEXT, TERMINAL, SLIDE }
+enum class BoardMotion { FLAP, SEGMENT, VFD, LCD, NIXIE, LED_ROLL, FLIP_DOT, E_INK, CRT, TELETEXT, TERMINAL, SLIDE, ROLL }
 
 /** The motion of a whole board, from its design or the display technology of its theme. */
 fun boardMotion(model: BoardPresentation): BoardMotion = when (model.design) {
@@ -34,10 +34,12 @@ fun boardMotion(model: BoardPresentation): BoardMotion = when (model.design) {
     BoardDesign.DOS -> BoardMotion.TERMINAL
     // Build 160: vacuum fluorescent and lamp cells fade (filament and gas glow), 16 segments switch, LED and plasma
     // step, colour e-paper flashes.
-    BoardDesign.VFD, BoardDesign.LAMP_MATRIX -> BoardMotion.VFD
+    BoardDesign.VFD, BoardDesign.LAMP_MATRIX, BoardDesign.PLASMA -> BoardMotion.VFD
     BoardDesign.SIXTEEN_SEGMENT -> BoardMotion.SEGMENT
-    BoardDesign.PLASMA, BoardDesign.RGB_LED -> BoardMotion.LED_ROLL
+    BoardDesign.RGB_LED -> BoardMotion.LED_ROLL
     BoardDesign.COLOR_E_PAPER -> BoardMotion.E_INK
+    // A rollsign winds its film until the next destination stands in the window.
+    BoardDesign.TRAM_ROLLSIGN -> BoardMotion.ROLL
     BoardDesign.APP_THEME -> boardMotion(model.resolvedDisplay())
     else -> BoardMotion.SLIDE
 }
@@ -48,7 +50,8 @@ fun technologyMotion(technology: BoardDisplayTechnology): BoardMotion = when (te
     BoardDisplayTechnology.VFD, BoardDisplayTechnology.LAMP -> BoardMotion.VFD
     BoardDisplayTechnology.REFLECTIVE_LCD, BoardDisplayTechnology.TFT_LCD -> BoardMotion.LCD
     BoardDisplayTechnology.NIXIE -> BoardMotion.NIXIE
-    BoardDisplayTechnology.LED_MATRIX, BoardDisplayTechnology.PLASMA -> BoardMotion.LED_ROLL
+    BoardDisplayTechnology.LED_MATRIX -> BoardMotion.LED_ROLL
+    BoardDisplayTechnology.PLASMA -> BoardMotion.VFD
     BoardDisplayTechnology.FLIP_DOT -> BoardMotion.FLIP_DOT
     BoardDisplayTechnology.E_INK -> BoardMotion.E_INK
     BoardDisplayTechnology.MONO_CRT, BoardDisplayTechnology.COLOR_CRT -> BoardMotion.CRT
@@ -197,11 +200,13 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
                 val motion = when (cell.technology) {
                     BoardDisplayTechnology.FLIP_DOT -> BoardMotion.FLIP_DOT
                     // Build 160: phosphor dots and bulbs do not scroll; they dim and glow up in place.
-                    BoardDisplayTechnology.VFD, BoardDisplayTechnology.LAMP -> BoardMotion.VFD
+                    BoardDisplayTechnology.VFD, BoardDisplayTechnology.LAMP, BoardDisplayTechnology.PLASMA -> BoardMotion.VFD
+                    // Liquid crystal turns slowly: the pixels darken and clear in place.
+                    BoardDisplayTechnology.REFLECTIVE_LCD, BoardDisplayTechnology.TFT_LCD -> BoardMotion.LCD
                     else -> BoardMotion.LED_ROLL
                 }
                 val pitch = cell.pitch.coerceAtLeast(1f)
-                if (motion == BoardMotion.VFD) {
+                if (motion == BoardMotion.VFD || motion == BoardMotion.LCD) {
                     units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, l / w * 90f + jitter * 30f),
                         motionMillis(motion) * if (cell.technology == BoardDisplayTechnology.LAMP) 1.5f else 1f)
                 } else if (motion == BoardMotion.FLIP_DOT) {
@@ -217,7 +222,12 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
                 }
             }
             BoardCellKind.SEGMENT, BoardCellKind.TUBE -> {
-                val motion = if (cell.kind == BoardCellKind.TUBE) BoardMotion.NIXIE else BoardMotion.SEGMENT
+                val motion = when {
+                    cell.kind == BoardCellKind.TUBE -> BoardMotion.NIXIE
+                    // Liquid-crystal digits fade slowly; LED and 16-segment digits switch.
+                    cell.technology == BoardDisplayTechnology.REFLECTIVE_LCD || cell.technology == BoardDisplayTechnology.TFT_LCD -> BoardMotion.LCD
+                    else -> BoardMotion.SEGMENT
+                }
                 units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, l / w * 90f + jitter * 30f), motionMillis(motion))
             }
         }
@@ -264,10 +274,31 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
     }
     val dark = ColorUtils.calculateLuminance(new.background) < .5
     val needsCommon = planned.any { it.motion in setOf(BoardMotion.SEGMENT, BoardMotion.VFD, BoardMotion.LCD, BoardMotion.NIXIE) }
-    val plated = planned.filter { it.motion == BoardMotion.SLIDE || it.motion == BoardMotion.TERMINAL }
+    val plated = planned.filter { it.motion == BoardMotion.SLIDE || it.motion == BoardMotion.TERMINAL || it.motion == BoardMotion.ROLL }
     return TransitionPlan(planned, planned.maxOf { it.start + it.duration }, if (needsCommon) commonPicture(old.bitmap, new.bitmap, dark) else null,
         dark, new.ink, new.background, if (plated.isEmpty()) null else cleanPlate(new.bitmap, plated))
 }
+
+/**
+ * Build 160 · position of a rollsign's film at progress [p] (pure, unit-tested): the motor starts quickly, runs, slows
+ * down to the mark and settles back a little. Returns the distance wound so far (0 to [travel]).
+ */
+internal fun rollPosition(p: Float, travel: Float, height: Float): Float {
+    val x = p.coerceIn(0f, 1f)
+    // Speed rises over the first 15 %, stays, and falls from 55 % on; the position is its integral.
+    val a = .15f; val b = .55f
+    val total = a / 2f + (b - a) + (1f - b) / 2f
+    val run = when {
+        x < a -> x * x / (2f * a)
+        x < b -> a / 2f + (x - a)
+        else -> { val r = (1f - x) / (1f - b); a / 2f + (b - a) + (1f - b) / 2f * (1f - r * r) }
+    } / total
+    val settle = if (x in .82f..1f) kotlin.math.sin(PI.toFloat() * (x - .82f) / .18f) * height * .05f else 0f
+    return travel * run + settle
+}
+
+/** Blank film between two destinations on a roll, as part of the window's height. */
+internal const val ROLL_GAP = .4f
 
 /** Build 160: a new row waits until the others have begun to change, then the new rows follow one after another. */
 internal const val ARRIVE_DELAY_MILLIS = 220f
@@ -319,6 +350,7 @@ internal fun motionMillis(motion: BoardMotion): Float = when (motion) {
     BoardMotion.CRT -> 300f
     BoardMotion.TELETEXT -> 1f
     BoardMotion.SLIDE -> 560f
+    BoardMotion.ROLL -> 980f
     else -> 300f
 }
 
