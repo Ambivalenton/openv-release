@@ -167,6 +167,9 @@ private object DotSprites {
 internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, val cols: Int, val rows: Int, val pitch: Float,
     private val base: Int, private val background: Int) {
     private val cells = IntArray(cols * rows)
+    /** Build 161: texts that do not fit, kept for the ticker while its plate is drawn (they stay dark on the plate). */
+    private class Running(val value: String, val col: Int, val row: Int, val span: Int, val color: Int)
+    private val running = ArrayList<Running>()
 
     fun col(x: Float) = ((x - left) / pitch).roundToInt().coerceIn(0, cols)
     fun row(y: Float) = ((y - top) / pitch).roundToInt().coerceIn(0, rows)
@@ -185,6 +188,7 @@ internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, va
         if (shown.isEmpty()) return 0
         val (w, bits) = MatrixFont.mask(shown)
         val start = when (align) { HardwareText.END -> col + span - w; HardwareText.CENTER -> col + (span - w) / 2; else -> col }
+        if (color != 0 && BoardTickerRecorder.active && shown != value.trim()) { running += Running(value.trim(), col, row, span, color); return w }
         for (r in 0 until MatrixFont.ROWS) for (k in 0 until w) if (bits[r * w + k]) set(start + k, row + r, color)
         return w
     }
@@ -204,17 +208,19 @@ internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, va
             technology = style.technology)
     }
 
-    fun draw(c: Canvas, scale: Float, skip: List<RectF> = emptyList()) {
+    fun draw(c: Canvas, scale: Float, skip: List<RectF> = emptyList(), unlit: Boolean = true) {
         val res = DotSprites.resolution(pitch * scale)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         // Every cell of the panel, unlit, as one tiled pattern exactly on the grid.
-        val tile = DotSprites.get(style, res, base, DotSprites.UNLIT, background)
-        p.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-            setLocalMatrix(Matrix().apply { setScale(pitch / res, pitch / res); postTranslate(left, top) })
+        if (unlit) {
+            val tile = DotSprites.get(style, res, base, DotSprites.UNLIT, background)
+            p.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+                setLocalMatrix(Matrix().apply { setScale(pitch / res, pitch / res); postTranslate(left, top) })
+            }
         }
         c.save()
         skip.forEach { @Suppress("DEPRECATION") c.clipRect(it, Region.Op.DIFFERENCE) }
-        c.drawRect(left, top, left + cols * pitch, top + rows * pitch, p)
+        if (unlit) c.drawRect(left, top, left + cols * pitch, top + rows * pitch, p)
         p.shader = null
         val glow = style != DotStyle.DISC && style != DotStyle.LCD
         val dst = RectF()
@@ -231,6 +237,18 @@ internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, va
             c.drawBitmap(DotSprites.get(style, res, color, DotSprites.LIT, background), null, dst, p)
         }
         c.restore()
+        // Build 161: each text that does not fit runs through its field one dot column at a time, at the pace of the
+        // technology (mechanical discs slowly, LEDs briskly).
+        for (t in running) {
+            val (w, bits) = MatrixFont.mask(t.value)
+            val gap = MatrixFont.width("   ") + 2
+            BoardTickerRecorder.field(c, x(t.col), y(t.row) - pitch * .5f, x(t.col + t.span), y(t.row + MatrixFont.ROWS) + pitch * .5f,
+                w * pitch, gap * pitch, TickerMotion.COLUMN, pitch, pitch * tickerColumns(style)) { sc, sx ->
+                val strip = DotPanel(style, sx, y(t.row), w, MatrixFont.ROWS, pitch, base, background)
+                for (r in 0 until MatrixFont.ROWS) for (k in 0 until w) if (bits[r * w + k]) strip.set(k, r, t.color)
+                strip.draw(sc, scale, unlit = false)
+            }
+        }
     }
 }
 
@@ -283,13 +301,32 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     val disc = style == DotStyle.DISC
     val digits = m.design == BoardDesign.SEVEN_SEGMENT || m.design == BoardDesign.RETRO_LCD
     val lcd = style == DotStyle.LCD
-    // Coarse cells (bulbs, flip discs) carry one text line per departure, the others two.
+    // Coarse cells (bulbs, flip discs) carry one text line per departure where the band is low, the others two.
     val coarse = style == DotStyle.BULB || style == DotStyle.DISC
-    val oneLine = coarse || l.singleLine || m.isDesignPreview
-    val lines = when { oneLine -> 1; l.narrow -> 3; else -> 2 }
     val rh = l.rowHeight - l.journeyLinkHeight
-    val cellsPerRow = when (lines) { 1 -> if (coarse && !l.singleLine && !m.isDesignPreview) 12.5f else 11f; 2 -> 21f; else -> 31f }
-    val pitch = (rh / cellsPerRow).coerceAtLeast(.9f)
+    val shownRows = m.rows.take(l.rows)
+    val block = rgb || style == DotStyle.GAS
+    // Build 161: the grid is as fine as the width needs to show a destination of about sixteen characters (with the
+    // line, the delay and the time beside it); before, the row height alone set it, so on a phone with large type a
+    // lamp or flip-dot board had room for five letters. Where two text lines fit at almost the same size, two it is.
+    val lineNeed = ((shownRows.maxOfOrNull { MatrixFont.width(it.lineName) } ?: MatrixFont.width("RE42")) + if (block) 4 else 1)
+        .coerceIn(MatrixFont.width("S1") + 1, MatrixFont.width("TB216") + 4)
+    val clockNeed = if (digits) ceil(DIGIT_MODULE_CELLS * 2.84f).toInt() + 4 else MatrixFont.width("00:00") + 1
+    val delayNeed = if (shownRows.any { (it.delay.minutes ?: 0) > 0 } && !digits) MatrixFont.width("+12") + 3 else 0
+    val destNeed = MatrixFont.width(READABLE_DESTINATION)
+    val inner = (w - 2 * l.padding - 4f).coerceAtLeast(20f)
+    fun widthPitch(lines: Int) = inner / (lineNeed + 3 + destNeed + 3 + clockNeed + if (lines == 1) delayNeed else 0)
+    val onlyOne = l.singleLine || m.isDesignPreview
+    val single = (if (coarse && !onlyOne) rh / 12.5f else rh / 11f).let { min(it, widthPitch(1)) }
+    val double = min(rh / 21f, widthPitch(2))
+    val lines = when {
+        onlyOne -> 1
+        l.narrow -> 3
+        coarse -> if (double >= single * .85f) 2 else 1
+        else -> 2
+    }
+    val pitch = when (lines) { 1 -> single; 2 -> double; else -> rh / 31f }.coerceAtLeast(.9f)
+    val cellsPerRow = rh / pitch
     drawDotHousing(c, style, w, h, bg, signal)
     val edge = max(2f, l.padding * .45f)
     val cols = floor((w - 2 * edge) / pitch).toInt().coerceAtLeast(4)
@@ -318,11 +355,16 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
         panel.record(c, row, MatrixFont.ROWS)
     }
     val span = lastCol - firstCol
-    val lineCols = min(30, span / 4)
+    val lineCols = min(span / 4, lineNeed)
     shown.forEachIndexed { index, row ->
         val y = l.padding + l.header + index * l.rowHeight
         val bandTop = panel.row(y)
-        val first = bandTop + if (lines == 1) ((cellsPerRow - MatrixFont.ROWS) / 2f).roundToInt() else 1
+        // The text lines stand in the middle of their band (a finer grid than the band leaves room above and below).
+        val first = bandTop + when (lines) {
+            1 -> ((cellsPerRow - MatrixFont.ROWS) / 2f).roundToInt()
+            2 -> ((cellsPerRow - 19f) / 2f).roundToInt().coerceAtLeast(1)
+            else -> 1
+        }
         val off = row.delay.cancelled
         val clock = clockTime(row.time)
         val delay = row.delay.minutes?.takeIf { it > 0 && !off }?.let { "+$it" }
@@ -348,10 +390,12 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
                 // Times: segment digits on 7-segment and LCD boards, dot characters elsewhere.
                 val timeText = if (off) tr("Fällt aus") else clock
                 val timeCols = if (digits && !off) {
-                    val height = if (lines == 1) pitch * (MatrixFont.ROWS + 1) else pitch * 19f
+                    val height = if (lines == 1) pitch * (MatrixFont.ROWS + 1) else pitch * DIGIT_MODULE_CELLS
                     val width = height * 2.84f + pitch * 2
                     val right = panel.x(lastCol)
-                    val box = RectF(right - width, panel.y(bandTop) + pitch * .5f, right, panel.y(bandTop) + pitch * .5f + height)
+                    // The module stands centred on the row's text (one line: on it; two lines: between them).
+                    val middle = panel.y(first) + pitch * (if (lines == 1) MatrixFont.ROWS else 19) / 2f
+                    val box = RectF(right - width, middle - height / 2f, right, middle + height / 2f)
                     digitModules += box
                     drawDigitModule(c, clock, box, signal, bg, lcd)
                     ceil(width / pitch).toInt() + 2
@@ -364,7 +408,9 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
                 val used = panel.text(row.destination, destCol, first, destSpan, ink)
                 if (!(digits && !off)) panel.text(timeText, lastCol - timeCols, first, timeCols, if (off) cancelled else signal, HardwareText.END)
                 if (lines == 2) {
-                    platform?.let { panel.text(it, destCol, first + 10, destSpan, dim) }
+                    // Build 161: beside a digit module the delay ends the second line, so the platform stops before it.
+                    val delayRoom = if (digits && delay != null) panel.width(delay) + 3 else 0
+                    platform?.let { panel.text(it, destCol, first + 10, destSpan - delayRoom, dim) }
                     delay?.let {
                         if (digits) panel.text(it, destCol + destSpan - panel.width(it), first + 10, panel.width(it) + 1, late, HardwareText.END)
                         else panel.text(it, lastCol - timeCols, first + 10, timeCols, late, HardwareText.END)
@@ -398,8 +444,15 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     // LED digit modules sit in their own window; liquid-crystal digits are part of the same glass.
     panel.draw(c, c.width / w, if (lcd) emptyList() else digitModules)
     drawDotGlass(c, style, w, h, signal)
+    BoardTickerRecorder.glass(c) { drawDotGlass(it, style, w, h, signal) }
     return true
 }
+
+/** Height of a digit module beside two text lines, in cells (the text's capitals are seven). */
+private const val DIGIT_MODULE_CELLS = 15f
+
+/** A destination the board should show without shortening on any phone (sixteen characters of the matrix font). */
+private const val READABLE_DESTINATION = "Haltern am See B"
 
 /** A digit module (7-segment LED or LCD) set into the panel, recorded for the segment transition. */
 private fun drawDigitModule(c: Canvas, value: String, box: RectF, color: Int, background: Int, lcd: Boolean) {

@@ -252,3 +252,22 @@ internal fun OverviewStoryBox(modifier: Modifier = Modifier, content: @Composabl
 
 private fun storyInk(accent: Color, ground: Color): Color =
     Color(readableForeground(accent.toArgb().toLong() and 0xffffffffL, ground.toArgb().toLong() and 0xffffffffL, minimum = 5.2))
+
+/** Build 161 · the colours a sentence marks places and times with. */
+internal data class OverviewAccents(val accent: Color, val muted: Color, val origin: Color, val originMuted: Color)
+
+/**
+ * Build 161 · the marks of the text view: each favourite in its colours, all in the theme's accent, or black and white
+ * (the text colour; places and times then stand out by weight and their capsules alone) (pure, unit-tested).
+ */
+internal fun overviewAccents(highlight: OverviewHighlight, own: OverviewAccents, primary: Color, ink: Color): OverviewAccents = when (highlight) {
+    OverviewHighlight.COLOR -> own
+    OverviewHighlight.ACCENT -> OverviewAccents(primary, primary.copy(alpha = .82f), primary, primary.copy(alpha = .82f))
+    OverviewHighlight.MONO -> OverviewAccents(ink, ink, ink, ink)
+}
+
+/** Build 161 · the text view's style on top of [base]: its own font ([family], null keeps the app's) and alignment. */
+internal fun TextStyle.overviewText(style: OverviewTextStyle, family: androidx.compose.ui.text.font.FontFamily?): TextStyle = copy(
+    fontFamily = family ?: fontFamily,
+    textAlign = if (style.centered) androidx.compose.ui.text.style.TextAlign.Center else textAlign,
+)

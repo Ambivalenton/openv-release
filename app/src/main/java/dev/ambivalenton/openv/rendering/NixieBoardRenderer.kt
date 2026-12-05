@@ -22,7 +22,7 @@ fun drawNixieDepartureRow(canvas:Canvas,row:Departure,left:Float,top:Float,width
     colors:BoardColors,fontScale:Float,compact:Boolean,customTypeface:Typeface?=null) {
     val ink=colors.foreground.toInt();val accent=colors.accent.toInt()
     fun alpha(c:Int,a:Int)=(c and 0xffffff) or (a.coerceIn(0,255) shl 24)
-    val clockWidth=minOf(maxOf(68f,height*1.8f),width*.42f)
+    val clockWidth=minOf(maxOf(68f,height*1.8f),width*.36f)
     val tubeHeight=(height-6).coerceIn(8f,48f*fontScale.coerceIn(1f,2f))
     val geometry=nixieClockLayout(left,top+(height-tubeHeight)/2,clockWidth,tubeHeight)
     val digits=clockTime(row.time).filter {it.isDigit()}.takeLast(4).padStart(4,'0')
@@ -43,7 +43,8 @@ fun drawNixieDepartureRow(canvas:Canvas,row:Departure,left:Float,top:Float,width
     // Operational status precedes the ellipsized destination, including in small widgets.
     if(compact) label(listOf(row.lineName,status,row.destination).filter {it.isNotBlank()}.joinToString(" · "),centre,11*fontScale,accent,height-3,true)
     else {
-        label(listOf(row.lineName,status).filter {it.isNotBlank()}.joinToString(" · "),top+height*.31f,12*fontScale,accent,height*.4f,true)
-        label(row.destination,top+height*.73f,10*fontScale,ink,height*.4f,false)
+        // Build 161: the destination is the larger of the two lines (it was 10 sp beside 12 sp, hard to read on a phone).
+        label(listOf(row.lineName,status).filter {it.isNotBlank()}.joinToString(" · "),top+height*.29f,11.5f*fontScale,accent,height*.38f,true)
+        label(row.destination,top+height*.71f,13.5f*fontScale,ink,height*.46f,false)
     }
 }

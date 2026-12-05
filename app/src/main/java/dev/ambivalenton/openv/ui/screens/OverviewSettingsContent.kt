@@ -43,54 +43,12 @@ internal fun OverviewSentenceSettings(
     onChange: ((OverviewSettings) -> OverviewSettings) -> Unit,
 ) {
     dev.ambivalenton.openv.ui.components.OverviewPresentationSettings(settings,onChange)
-    OverviewSentenceFields(settings,onChange)
+    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange)
 }
 
-@Composable internal fun OverviewSentenceFields(settings:OverviewSettings,onChange:((OverviewSettings)->OverviewSettings)->Unit){
-    @Composable
-    fun Field(
-        label: String,
-        checked: Boolean,
-        change: (OverviewSettings, Boolean) -> OverviewSettings,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                checked,
-                role = Role.Checkbox,
-            ) { value ->
-                onChange { change(it, value) }
-            },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked, null)
-            Spacer(Modifier.width(12.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-    Field(tr("Abfahrtszeit"), settings.showDepartureTime) { s, v -> s.copy(showDepartureTime = v) }
-    Field(tr("Ankunftszeit"), settings.showArrivalTime) { s, v -> s.copy(showArrivalTime = v) }
-    Field(tr("Starthaltestelle"), settings.showOriginStop) { s, v -> s.copy(showOriginStop = v) }
-    Field(tr("Name des Favoriten oder Ziels"), settings.showDestination) { s, v ->
-        s.copy(showDestination = v)
-    }
-    Field(tr("Gesamtdauer"), settings.showDuration) { s, v -> s.copy(showDuration = v) }
-    Field(tr("Wartezeit beim Umsteigen"), settings.showWaitTimes) { s, v -> s.copy(showWaitTimes = v) }
-    Field(tr("Fußwege"), settings.showWalks) { s, v -> s.copy(showWalks = v) }
-    Field(tr("Anzahl Umstiege"), settings.showTransfers) { s, v -> s.copy(showTransfers = v) }
-    Field(tr("Verkehrsmittel"), settings.showTransport) { s, v ->
-        s.copy(showTransport = v)
-    }
-    Field(tr("Liniennamen / Liniennummern"), settings.showLineNames) { s, v -> s.copy(showLineNames = v) }
-    Field(tr("Gleis- / Bussteig-Angaben"), settings.showPlatforms) { s, v -> s.copy(showPlatforms = v) }
-    Field(tr("Wetter bei der Ankunft"), settings.showWeather) { s, v -> s.copy(showWeather = v) }
-    // Build 122: the privacy note sits at the switch and appears the moment the weather is switched on.
-    dev.ambivalenton.openv.ui.components.CalmVisibility(settings.showWeather,
-        enter=androidx.compose.animation.fadeIn()+androidx.compose.animation.expandVertically(),
-        exit=androidx.compose.animation.fadeOut()+androidx.compose.animation.shrinkVertically()) {
-        Text(tr("Zeigt das Wetter am Ziel. Dafür erhält Open-Meteo den Zielort. Ohne Wetterdaten bleibt die Verbindung sichtbar."),
-            Modifier.padding(bottom=6.dp).testTag("weather-privacy-note"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+/** Build 161: the details the overview shows – now pills in a frame ([OverviewDetailChooser]). */
+@Composable internal fun OverviewSentenceFields(settings:OverviewSettings,onChange:((OverviewSettings)->OverviewSettings)->Unit)=
+    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange)
 
 @Composable
 internal fun OverviewRoutingSettings(settings: OverviewSettings,onChange: ((OverviewSettings)->OverviewSettings)->Unit) {

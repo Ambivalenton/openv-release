@@ -15,7 +15,14 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.IntSize
 import dev.ambivalenton.openv.data.model.reduceMotion
 import dev.ambivalenton.openv.rendering.*
@@ -32,7 +39,7 @@ import kotlinx.coroutines.withContext
  * phase only (no recomposition per frame). Without motion the new picture simply replaces the old.
  */
 @Composable
-fun TransitioningBoardImage(frame: BoardFrame, modifier: Modifier = Modifier) {
+fun TransitioningBoardImage(frame: BoardFrame, modifier: Modifier = Modifier, tickers: BoardTickers? = null) {
     val quiet = LocalAppSettings.current.reduceMotion
     var target by remember { mutableStateOf(frame) }
     var source by remember { mutableStateOf<BoardFrame?>(null) }
@@ -58,13 +65,35 @@ fun TransitioningBoardImage(frame: BoardFrame, modifier: Modifier = Modifier) {
             finally { plan = null; source = null }
         }
     }
+    // Build 161: the running texts of the picture on screen – only while no change runs, the board is on screen and the
+    // app in front; a new picture starts them again from their beginning.
+    val texts = tickers?.takeIf { it.frame === target && plan == null && !quiet && it.fields.isNotEmpty() }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    var onScreen by remember { mutableStateOf(false) }
+    val ticking = texts != null && onScreen && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    var elapsed by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(texts, ticking) {
+        elapsed = 0L
+        val set = texts ?: return@LaunchedEffect
+        if (!ticking) return@LaunchedEffect
+        val start = withFrameMillis { it }
+        while (true) {
+            val wait = set.fields.minOf { tickerNextChange(it, elapsed) }
+            if (wait > 0L) delay(wait)
+            elapsed = withFrameMillis { it } - start
+        }
+    }
+    val pieces = remember(texts) {
+        texts?.fields?.map { TickerImages(it, it.strip.asImageBitmap(), it.plate?.asImageBitmap(), it.glass?.asImageBitmap()) }.orEmpty()
+    }
     val shown = remember(target) { target.bitmap.asImageBitmap() }
     val before = remember(source) { source?.bitmap?.asImageBitmap() }
     val common = remember(plan) { plan?.common?.asImageBitmap() }
     val plate = remember(plan) { plan?.plate?.asImageBitmap() }
     // While cells move the board draws into its own layer: a cell can then be cleared before its frame
     // is drawn, so on boards with a see-through page nothing of the other picture shows through.
-    Canvas(modifier.graphicsLayer { compositingStrategy = if (plan != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto }) {
+    Canvas(modifier.graphicsLayer { compositingStrategy = if (plan != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
+        .onGloballyPositioned { val b = it.boundsInWindow(); onScreen = b.width > 1f && b.height > 1f }) {
         // Build 160: a picture made for these very pixels is drawn 1:1. A scale a hair off 1 let the edges of the
         // moving cells blend with their surroundings (thin seams during a change).
         val kx = boardScale(size.width, shown.width); val ky = boardScale(size.height, shown.height)
@@ -72,8 +101,67 @@ fun TransitioningBoardImage(frame: BoardFrame, modifier: Modifier = Modifier) {
             drawImage(shown)
             val running = plan; val old = before
             if (running != null && old != null) drawBoardTransition(running, old, shown, common, clock.value, plate)
+            else if (ticking) drawTickers(pieces, elapsed)
         }
     }
+}
+
+/** Build 161 · the running texts found for one board picture (see [rememberBoardTickers]). */
+class BoardTickers(val frame: BoardFrame, val fields: List<TickerField>)
+
+internal class TickerImages(val field: TickerField, val strip: ImageBitmap, val plate: ImageBitmap?, val glass: ImageBitmap?)
+
+private val glassOnText by lazy { Paint().apply { blendMode = BlendMode.SrcAtop } }
+
+/**
+ * Build 161 · each running text over the picture (bitmap pixels): its field without text, then the text moved on by
+ * [elapsed], twice so it comes round again, and the display's glass on top of the moving text only.
+ */
+internal fun DrawScope.drawTickers(pieces: List<TickerImages>, elapsed: Long) {
+    for (piece in pieces) {
+        val f = piece.field
+        val moved = tickerOffset(f, elapsed)
+        if (moved <= 0f) continue
+        val plate = piece.plate ?: continue
+        drawImage(plate, topLeft = Offset(f.left.toFloat(), f.top.toFloat()))
+        val box = Rect(f.left.toFloat(), f.top.toFloat(), (f.left + f.width).toFloat(), (f.top + f.height).toFloat())
+        clipRect(box.left, box.top, box.right, box.bottom) {
+            drawIntoCanvas { c ->
+                c.saveLayer(box, Paint())
+                c.drawImage(piece.strip, Offset(box.left - moved, box.top), Paint())
+                c.drawImage(piece.strip, Offset(box.left - moved + f.travel, box.top), Paint())
+                piece.glass?.let { c.drawImage(it, Offset(box.left, box.top), glassOnText) }
+                c.restore()
+            }
+        }
+    }
+}
+
+/**
+ * Build 161 · finds the running texts of [frame] in the background: [render] draws the same board once more, its long
+ * texts left out, and the fields are cut from it. Nothing is drawn twice on the main thread; designs whose display
+ * cannot run a text ([ticker] false) and calm motion skip it.
+ */
+@Composable
+internal fun rememberBoardTickers(frame: BoardFrame, ticker: Boolean, render: () -> android.graphics.Bitmap): BoardTickers? {
+    val quiet = LocalAppSettings.current.reduceMotion
+    var found by remember { mutableStateOf<BoardTickers?>(null) }
+    val draw by rememberUpdatedState(render)
+    LaunchedEffect(frame, ticker, quiet) {
+        if (!ticker || quiet) { found = null; return@LaunchedEffect }
+        // The picture settles first (its change, the first look at it), then the plate is drawn.
+        delay(TICKER_PAUSE_MS / 2)
+        found = withContext(Dispatchers.Default) {
+            try {
+                val (plate, fields, glass) = BoardTickerRecorder.capture { draw() }
+                val kept = if (fields.isEmpty()) emptyList() else prepareTickerFields(fields, plate, glass)
+                if (kept.none { it.plate === plate }) plate.recycle()
+                if (glass != null && kept.none { it.glass === glass }) glass.recycle()
+                BoardTickers(frame, kept)
+            } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+        }
+    }
+    return found?.takeIf { it.frame === frame }
 }
 
 /** Scale of the board picture on its canvas: exactly 1 when they differ by less than two pixels (pure, unit-tested). */

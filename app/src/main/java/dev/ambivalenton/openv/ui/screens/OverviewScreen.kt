@@ -87,6 +87,8 @@ fun OverviewScreen(
     onChooseStart: () -> Unit = onSearch,
     /** Build 116: a pinned journey is under way – its card takes the whole page. */
     takeover: Boolean = false,
+    /** Build 161: the app's state, for the screen view (display type and colours of the departure board). */
+    store: StoredState? = null,
 ) {
     val walkingSettings=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current
     var header by rememberSaveable { mutableStateOf(TransitHeaderRotation.next()) }
@@ -115,8 +117,9 @@ fun OverviewScreen(
         onPauseOrDispose {}
     }
     val textScale=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.readability.normalized().textScale
-    val overviewBodySize=OVERVIEW_BODY_SIZE*textScale
-    val overviewLineHeight=OVERVIEW_LINE_HEIGHT*textScale
+    // Build 161: size and spacing of the text view.
+    val overviewBodySize=OVERVIEW_BODY_SIZE*textScale*settings.text.sizeFactor
+    val overviewLineHeight=OVERVIEW_LINE_HEIGHT*textScale*settings.text.sizeFactor*settings.text.spacingFactor
     val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.quietMode
     // Build 136: the info text and the connections are blocks of the "App-Baukasten" (formerly "Sprüche & Fakten").
     val pageLayout=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.layout
@@ -232,6 +235,14 @@ fun OverviewScreen(
             }
         }
         fun journeysBlock() {
+        // Build 161: "Bildschirmansicht" – all connections as rows of one display.
+        if (settings.shownView == OverviewView.SCREEN && store != null) {
+            item(key = "overview-screen") {
+                OverviewScreenBoard(store, ui.entries, settings.screen, onOpenConnection,
+                    Modifier.then(if (firstReadyIndex >= 0) Modifier.tutorialTarget("overview-connection") else Modifier))
+            }
+            return
+        }
         val storySeen = overviewStorySeen
         itemsIndexed(ui.entries, key = { index, _ -> rowKeys[index] }) { index, entry ->
             val trip = remember(entry.trip,walkingSettings.ignoreWalking,walkingSettings.walkingSpeed) {entry.trip?.let {if(walkingSettings.ignoreWalking)assembleTimeline(it,walkingSettings).trip else it}}
@@ -248,7 +259,7 @@ fun OverviewScreen(
                     .graphicsLayer { alpha = dim }
                     .then(if (settled) Modifier else Modifier.semantics { stateDescription = savedState }),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if(settings.cards)OverviewConnectionCard(entry,settings,{onOpenConnection(entry)},Modifier.pressScale(.98f).then(
+                if(settings.shownView==OverviewView.CARDS)OverviewConnectionCard(entry,settings,{onOpenConnection(entry)},Modifier.pressScale(.98f).then(
                     if(index==firstReadyIndex)Modifier.tutorialTarget("overview-connection") else Modifier),
                     onSearchConnections={onSearchConnections(entry)})
                 else if (trip != null) {
@@ -271,11 +282,12 @@ fun OverviewScreen(
                         }
                     val highlights = overviewFavoriteHighlights(entry.favorite.accentSeed)
                     val originHighlights=overviewFavoriteHighlights(if(entry.favorite.counterpole!=null)entry.favorite.originAccentSeed else entry.favorite.accentSeed)
-                    val accent = highlights.original
-                    val muted = highlights.tonal
+                    // Build 161: the marks in the favourite's colours, the theme's accent or black and white.
+                    val marks = overviewAccents(settings.text.highlight, OverviewAccents(highlights.original, highlights.tonal,
+                        originHighlights.original, originHighlights.tonal), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurface)
                     val text =
-                        remember(parts, accent, muted,originHighlights,overviewBodySize) {
-                            overviewAnnotatedString(parts, accent, baseSize=overviewBodySize,mutedAccent = muted,originAccent=originHighlights.original,originMutedAccent=originHighlights.tonal)
+                        remember(parts, marks, overviewBodySize) {
+                            overviewAnnotatedString(parts, marks.accent, baseSize=overviewBodySize,mutedAccent = marks.muted,originAccent=marks.origin,originMutedAccent=marks.originMuted)
                         }
 
                     val hasWeather = settings.showWeather && entry.weather?.covers(trip.endTime) == true
@@ -299,7 +311,7 @@ fun OverviewScreen(
                                 MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = overviewBodySize,
                                     lineHeight = overviewLineHeight,
-                                ),
+                                ).overviewText(settings.text, dev.ambivalenton.openv.ui.theme.appFontFamily(settings.text.fontId)),
                             color = MaterialTheme.colorScheme.onSurface,
                             sweep = fresh,
                             ground = ground,

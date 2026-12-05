@@ -122,9 +122,13 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
                         rowTop = (rows.padding + rows.header) * px, rowPitch = rows.rowHeight * px,
                         rowCount = minOf(model.rows.size, rows.rows))
                 }
+            // Build 161: texts too long for their field run through it, the way this display type does it.
+            val tickers = rememberBoardTickers(frame, tickerMotion(model.design) != null) {
+                BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
+            }
             // M09: the picture is decoration; the rows on top of it carry one readable focus each.
             TransitioningBoardImage(frame,
-                Modifier.fillMaxWidth().height(height.dp).testTag("shared-departure-board-image").clearAndSetSemantics {})
+                Modifier.fillMaxWidth().height(height.dp).testTag("shared-departure-board-image").clearAndSetSemantics {}, tickers)
             val layout=model.layout(boardWidth.value,height,fontScale)
             model.rows.take(layout.rows).forEachIndexed {index,row->
                 val described=boardRowDescription(row)

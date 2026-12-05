@@ -64,6 +64,26 @@ private fun OverviewSavedNetwork.row() = OverviewNetworkRow(anchorId, targetId, 
 data class NetworkCountdownChip(val edgeId: String, val targetLabel: String, val trip: Trip?, val loading: Boolean = false)
 data class NetworkCountdown(val nodeId: String? = null, val anchored: Boolean = false, val chips: List<NetworkCountdownChip> = emptyList())
 
+/**
+ * Build 161 · the chips of the network plan while new times load: the last found time of each line, as long as it
+ * still lies ahead; a line without one shows nothing until its time is found (no placeholder). One chip per line
+ * (pure, unit-tested).
+ */
+internal fun loadingNetworkChips(previous: List<NetworkCountdownChip>, wanted: List<Pair<String, String>>, now: Long): List<NetworkCountdownChip> =
+    wanted.mapNotNull { (edge, label) ->
+        previous.firstOrNull { it.edgeId == edge && it.targetLabel == label && (it.trip?.startTime ?: Long.MIN_VALUE) >= now }?.copy(loading = true)
+    }.distinctBy { it.edgeId }
+
+/**
+ * Build 161 · the chips once the times are in: the found time of each line; where a request failed, the last found time
+ * stays while it lies ahead. A line that serves several targets keeps the first found time (pure, unit-tested).
+ */
+internal fun loadedNetworkChips(previous: List<NetworkCountdownChip>, found: List<Triple<String, String, Trip?>>, now: Long): List<NetworkCountdownChip> =
+    found.mapNotNull { (edge, label, trip) ->
+        if (trip != null) NetworkCountdownChip(edge, label, trip)
+        else previous.firstOrNull { it.edgeId == edge && it.targetLabel == label && (it.trip?.startTime ?: Long.MIN_VALUE) >= now }?.copy(loading = false)
+    }.distinctBy { it.edgeId }
+
 data class OverviewUiState(
     val entries: List<OverviewEntry> = emptyList(),
     val loading: Boolean = false,
@@ -466,17 +486,14 @@ class OverviewViewModel(
         val departure = overviewDepartureTime(timestamp, source.settings.overview.bufferMinutes)
         val rows = routes.map { route -> route to source.routeCandidates(route, departure, allowVia = false).first().query }
         val previousChips = countdownState.value.takeIf { it.nodeId == nodeId }?.chips.orEmpty()
-        countdownState.value = NetworkCountdown(nodeId, anchor != null, rows.flatMap { (route, _) ->
-            route.firstEdgeIds.map { edge -> previousChips.firstOrNull { it.edgeId == edge && it.targetLabel == route.target.label }?.copy(loading = true)
-                ?: NetworkCountdownChip(edge, route.target.label, null, true) }
-        })
+        val wanted = rows.flatMap { (route, _) -> route.firstEdgeIds.map { it to route.target.label } }
+        countdownState.value = NetworkCountdown(nodeId, anchor != null, loadingNetworkChips(previousChips, wanted, timestamp))
         val results = coroutineScope { rows.map { (route, query) -> async {
             route to try { connections.next(query, source.settings) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         } }.awaitAll() }
         currentCoroutineContext().ensureActive()
-        countdownState.value = NetworkCountdown(nodeId, anchor != null, results.flatMap { (route, trip) ->
-            route.firstEdgeIds.map { NetworkCountdownChip(it, route.target.label, trip) }
-        }.distinctBy { it.edgeId })
+        countdownState.value = NetworkCountdown(nodeId, anchor != null, loadedNetworkChips(previousChips,
+            results.flatMap { (route, trip) -> route.firstEdgeIds.map { Triple(it, route.target.label, trip) } }, now()))
     }
 
     private fun Exception?.orMissingLocation(): Exception =

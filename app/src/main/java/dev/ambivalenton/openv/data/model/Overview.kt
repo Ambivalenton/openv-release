@@ -29,6 +29,11 @@ data class OverviewSettings(
     val routingPreferences: OverviewRoutingPreferences = OverviewRoutingPreferences(),
     val cards:Boolean=false,
     val quoteDecoration:QuoteDecoration=QuoteDecoration.PLAIN,
+    /** Build 161: text, screen or cards; null for settings saved before (see [shownView]). */
+    val view:OverviewView?=null,
+    val text:OverviewTextStyle=OverviewTextStyle(),
+    val screen:OverviewScreenStyle=OverviewScreenStyle(),
+    val card:OverviewCardStyle=OverviewCardStyle(),
 )
 
 const val OVERVIEW_NEARBY_METERS = FAVORITE_HIDE_RADIUS_METERS

@@ -46,17 +46,19 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
             OverviewDottedDivider(isLoading=false)
             val entry=example.entry
             if(entry!=null){
-                if(settings.cards)OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
-                else OverviewPreviewParagraph(entry,settings,app)
+                when(settings.shownView){
+                    OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
+                    OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},Modifier.testTag("overview-preview-screen"))
+                    OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
+                }
                 entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}
             }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    OverviewPresentationSettings(settings){change->update{it.copy(overview=change(it.overview))}}
-    SettingsDisclosure(tr("Wähle, welche Angaben die Übersicht zeigt."),"overview-detail-options"){
-        OverviewSentenceFields(settings){change->update{it.copy(overview=change(it.overview))}}
-    }
+    OverviewPresentationSettings(settings,{change->update{it.copy(overview=change(it.overview))}},store)
+    // Build 161: the details in a frame of their own, as pills instead of a list of check boxes.
+    OverviewDetailChooser(settings){change->update{it.copy(overview=change(it.overview))}}
     if(picker)QuoteDesignPicker(settings.quoteDecoration,{design->update{it.copy(overview=it.overview.copy(quoteDecoration=design))};picker=false},{picker=false})
 }
 /**
@@ -74,7 +76,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                 AppIcon(R.drawable.ic_overview,null,Modifier.size(24.dp))
                 Column(Modifier.weight(1f).padding(horizontal=10.dp)){
                     FittedText(tr("Übersicht-Design"),style=MaterialTheme.typography.titleMedium)
-                    Text(if(settings.cards)tr("Kartenansicht") else tr("Fließtext"),style=MaterialTheme.typography.bodySmall)
+                    Text(settings.shownView.title,style=MaterialTheme.typography.bodySmall)
                 }
                 AppIcon(R.drawable.ic_chevron_right,tr("Übersicht-Design öffnen"))
             }
@@ -90,8 +92,11 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                     }
                     val entry=example.entry
                     if(entry!=null){
-                        if(settings.cards)OverviewConnectionCard(entry,settings,{},Modifier)
-                        else OverviewPreviewParagraph(entry,settings,app)
+                        when(settings.shownView){
+                            OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier)
+                            OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{})
+                            OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
+                        }
                     }else Text(tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyMedium,
                         color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -99,14 +104,22 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
         }
     }
 }
+/** Build 161: the screen preview shows the real rows (up to three) or, with fiction only, the example. */
+internal fun overviewPreviewEntries(store:StoredState,overview:OverviewUiState,example:OverviewEntry):List<OverviewEntry> =
+    if(store.favorites.isEmpty())listOf(example) else overview.entries.take(3).ifEmpty{listOf(example)}
+
 @Composable private fun OverviewPreviewParagraph(entry:OverviewEntry,settings:OverviewSettings,app:AppSettings){
-    val size=OVERVIEW_BODY_SIZE*app.readability.normalized().textScale
+    val size=OVERVIEW_BODY_SIZE*app.readability.normalized().textScale*settings.text.sizeFactor
     val trip=entry.trip
     val parts=if(trip!=null)OverviewSentenceGenerator.sentence(entry.favorite,trip,settings,entry.variant,entry.weather,entry.network?.anchorIcon)
         else listOf(OverviewTextPart(if(entry.loading)tr("Die nächste Verbindung zu ")else tr("Für dein Ziel ")),
             OverviewTextPart(entry.favorite.label,OverviewEmphasis.PLACE),OverviewTextPart(if(entry.loading)tr(" wird gesucht …")else tr(" ist noch keine Verbindung verfügbar.")))
     val highlights=overviewFavoriteHighlights(entry.favorite.accentSeed)
-    val previewText=overviewAnnotatedString(parts,highlights.original,baseSize=size,mutedAccent=highlights.tonal,originAccent=overviewFavoriteHighlights(if(entry.favorite.counterpole!=null)entry.favorite.originAccentSeed else entry.favorite.accentSeed).original)
-    OverviewStoryText(previewText,parts,MaterialTheme.typography.bodyLarge.copy(fontSize=size,lineHeight=OVERVIEW_LINE_HEIGHT*app.readability.normalized().textScale),
+    val origin=overviewFavoriteHighlights(if(entry.favorite.counterpole!=null)entry.favorite.originAccentSeed else entry.favorite.accentSeed)
+    val marks=overviewAccents(settings.text.highlight,OverviewAccents(highlights.original,highlights.tonal,origin.original,origin.tonal),
+        MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.onSurface)
+    val previewText=overviewAnnotatedString(parts,marks.accent,baseSize=size,mutedAccent=marks.muted,originAccent=marks.origin,originMutedAccent=marks.originMuted)
+    OverviewStoryText(previewText,parts,MaterialTheme.typography.bodyLarge.copy(fontSize=size,
+        lineHeight=OVERVIEW_LINE_HEIGHT*app.readability.normalized().textScale*settings.text.sizeFactor*settings.text.spacingFactor).overviewText(settings.text,dev.ambivalenton.openv.ui.theme.appFontFamily(settings.text.fontId)),
         MaterialTheme.colorScheme.onSurface,Modifier.fillMaxWidth().testTag("overview-preview-paragraph"))
 }

@@ -44,6 +44,8 @@ data class BoardPresentation(
     /** Build 160: the board shows the physical screen of its display type (border, glass, grain, glow); off for the
      * plain in-app Material board and with high contrast. */
     val physicalScreen:Boolean=true,
+    /** Build 161: the board is exactly as tall as its rows (the overview's screen view): one line per row, no empty lines. */
+    val fitRows:Boolean=false,
 ) {
     fun description(limit: Int = rows.size): String =
         title +
@@ -201,13 +203,13 @@ data class BoardLayout(
     val journeyLinkHeight:Float = 0f,
 )
 
-fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolean=false): BoardLayout {
+fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolean=false,fit:Int=0): BoardLayout {
     if (width >= 220 && height <= 220 && !journeyRows) {
         val pad = 6f
-        val heading = if (height >= 100) 22f else 18f
-        val foot = if (height >= 110) 12f else 0f
+        val heading = if (height >= 100 || fit > 0) 22f else 18f
+        val foot = if (height >= 110 || fit > 0) 12f else 0f
         val available = (height - 2 * pad - heading - foot).coerceAtLeast(0f)
-        val count = maxOf(4, floor(available / 22f).toInt()).coerceAtMost(30)
+        val count = (if (fit > 0) fit else maxOf(4, floor(available / 22f).toInt())).coerceAtMost(30)
         return BoardLayout(pad, available / count, count, heading, foot, false, true)
     }
     val scale = fontScale.coerceIn(1f, 2f)
@@ -224,7 +226,27 @@ fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolea
 
 /** Shared measurement for the bitmap and its Compose/Glance row hit areas. */
 fun BoardPresentation.layout(width:Float,height:Float,fontScale:Float)=boardLayout(width,height,
-    if(appStyle!=null)fontScale*appTextScale else fontScale,journeyRows || rows.any {it.journey!=null})
+    if(appStyle!=null)fontScale*appTextScale else fontScale,journeyRows || rows.any {it.journey!=null},
+    if(fitRows)rows.size.coerceAtLeast(1) else 0)
+
+/** Build 161 · one line of a board that is [BoardPresentation.fitRows] in its compact form (dp). */
+const val FIT_ROW_HEIGHT = 22f
+
+/**
+ * Build 161 · the height (dp) at which a [BoardPresentation.fitRows] board shows all of its rows without empty lines:
+ * one line per row while they fit a compact display, otherwise the full rows (pure, unit-tested).
+ */
+fun BoardPresentation.fittedHeight(width: Float, fontScale: Float): Float {
+    val count = rows.size.coerceAtLeast(1)
+    val compact = 2 * 6f + 22f + 12f + FIT_ROW_HEIGHT * count + .5f
+    if (width >= 220 && compact <= 220 && rows.none { it.journey != null }) return compact
+    val probe = layout(width, 2_000f, fontScale)
+    var height = probe.padding * 2 + probe.header + probe.footer + probe.rowHeight * count + 1f
+    // A board up to 220 dp would take the compact form; the full rows then keep a little more room.
+    if (width >= 220 && height <= 220) height = 220.5f
+    while (layout(width, height, fontScale).rows < count && height < 4_000f) height += probe.rowHeight / 2
+    return height
+}
 
 /** Identical Canvas glyph/layout renderer for Compose and Glance, with a bounded bitmap size. */
 object BoardRenderer {
@@ -247,6 +269,11 @@ object BoardRenderer {
             val clipped = clipCorners && shown.appStyle == null && !shown.design.followsAppTheme
             finishScreen(image, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f),
                 if (!clipped) 0f else if (shown.design in squareBoards) 3f else 20f)
+            // Build 161: the same finish once more on a clear layer, laid over the running texts.
+            BoardTickerRecorder.finish(image) {
+                finishScreen(it, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f),
+                    if (!clipped) 0f else if (shown.design in squareBoards) 3f else 20f)
+            }
         }
         return image
     }
@@ -403,6 +430,16 @@ object BoardRenderer {
             val fitted =
                 TextUtils.ellipsize(text, tp, max.coerceAtLeast(1f), TextUtils.TruncateAt.END)
                     .toString()
+            // Build 161: a screen runs a long text through its field (terminals a character at a time, flat panels
+            // smoothly); paper, flaps and the app's own designs keep it shortened.
+            val ticker = tickerMotion(model.design)
+            if (ticker != null && fitted != text && !centered && BoardTickerRecorder.active) {
+                val advance = tp.measureText("M").coerceAtLeast(1f)
+                val step = if (ticker == TickerMotion.CHARACTER) advance else 0f
+                val speed = if (ticker == TickerMotion.CHARACTER) advance * 2.8f else size * 2.2f
+                if (BoardTickerRecorder.field(canvas, x, baseline - size * 1.05f, x + max, baseline + size * .4f, tp.measureText(text),
+                        advance * 3f, ticker, step, speed) { sc, sx -> sc.drawText(text, sx, baseline, tp) }) return
+            }
             if(model.design==BoardDesign.SPLIT_FLAP && baseline>p+layout.header && baseline<h-p-layout.footer) {
                 val advance=tp.measureText("M").coerceAtLeast(1f)
                 val tiles=ceil(tp.measureText(fitted)/advance).toInt()
@@ -562,15 +599,16 @@ object BoardRenderer {
                 paint.alpha = 255
             }
             val lineX = p
+            // Build 161: larger type (13.5 and 10.5 instead of 12 and 9) – the second line was hard to read on a phone.
             if (matrix)
                 matrixText(row.lineName, lineX, y + 7 * scale, 12f * scale, accent, lineW - 6)
-            else label(row.lineName, lineX, y + 19 * scale, 12 * scale, accent, if(model.design==BoardDesign.MATERIAL)lineW else lineW-5, true, centered=model.design==BoardDesign.MATERIAL)
+            else label(row.lineName, lineX, y + 18.5f * scale, 13 * scale, accent, if(model.design==BoardDesign.MATERIAL)lineW else lineW-5, true, centered=model.design==BoardDesign.MATERIAL)
             val destX = if (layout.narrow) p else p + lineW + 8
-            val destY = if (layout.narrow) y + 42 * scale else y + 19 * scale
+            val destY = if (layout.narrow) y + 42 * scale else y + 18.5f * scale
             val destW = if (layout.narrow) w - 2 * p else w - p - destX - timeW - 6
             if (matrix || model.design == BoardDesign.TELETEXT)
                 matrixText(row.destination, destX, destY - 12 * scale, 12f * scale, ink, destW)
-            else label(row.destination, destX, destY, 12 * scale, ink, destW)
+            else label(row.destination, destX, destY, 13.5f * scale, ink, destW)
             val timeX = w - p - timeW
             if (model.design == BoardDesign.SEVEN_SEGMENT && !row.delay.cancelled)
                 drawSegments(canvas, time, timeX, y + 4 * scale, 16 * scale, ink)
@@ -580,8 +618,8 @@ object BoardRenderer {
                 label(
                     time,
                     timeX,
-                    y + 19 * scale,
-                    12 * scale,
+                    y + 18.5f * scale,
+                    13.5f * scale,
                     if (row.delay.cancelled) accent else ink,
                     timeW,
                     true,
@@ -595,8 +633,8 @@ object BoardRenderer {
                         )
                         .joinToString(" · "),
                     destX,
-                    y + 29 * scale,
-                    9 * scale,
+                    y + 30.5f * scale,
+                    10.5f * scale,
                     accent,
                     destW,
                 )

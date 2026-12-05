@@ -1,0 +1,4 @@
+• Tafeln auf jedem Bildschirm besser lesbar, lange Ziele laufen durch wie am echten Gerät.
+• Netzplan: Abfahrtszeiten erst, wenn sie feststehen, als Kapseln in Linienfarbe mit Verspätungsabzeichen.
+• Übersicht: Text-, Bildschirm- oder Kartenansicht, jede mit eigenen Einstellungen, auch Schrift.
+• „Angaben in der Übersicht“ als federnde Pillen mit Zähler und Startpunkten.

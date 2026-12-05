@@ -1146,6 +1146,7 @@ private fun OpenVNavigation(
                                         isActive = tabAt(homePager.settledPage) == HomeTab.OVERVIEW && !isPinned && !needsIntroduction && destinationRoute=="search",
                                         textHistory=readTexts,
                                         nextHeader=vm::nextOverviewHeader,
+                                        store=ui.store,
                                         tipWeekEndsAt=ui.store.usageTips.startedAt?.plus(7*USAGE_TIP_DAY),
                                         onTextShown={content,text->scope.launch {
                                             try {vm.startUsageTipWeek();editorialHistory.recordDisplayed(content,text)}

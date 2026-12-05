@@ -1,0 +1,4 @@
+• Boards easier to read on every screen; long destinations run through like on the real device.
+• Network plan: departure times appear once known, as capsules in the line colour with a delay badge.
+• Overview: text, screen or card view, each with its own settings, font included.
+• "Details in the overview" as springy pills with a counter and starting points.

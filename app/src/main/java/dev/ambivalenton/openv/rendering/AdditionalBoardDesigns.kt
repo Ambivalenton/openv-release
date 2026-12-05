@@ -99,8 +99,8 @@ fun drawAdditionalBoardDesign(canvas:Canvas,model:BoardPresentation,w:Float,h:Fl
                 paint.color=alpha(ink,16);canvas.drawRect(p-3,top+1,w-p+3,top+rh-2,paint)
                 val box=minOf(maxOf(rh*.9f,50f*scale),w*.24f);paint.color=ink;canvas.drawRect(p,top+4,p+box,top+rh-5,paint)
                 text(line,p+3,baseline,13*scale,bg,box-6,true)
-                text(destination.uppercase(),p+box+8,top+rh*.45f,12*scale,ink,bold=true)
-                text(clock+late,p+box+8,top+rh*.83f,11*scale,accent,fit=true)
+                text(destination.uppercase(),p+box+8,top+rh*.46f,13*scale,ink,bold=true)
+                text(clock+late,p+box+8,top+rh*.86f,11.5f*scale,accent,fit=true)
                 paint.color=alpha(ink,25);paint.strokeWidth=.5f;canvas.drawLine(p,top+rh-1,w-p,top+rh-1,paint)
             }
             BoardDesign.PRINTED_SCHEDULE-> {
@@ -110,8 +110,8 @@ fun drawAdditionalBoardDesign(canvas:Canvas,model:BoardPresentation,w:Float,h:Fl
                 canvas.drawLine(x1,top,x1,top+rh,paint);canvas.drawLine(x2,top,x2,top+rh,paint)
                 text(clock,p+1,baseline,12*scale,ink,w*.18f,true,fit=true)
                 text(line,x1+5,baseline,11*scale,accent,w*.15f,true)
-                text(destination,x2+5,top+rh*.46f,12*scale,ink,bold=true)
-                if(!layout.singleLine) text(listOfNotNull(platformName(row.platform,row.lineType),late.trim().takeIf {it.isNotEmpty()}).joinToString(" · "),x2+5,top+rh*.83f,9*scale)
+                text(destination,x2+5,top+rh*.47f,13*scale,ink,bold=true)
+                if(!layout.singleLine) text(listOfNotNull(platformName(row.platform,row.lineType),late.trim().takeIf {it.isNotEmpty()}).joinToString(" · "),x2+5,top+rh*.86f,10.5f*scale)
             }
             BoardDesign.DEPARTURE_CARDS-> {
                 paint.color=alpha(ink,if(index%2==0) 16 else 28)

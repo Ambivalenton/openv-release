@@ -861,21 +861,31 @@ fun NetworkPlan(
             // time without a forecast (timetable only), as the line below the plan used to say.
             val chipNode = countdown.nodeId?.takeIf { it in placed && !editing }
             if (chipNode != null) {
-                val chipStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-                val chipPad = with(density) { Offset(7.dp.toPx(), 2.5.dp.toPx()) }
+                // Build 161: a chip shows only a time that has been found and still lies ahead – no placeholder while
+                // the times load, no time of a departure that has gone. Lamp, time and delay are measured on their own.
+                val chipStyle = MaterialTheme.typography.labelSmall
+                val timeStyle = NetworkChipMetrics.timeStyle(chipStyle)
+                val badgeStyle = NetworkChipMetrics.badgeStyle(chipStyle)
+                val nowMillis = now.toInstant().toEpochMilli()
+                fun px(dp: androidx.compose.ui.unit.Dp) = with(density) { dp.toPx() }
                 val shown = countdown.chips.mapNotNull { chip ->
                     val path = routesPx[chip.edgeId] ?: return@mapNotNull null
                     val edge = drawn.firstOrNull { it.id == chip.edgeId } ?: return@mapNotNull null
                     val from = if (edge.aId == chipNode) path else path.reversed()
                     if (from.size < 2) return@mapNotNull null
-                    val first = chip.trip?.segments?.firstOrNull { !it.isWalk } ?: chip.trip?.segments?.firstOrNull()
-                    val time = when { first != null -> clockTime(first.startTime); chip.loading -> "…"; else -> "–" }
-                    val late = first?.delay?.minutes?.takeIf { it > 0 }
-                    val planned = first != null && !first.isWalk && !first.realtimeDeparture
-                    val text = time + (late?.let { " +$it" } ?: "")
-                    val measured = labelMeasurer.measure(text, chipStyle, softWrap = false, maxLines = 1).size
-                    PlanChip(chip, from, text, time, late, planned, lineColors[edge.id] ?: scheme.outline,
-                        androidx.compose.ui.geometry.Size(measured.width + 2 * chipPad.x, measured.height + 2 * chipPad.y))
+                    val first = chip.trip?.segments?.firstOrNull { !it.isWalk } ?: chip.trip?.segments?.firstOrNull() ?: return@mapNotNull null
+                    if (first.startTime < nowMillis - 30_000L) return@mapNotNull null
+                    val time = clockTime(first.startTime)
+                    val late = first.delay.minutes?.takeIf { it > 0 }
+                    val planned = !first.isWalk && !first.realtimeDeparture
+                    val timeSize = labelMeasurer.measure(time, timeStyle, softWrap = false, maxLines = 1).size
+                    val badge = late?.let { labelMeasurer.measure("+$it", badgeStyle, softWrap = false, maxLines = 1).size }
+                    val width = 2 * px(NetworkChipMetrics.padX) + px(NetworkChipMetrics.lamp) + px(NetworkChipMetrics.lampGap) + timeSize.width +
+                        (badge?.let { px(NetworkChipMetrics.badgeGap) + it.width + 2 * px(NetworkChipMetrics.badgePadX) } ?: 0f)
+                    val height = maxOf(timeSize.height.toFloat(), (badge?.height ?: 0) + 2 * px(NetworkChipMetrics.badgePadY)) +
+                        2 * px(NetworkChipMetrics.padY)
+                    PlanChip(chip, from, time + (late?.let { " +$it" } ?: ""), time, late, planned, lineColors[edge.id] ?: scheme.outline,
+                        androidx.compose.ui.geometry.Size(width + 1f, height))
                 }
                 val requests = shown.map { NetworkChipRequest(it.chip.edgeId, it.from, it.size) }
                 val liveVehicle = pinnedJourney?.let { journey -> tracks[journey.edgeId]?.let { track ->
@@ -887,29 +897,14 @@ fun NetworkPlan(
                     placeNetworkChips(requests, nodeRects, androidx.compose.ui.geometry.Size(widthPx, heightPx),
                         step = pitch * .25f, gap = chipGap, reach = pitch * 4f)
                 }
-                shown.forEach { view ->
-                    val center = centers[view.chip.edgeId] ?: return@forEach
-                    val shape = RoundedCornerShape(50)
-                    val rim = with(density) { 1.5.dp.toPx() }
-                    Box(Modifier.offset { IntOffset((center.x - view.size.width / 2).roundToInt(), (center.y - view.size.height / 2).roundToInt()) }
-                        .size(with(density) { view.size.width.toDp() }, with(density) { view.size.height.toDp() })
-                        .graphicsLayer { alpha = 1f - PLAN_DIM * dim; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
-                        .background(scheme.surfaceContainerHighest, shape)
-                        .drawWithContent {
-                            drawContent()
-                            drawRoundRect(view.color, Offset(rim / 2, rim / 2), androidx.compose.ui.geometry.Size(size.width - rim, size.height - rim),
-                                androidx.compose.ui.geometry.CornerRadius(size.height / 2), style = Stroke(rim,
-                                    pathEffect = if (view.planned) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null))
-                        }
-                        .testTag("network-chip-${view.chip.edgeId}")
-                        .clearAndSetSemantics {
-                            contentDescription = tr("Nächste Abfahrt nach %1\$s um %2\$s", view.chip.targetLabel, view.time) +
+                shown.forEachIndexed { index, view ->
+                    val center = centers[view.chip.edgeId] ?: return@forEachIndexed
+                    key(view.chip.edgeId) {
+                        NetworkTimeChip(view.time, view.late, view.planned, view.color, center, view.size, index, dim, quiet,
+                            tr("Nächste Abfahrt nach %1\$s um %2\$s", view.chip.targetLabel, view.time) +
                                 (view.late?.let { ", " + tr("plus %1\$s Minuten", it) } ?: "") +
-                                (if (view.planned) tr(", keine Echtzeitprognose") else "")
-                        },
-                        contentAlignment = Alignment.Center) {
-                        Text(view.text, style = chipStyle, color = if (view.late != null) scheme.error else scheme.onSurface,
-                            maxLines = 1, softWrap = false)
+                                (if (view.planned) tr(", keine Echtzeitprognose") else ""),
+                            "network-chip-${view.chip.edgeId}", chipStyle)
                     }
                 }
             }

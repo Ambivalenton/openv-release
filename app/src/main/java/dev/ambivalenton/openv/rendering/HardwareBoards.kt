@@ -86,6 +86,16 @@ internal class HardwareText(private val canvas: Canvas, val technology: BoardDis
         when {
             segments -> {
                 val ch = segmentHeight(size, height)
+                // Build 161: a 16-segment module shows a long text by moving it on one character at a time; the gap
+                // before it comes round again is made of dark modules like the rest of the display.
+                if (needed > width + ch * .05f && BoardTickerRecorder.active) {
+                    val looped = value.trim() + "   "
+                    val run = SixteenSegment.width(looped, ch)
+                    if (BoardTickerRecorder.field(canvas, x, cy - ch * .62f, x + width, cy + ch * .62f, run, 0f, TickerMotion.CHARACTER,
+                            SixteenSegment.advance('M', ch), SixteenSegment.advance('M', ch) * 2.6f) { sc, sx ->
+                            SixteenSegment.draw(sc, looped, sx, cy - ch / 2f, ch, run + ch, color, background)
+                        }) return width
+                }
                 return SixteenSegment.draw(canvas, value, left, cy - ch / 2f, ch, width - (left - x), color, background)
             }
             printed -> {
@@ -247,10 +257,11 @@ internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
                 val lineW = min(50 * scale, cw * .2f); val clockW = min(70 * scale, cw * .28f)
                 line(left, top + rh * .5f, lineW - 6f, rh * .7f, 12 * scale)
                 val textW = cw - lineW - clockW - 6f
-                text.draw(row.destination, left + lineW, top + rh * .33f, textW, 12.5f * scale, rh * .5f, ink)
-                platform?.let { text.draw(it, left + lineW, top + rh * .76f, textW, 9.5f * scale, rh * .36f, dim) }
-                time(right - clockW, top + rh * .33f, clockW, rh * .5f, 12.5f * scale, false)
-                if (delay != null) text.draw(delay, right - clockW, top + rh * .76f, clockW, 9.5f * scale, rh * .36f, late, true, HardwareText.END)
+                // Build 161: the second line at 10.5 sp (was 9.5) and the first at 13.5, readable on a phone.
+                text.draw(row.destination, left + lineW, top + rh * .34f, textW, 13.5f * scale, rh * .52f, ink)
+                platform?.let { text.draw(it, left + lineW, top + rh * .77f, textW, 10.5f * scale, rh * .38f, dim) }
+                time(right - clockW, top + rh * .34f, clockW, rh * .52f, 13.5f * scale, false)
+                if (delay != null) text.draw(delay, right - clockW, top + rh * .77f, clockW, 10.5f * scale, rh * .38f, late, true, HardwareText.END)
             }
         }
         c.restore(); top += l.rowHeight

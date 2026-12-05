@@ -34,6 +34,17 @@ internal fun drawTeletextBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
         val dot = cap / MatrixFont.CAP
         val fitted = MatrixFont.fit(value, floor(width / dot).toInt().coerceAtLeast(1))
         if (fitted.isEmpty()) return 0f
+        // Build 161: a long text moves on a character cell at a time, as a teletext decoder rewrites its page row.
+        if (fitted != value.trim() && BoardTickerRecorder.active && !alignEnd) {
+            val whole = value.trim()
+            val bitmap = DotMatrixArtwork.text(whole, color, square = true)
+            val drawn = dot * bitmap.width / DotMatrixArtwork.DOT
+            val height = dot * MatrixFont.ROWS * if (tall) 2f else 1f
+            val cell = dot * (MatrixFont.width("M") + MatrixFont.TRACKING)
+            if (BoardTickerRecorder.field(c, x, top, x + width, top + height, drawn, cell * 3f, TickerMotion.CHARACTER, cell, cell * 2.8f) { sc, sx ->
+                    sc.drawBitmap(bitmap, null, RectF(sx, top, sx + drawn, top + height), bitmapPaint)
+                }) return width
+        }
         val bitmap = DotMatrixArtwork.text(fitted, color, square = true)
         val drawn = dot * bitmap.width / DotMatrixArtwork.DOT
         val left = if (alignEnd) x + width - drawn else x
