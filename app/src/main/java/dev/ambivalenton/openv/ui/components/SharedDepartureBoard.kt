@@ -40,9 +40,11 @@ import dev.ambivalenton.openv.rendering.*
 @Composable
 fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () -> Unit,modifier:Modifier=Modifier,fillHeight:Boolean=false,onJourney:(JourneyQuery,Trip)->Unit={_,_->},onComparison:(JourneyQuery,List<Trip>)->Unit={_,_->},onRowsRequired:(Int)->Unit={},
     /** Build 159: "In der Nähe" – while set, the board shows the nearest stop instead of the list's board. */
-    nearest:NearestBoard?=null) {
+    nearest:NearestBoard?=null,
+    /** Build 160: "Design" in the pencil's bar opens the board's design picker. */
+    onDesign:()->Unit={}) {
     val clock = rememberWallClock()
-    val model =
+    val fresh =
         boardPresentation(
             state,
             MaterialTheme.colorScheme,
@@ -52,6 +54,23 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
             now = clock.toInstant().toEpochMilli(),
             nearest = nearest?.board,
         )
+    // Build 160: while the nearest stop is still being found (no rows yet), the display keeps its picture for a moment
+    // instead of going blank and building everything up again; remembered rows usually arrive within milliseconds.
+    // After the grace the honest "is being loaded" shows.
+    val settling = nearest != null && nearest.loading && nearest.board.departures.isEmpty() && nearest.board.error == null
+    var graceOver by remember(nearest?.startedAt) { mutableStateOf(false) }
+    LaunchedEffect(nearest?.startedAt, settling) {
+        if (settling) { kotlinx.coroutines.delay(NEAREST_SETTLE_MILLIS); graceOver = true }
+    }
+    val held = remember { mutableStateOf<BoardPresentation?>(null) }
+    val holding = settling && !graceOver && held.value != null
+    // Rows keep their pitch: once a board had journey links, the room for them stays (switching does not shift every row).
+    val linkRoom = remember { mutableStateOf(false) }
+    val model = if (holding) held.value!! else fresh.copy(journeyRows = linkRoom.value)
+    SideEffect {
+        if (!holding) held.value = model
+        if (fresh.rows.any { it.journey != null }) linkRoom.value = true
+    }
     val fontScale = LocalDensity.current.fontScale
     val pixelDensity = LocalDensity.current.density
     // H11: every row compares with its own query (destination and filter); the board as a whole only
@@ -64,21 +83,25 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
     }
     val single=groups.singleOrNull()
     // "App-Theme" is part of the screen, not a picture of a board: a real card of the app.
+    // Build 160: the bar (pencil and "Haltestellen-Liste | In der Nähe") stands free under the board, so its switch can
+    // slide out to the edge of the screen; the board itself is a display in a housing of the theme with a drop shadow.
+    Column(modifier) {
     if(model.design==BoardDesign.APP_INTEGRATED) {
-        IntegratedDepartureBoard(model,onStops,onNearest,nearest,modifier,fillHeight,onJourney,groups,::compare,onRowsRequired)
-        return
-    }
-    val cardShape=dev.ambivalenton.openv.ui.theme.appCorner(24.dp)
-    AppCard(modifier=modifier.testTag("shared-departure-board").then(if(single!=null)Modifier.combinedClickable(
-        onClick={},onLongClickLabel=single.label,onLongClick={compare(single.first)}) else Modifier),shape = cardShape,
-        colors=if(model.appRoles!=null) CardDefaults.cardColors(containerColor=androidx.compose.ui.graphics.Color(model.colors.background.toInt())) else CardDefaults.cardColors()) {
-        BoxWithConstraints(Modifier.fillMaxWidth().then(if(fillHeight)Modifier.weight(1f) else Modifier)) {
+        IntegratedDepartureBoard(model,Modifier.fillMaxWidth().then(if(fillHeight)Modifier.weight(1f) else Modifier),fillHeight,onJourney,groups,::compare,onRowsRequired)
+    } else BoardDisplayFrame(androidx.compose.ui.graphics.Color(model.colors.background.toInt()),
+        Modifier.fillMaxWidth().then(if(fillHeight)Modifier.weight(1f) else Modifier).testTag("shared-departure-board").then(if(single!=null)Modifier.combinedClickable(
+        onClick={},onLongClickLabel=single.label,onLongClick={compare(single.first)}) else Modifier)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().then(if(fillHeight)Modifier.fillMaxHeight() else Modifier)) {
             val boardWidth=maxWidth
             val standard=304f * fontScale.coerceIn(1f,1.6f)
             val sample=model.layout(boardWidth.value,standard,fontScale)
             val linked=model.rows.count {it.journey!=null && it.journeyQuery!=null}
             val needed=if(linked>3)(sample.padding*2+sample.header+sample.footer+sample.rowHeight*minOf(6,linked)+1f) else standard
-            val height=if(fillHeight)maxOf(needed,maxHeight.value.coerceAtLeast(40f)) else maxOf(standard,needed)
+            // Build 160: the board does not shrink while it is shown (another stop with fewer linked rows keeps the size,
+            // so its rows change in place instead of the whole picture being swapped).
+            val tallest=remember(boardWidth,fontScale,fillHeight) {mutableFloatStateOf(0f)}
+            val height=if(fillHeight)maxOf(needed,maxHeight.value.coerceAtLeast(40f)) else maxOf(standard,needed,tallest.floatValue)
+            SideEffect {if(!fillHeight) tallest.floatValue=height}
             val capacity=boardLayout(boardWidth.value,height,fontScale,journeyRows=true).rows.coerceIn(6,30)
             LaunchedEffect(capacity) {onRowsRequired((capacity+2).coerceAtMost(30))}
             Column(Modifier.then(if(fillHeight && linked>0)Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
@@ -89,10 +112,15 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
                     val (picture, cells) = BoardCellRecorder.capture {
                         BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
                     }
+                    // Where the rows lie in the picture's pixels, so a change can tell kept rows from new ones.
+                    val rows = model.layout(boardWidth.value, height, fontScale)
+                    val px = picture.width / boardWidth.value
                     BoardFrame(picture, cells, boardMotion(model),
                         listOf(model.design, model.appStyle, model.colors.background, boardWidth.value, height, fontScale, pixelDensity,
                             model.typeface, model.themeTypeface, model.appPalette, model.appRoles),
-                        model.colors.foreground.toInt(), model.colors.background.toInt())
+                        model.colors.foreground.toInt(), model.colors.background.toInt(),
+                        rowTop = (rows.padding + rows.header) * px, rowPitch = rows.rowHeight * px,
+                        rowCount = minOf(model.rows.size, rows.rows))
                 }
             // M09: the picture is decoration; the rows on top of it carry one readable focus each.
             TransitioningBoardImage(frame,
@@ -117,10 +145,11 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
         }
             }
             }
+    }
         // Build 102: the source stands once, under the screen title ("Fahrplandaten: VRR").
         // H11/M09: the comparison of each group named in words, and the list view of the same rows.
         BoardGroupActions(groups,::compare)
-        DeparturesFooter(onStops, nearest, onNearest)
+        DeparturesFooter(onStops,onDesign,nearest!=null,onNearest,Modifier.padding(top=6.dp))
     }
 }
 
@@ -170,7 +199,7 @@ internal const val INTEGRATED_BOARD_ROWS=6
  * take tones of the theme instead of the transport colours, so nothing looks attached.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun IntegratedDepartureBoard(model:BoardPresentation,onStops:()->Unit,onNearest:()->Unit,nearest:NearestBoard?,modifier:Modifier,
+@Composable private fun IntegratedDepartureBoard(model:BoardPresentation,modifier:Modifier,
     fillHeight:Boolean,onJourney:(JourneyQuery,Trip)->Unit,groups:List<BoardComparisonGroup>,onCompare:(Departure)->Unit,onRowsRequired:(Int)->Unit) {
     val cardShape=dev.ambivalenton.openv.ui.theme.appCorner(28.dp)
     val rows=if(fillHeight) model.rows else model.rows.take(INTEGRATED_BOARD_ROWS)
@@ -201,8 +230,6 @@ internal const val INTEGRATED_BOARD_ROWS=6
                 Text(model.caption,Modifier.padding(top=6.dp),style=MaterialTheme.typography.labelSmall,
                     color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            BoardGroupActions(groups,onCompare)
-            DeparturesFooter(onStops,nearest,onNearest)
         }
     }
 }
@@ -290,3 +317,6 @@ internal fun boardBadgeTone(type:LineType):BoardBadgeTone=when(type) {
             textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
+
+/** Build 160 · how long the display keeps its picture while the nearest stop is still being found. */
+internal const val NEAREST_SETTLE_MILLIS = 900L

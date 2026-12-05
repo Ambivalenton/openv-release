@@ -32,14 +32,20 @@ fun boardMotion(model: BoardPresentation): BoardMotion = when (model.design) {
     BoardDesign.RETRO_CRT, BoardDesign.CYBERPUNK -> BoardMotion.CRT
     BoardDesign.TELETEXT -> BoardMotion.TELETEXT
     BoardDesign.DOS -> BoardMotion.TERMINAL
-    BoardDesign.APP_THEME -> model.appStyle?.let(::displayTechnologyFor)?.let(::technologyMotion) ?: BoardMotion.SLIDE
+    // Build 160: vacuum fluorescent and lamp cells fade (filament and gas glow), 16 segments switch, LED and plasma
+    // step, colour e-paper flashes.
+    BoardDesign.VFD, BoardDesign.LAMP_MATRIX -> BoardMotion.VFD
+    BoardDesign.SIXTEEN_SEGMENT -> BoardMotion.SEGMENT
+    BoardDesign.PLASMA, BoardDesign.RGB_LED -> BoardMotion.LED_ROLL
+    BoardDesign.COLOR_E_PAPER -> BoardMotion.E_INK
+    BoardDesign.APP_THEME -> boardMotion(model.resolvedDisplay())
     else -> BoardMotion.SLIDE
 }
 
 fun technologyMotion(technology: BoardDisplayTechnology): BoardMotion = when (technology) {
     BoardDisplayTechnology.SPLIT_FLAP -> BoardMotion.FLAP
     BoardDisplayTechnology.SEGMENT_LED -> BoardMotion.SEGMENT
-    BoardDisplayTechnology.VFD -> BoardMotion.VFD
+    BoardDisplayTechnology.VFD, BoardDisplayTechnology.LAMP -> BoardMotion.VFD
     BoardDisplayTechnology.REFLECTIVE_LCD, BoardDisplayTechnology.TFT_LCD -> BoardMotion.LCD
     BoardDisplayTechnology.NIXIE -> BoardMotion.NIXIE
     BoardDisplayTechnology.LED_MATRIX, BoardDisplayTechnology.PLASMA -> BoardMotion.LED_ROLL
@@ -58,7 +64,40 @@ class BoardFrame(
     val identity: Any,
     val ink: Int,
     val background: Int,
+    /** Build 160: where the rows lie in the picture (pixels): top of the first row, its pitch and how many rows show. */
+    val rowTop: Float = 0f,
+    val rowPitch: Float = 0f,
+    val rowCount: Int = 0,
 )
+
+/**
+ * Build 160 · the rows of two boards of the same layout (pure, unit-tested). A row shown before and after changes
+ * in place, all of them together (a real board does not rebuild line by line); rows that only the new board has
+ * build up after them, one after another; rows that only the old board had go out with the others.
+ */
+internal class RowSlots(private val top: Float, private val pitch: Float, val before: Int, val after: Int) {
+    /** The row a band from [t] to [b] belongs to, or -1 for the heading, the caption and the margins. */
+    fun slot(t: Float, b: Float): Int {
+        if (pitch <= 0f) return -1
+        val mid = (t + b) / 2f
+        if (mid < top) return -1
+        val s = floor((mid - top) / pitch).toInt()
+        return if (s >= max(before, after)) -1 else s
+    }
+    /** Place of a newly shown row among the new rows (0 = the first new one), or -1. */
+    fun arrival(slot: Int): Int = if (slot in before until after) slot - before else -1
+    /** Borders between rows that lie inside [t]..[b] (pixels), so a band is cut into one piece per row. */
+    fun borders(t: Int, b: Int): List<Int> {
+        if (pitch <= 0f) return emptyList()
+        return (0..max(before, after)).map { (top + it * pitch).roundToInt() }.filter { it > t + 2 && it < b - 2 }
+    }
+    companion object {
+        /** Slots of two frames, or null when their rows do not lie in the same places. */
+        fun of(old: BoardFrame, new: BoardFrame): RowSlots? =
+            if (new.rowPitch > 0f && abs(old.rowPitch - new.rowPitch) < .5f && abs(old.rowTop - new.rowTop) < .5f)
+                RowSlots(new.rowTop, new.rowPitch, old.rowCount, new.rowCount) else null
+    }
+}
 
 /** A face of a flap: the rectangle at [left]/[top] (cell size) of the old (0) or new (1) picture. */
 data class FlapFace(val image: Int, val left: Int, val top: Int)
@@ -90,6 +129,8 @@ class TransitionPlan(
     val darkScreen: Boolean,
     val ink: Int,
     val background: Int,
+    /** Build 160: the screen without the text of the gliding rows – what shows between the old and the new text. */
+    val plate: Bitmap? = null,
 )
 
 /** Longest transition; a busier board starts its cells closer together instead of taking longer. */
@@ -126,8 +167,12 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
     val newCells = new.cells.associateBy(::place)
     val places = (new.cells.map(::place) + old.cells.map(::place)).distinct()
     val units = ArrayList<TransitionUnit>()
-    val rowOf = HashMap<Int, Int>()
-    fun rowIndex(top: Float): Int = rowOf.getOrPut((top / max(8f, h / 40f)).toInt()) { rowOf.size }
+    val slots = RowSlots.of(old, new)
+    // Build 160: rows shown before and after change together; only new rows follow, one after another.
+    fun begin(t: Float, b: Float, within: Float): Float {
+        val arriving = slots?.let { it.arrival(it.slot(t, b)) } ?: -1
+        return if (arriving < 0) within else ARRIVE_DELAY_MILLIS + arriving * ARRIVE_STEP_MILLIS + within
+    }
     val donors = (new.cells.map { 1 to it } + old.cells.map { 0 to it }).filter { it.second.kind == BoardCellKind.FLAP }
     for (key in places) {
         val cell = newCells[key] ?: oldCells[key] ?: continue
@@ -137,7 +182,6 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
         cover(l, t, r, b)
         if (!changed(l, t, r, b)) continue
         val li = l.toInt(); val ti = t.toInt(); val ri = ceil(r).toInt().coerceAtMost(w); val bi = ceil(b).toInt().coerceAtMost(h)
-        val order = rowIndex(t)
         val jitter = ((li * 73 + ti * 151) % 97) / 97f
         when (cell.kind) {
             BoardCellKind.FLAP -> {
@@ -145,27 +189,36 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
                 val faces = flapFaces(from, to, li, ti, ri - li, bi - ti, donors)
                 val flips = faces.size - 1
                 val duration = FLAP_FIRST_MILLIS + (flips - 1).coerceAtLeast(0) * FLAP_FLUTTER_MILLIS + FLAP_BOUNCE_MILLIS
-                units += TransitionUnit(BoardMotion.FLAP, li, ti, ri, bi, l / w * 260f + order * 55f + jitter * 90f, duration,
+                // All modules start nearly together: a slight sweep from the left and the scatter of real mechanics.
+                units += TransitionUnit(BoardMotion.FLAP, li, ti, ri, bi, begin(t, b, l / w * 140f + jitter * 110f), duration,
                     hinge = cell.hinge, faces = faces)
             }
             BoardCellKind.DOTS -> {
-                val motion = if (cell.technology == BoardDisplayTechnology.FLIP_DOT) BoardMotion.FLIP_DOT else BoardMotion.LED_ROLL
+                val motion = when (cell.technology) {
+                    BoardDisplayTechnology.FLIP_DOT -> BoardMotion.FLIP_DOT
+                    // Build 160: phosphor dots and bulbs do not scroll; they dim and glow up in place.
+                    BoardDisplayTechnology.VFD, BoardDisplayTechnology.LAMP -> BoardMotion.VFD
+                    else -> BoardMotion.LED_ROLL
+                }
                 val pitch = cell.pitch.coerceAtLeast(1f)
-                if (motion == BoardMotion.FLIP_DOT) {
+                if (motion == BoardMotion.VFD) {
+                    units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, l / w * 90f + jitter * 30f),
+                        motionMillis(motion) * if (cell.technology == BoardDisplayTechnology.LAMP) 1.5f else 1f)
+                } else if (motion == BoardMotion.FLIP_DOT) {
                     val dots = turningDots(old.bitmap, new.bitmap, l, t, r, b, pitch)
                     if (dots.isEmpty()) continue
                     val columns = ((r - l) / pitch).roundToInt().coerceAtLeast(1)
                     val step = min(FLIP_COLUMN_MILLIS, FLIP_WAVE_MILLIS / columns)
-                    units += TransitionUnit(motion, li, ti, ri, bi, order * 70f, columns * step + FLIP_DISC_MILLIS,
+                    units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, jitter * 40f), columns * step + FLIP_DISC_MILLIS,
                         pitch = pitch, dots = dots)
                 } else {
                     val steps = ((b - t) / pitch).roundToInt().coerceIn(1, 16)
-                    units += TransitionUnit(motion, li, ti, ri, bi, order * 70f + l / w * 120f, steps * LED_STEP_MILLIS, pitch = pitch)
+                    units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, l / w * 90f), steps * LED_STEP_MILLIS, pitch = pitch)
                 }
             }
             BoardCellKind.SEGMENT, BoardCellKind.TUBE -> {
                 val motion = if (cell.kind == BoardCellKind.TUBE) BoardMotion.NIXIE else BoardMotion.SEGMENT
-                units += TransitionUnit(motion, li, ti, ri, bi, order * 30f + l / w * 140f, motionMillis(motion))
+                units += TransitionUnit(motion, li, ti, ri, bi, begin(t, b, l / w * 90f + jitter * 30f), motionMillis(motion))
             }
         }
     }
@@ -175,15 +228,21 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
     val bands = changedBands(grid, covered, cols, rows)
     // Bands are drawn first: their margin may reach into a moving cell, which is then drawn over it.
     val cellUnits = units.toList(); units.clear()
-    bands.forEachIndexed { index, band ->
+    // Build 160: a band reaching over several rows is cut at their borders, so each row keeps its own timing.
+    val pieces = bands.flatMap { band ->
         val l = band[0] * BLOCK; val t = band[1] * BLOCK
         val r = min(w, (band[2] + 1) * BLOCK); val b = min(h, (band[3] + 1) * BLOCK)
+        val cuts = listOf(t) + (slots?.borders(t, b) ?: emptyList()) + b
+        cuts.zipWithNext { top, bottom -> intArrayOf(l, top, r, bottom) }
+    }
+    pieces.forEach { (l, t, r, b) ->
         val fill = new.bitmap.getPixel(min(w - 1, max(0, l)), min(h - 1, max(0, t)))
         val start = when (boardMotion) {
-            BoardMotion.E_INK -> 0f
+            BoardMotion.E_INK -> begin(t.toFloat(), b.toFloat(), 0f)
+            // The beam and the teletext decoder really work from top to bottom.
             BoardMotion.CRT -> t.toFloat() / h * 380f
-            BoardMotion.TELETEXT -> t.toFloat() / h * 640f
-            else -> index * 45f
+            BoardMotion.TELETEXT -> t.toFloat() / h * 420f
+            else -> begin(t.toFloat(), b.toFloat(), 0f)
         }
         val duration = when (boardMotion) {
             BoardMotion.TERMINAL -> ((r - l) / max(1f, (b - t) * .62f)).coerceIn(4f, 40f) * 13f
@@ -205,9 +264,42 @@ fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
     }
     val dark = ColorUtils.calculateLuminance(new.background) < .5
     val needsCommon = planned.any { it.motion in setOf(BoardMotion.SEGMENT, BoardMotion.VFD, BoardMotion.LCD, BoardMotion.NIXIE) }
+    val plated = planned.filter { it.motion == BoardMotion.SLIDE || it.motion == BoardMotion.TERMINAL }
     return TransitionPlan(planned, planned.maxOf { it.start + it.duration }, if (needsCommon) commonPicture(old.bitmap, new.bitmap, dark) else null,
-        dark, new.ink, new.background)
+        dark, new.ink, new.background, if (plated.isEmpty()) null else cleanPlate(new.bitmap, plated))
 }
+
+/** Build 160: a new row waits until the others have begun to change, then the new rows follow one after another. */
+internal const val ARRIVE_DELAY_MILLIS = 220f
+internal const val ARRIVE_STEP_MILLIS = 80f
+
+/**
+ * Build 160 · the screen under the gliding rows without their text (no solid patch of one colour any more, which
+ * showed as a block on screens with a gradient or texture): per column, the background above and below the band
+ * (the median of its margin lines, so a ruling or a stray pixel does not count), blended from top to bottom.
+ */
+internal fun cleanPlate(picture: Bitmap, units: List<TransitionUnit>): Bitmap? = try {
+    val plate = picture.copy(Bitmap.Config.ARGB_8888, true)
+    for (u in units) {
+        val width = u.width; val height = u.height
+        if (width <= 0 || height <= 0) continue
+        val lines = min(BLOCK, max(1, height / 3))
+        fun medians(from: Int, step: Int): IntArray {
+            val rows = Array(lines) { IntArray(width) }
+            for (i in 0 until lines) picture.getPixels(rows[i], 0, width, u.left, (from + i * step).coerceIn(0, picture.height - 1), width, 1)
+            return IntArray(width) { x -> rows.map { it[x] }.sortedBy { c -> ColorUtils.calculateLuminance(c) }[lines / 2] }
+        }
+        val above = medians(u.top, 1)
+        val below = medians(u.bottom - 1, -1)
+        val line = IntArray(width)
+        for (y in 0 until height) {
+            val f = if (height <= 1) 0f else y.toFloat() / (height - 1)
+            for (x in 0 until width) line[x] = ColorUtils.blendARGB(above[x], below[x], f)
+            plate.setPixels(line, 0, width, u.left, u.top + y, width, 1)
+        }
+    }
+    plate
+} catch (_: OutOfMemoryError) { null }
 
 internal const val FLAP_FIRST_MILLIS = 120f
 internal const val FLAP_FLUTTER_MILLIS = 72f

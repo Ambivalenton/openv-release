@@ -19,31 +19,34 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class Build81Test {
-    @Test fun everyDisplayContrastsWithItsAppThemeAndStaysLegible() {
+    /** Build 160 · every theme's "Display" is a real, selectable display type and stays legible. */
+    @Test fun everyDisplayIsARealDisplayTypeAndStaysLegible() {
         for (theme in AppTheme.entries) {
-            val d = displayProfile(theme)
-            assertEquals("${theme.name}: light themes get dark screens and vice versa", theme.dark, d.light)
-            assertTrue(theme.name, ColorUtils.calculateContrast(d.ink, d.background) >= 4.5)
-            assertTrue(theme.name, ColorUtils.calculateContrast(d.accent, d.background) >= 4.5)
+            val design = themeDisplayDesign(theme)
+            assertTrue("${theme.name}: $design", design in supportedBoardDesigns && !design.followsAppTheme)
+            val m = boardPresentation(StoredState(settings = AppSettings(appTheme = theme, board = BoardSettings(design = BoardDesign.APP_THEME))), appThemeScheme(theme))
+            assertEquals(theme.name, design, m.design)
+            assertTrue(theme.name, ColorUtils.calculateContrast(m.colors.foreground.toInt(), m.colors.background.toInt()) >= 4.5)
+            assertTrue(theme.name, ColorUtils.calculateContrast(m.colors.accent.toInt(), m.colors.background.toInt()) >= 4.5)
         }
-        // Art becomes painting, retro becomes a game, systems keep their window.
-        assertEquals(DisplayMaterial.PAINTING, displayProfile(AppTheme.REN_LUMEN).material)
-        assertEquals(DisplayMaterial.GAME, displayProfile(AppTheme.POCKET_CONSOLE).material)
-        assertEquals(DisplayMaterial.OS_WINDOW, displayProfile(AppTheme.OS_MAC_LEOPARD).material)
-        assertTrue(AppTheme.entries.map { displayProfile(it).material }.toSet().size >= 14)
+        // Many types are in use, the six new ones included.
+        val used = AppTheme.entries.map { themeDisplayDesign(it) }.toSet()
+        assertTrue("${used.size}", used.size >= 15)
+        assertTrue(used.containsAll(hardwareBoardDesigns))
     }
 
     @Test fun customThemeColoursTintTheDisplay() {
         val theme = AppTheme.CLASSIC_LIGHT
         val custom = theme.defaultColors().copy(accent = 0xFFB3261E)
-        assertNotEquals(displayProfile(theme).accent, displayProfile(theme, custom).accent)
+        val design = themeDisplayDesign(theme)
+        assertNotEquals(themeDisplayColors(theme, design), themeDisplayColors(theme, design, custom))
     }
 
     @Test fun bothFollowingBoardsUseTheirOwnColoursAndRender() {
         for (theme in listOf(AppTheme.CLASSIC_LIGHT, AppTheme.FROSTED_BERRY, AppTheme.OS_WIN_95, AppTheme.VINTAGE_TRANSIT)) for (design in listOf(BoardDesign.APP_THEME, BoardDesign.APP_INTEGRATED)) {
             val state = StoredState(settings = AppSettings(appTheme = theme, board = BoardSettings(design = design)))
             val m = boardPresentation(state, appThemeScheme(theme))
-            assertEquals(design, m.design); assertTrue(design.followsAppTheme)
+            assertEquals(if (design == BoardDesign.APP_THEME) themeDisplayDesign(theme) else design, m.design); assertTrue(design.followsAppTheme)
             assertEquals(design == BoardDesign.APP_INTEGRATED, m.appPalette != null)
             assertTrue(ColorUtils.calculateContrast(m.colors.foreground.toInt(), m.colors.background.toInt()) >= 4.5)
             val b = BoardRenderer.render(m, 340f, 270f); assertEquals(255, android.graphics.Color.alpha(b.getPixel(170, 135))); b.recycle()

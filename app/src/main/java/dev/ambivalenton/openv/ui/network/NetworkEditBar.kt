@@ -92,7 +92,7 @@ internal object NetworkEditBarGeometry {
     const val SETTINGS_START = .46f
 }
 
-private fun stagger(progress: Float, start: Float) = ((progress - start) / (1f - start)).coerceAtLeast(0f)
+internal fun stagger(progress: Float, start: Float) = ((progress - start) / (1f - start)).coerceAtLeast(0f)
 
 /**
  * The pencil above the network plan morphs into a toolbar (build 73). The open bar spans the
@@ -240,9 +240,11 @@ private fun contrastingAddShape(): Shape {
  * so neither its corners nor its shadow are cut by the box.
  */
 @Composable
-private fun BoxScope.ToolBox(
+internal fun BoxScope.ToolBox(
     rightGap: Dp, boxWidth: Dp, reveal: Float, active: Boolean, label: String, tag: String, boxFill: Color, boxInk: Color,
     fill: Color, icon: Int, tint: Color, motion: IconTapMotion, onClick: () -> Unit, shape: Shape?, buttonSize: Dp,
+    /** Build 160: measured from the bar's left edge (the board's bar grows from its pencil on the left). */
+    fromStart: Boolean = false,
 ) {
     val tap = rememberIconTap(motion)
     val interaction = remember { MutableInteractionSource() }
@@ -250,7 +252,8 @@ private fun BoxScope.ToolBox(
     val visible = reveal.coerceIn(0f, 1f)
     val boxHeight = NetworkEditBarGeometry.BOX_HEIGHT
     Box(
-        Modifier.align(Alignment.BottomEnd).offset(x = -rightGap, y = -(NetworkEditBarGeometry.OPEN_HEIGHT - boxHeight) / 2).width(boxWidth).height(boxHeight)
+        Modifier.align(if (fromStart) Alignment.BottomStart else Alignment.BottomEnd)
+            .offset(x = if (fromStart) rightGap else -rightGap, y = -(NetworkEditBarGeometry.OPEN_HEIGHT - boxHeight) / 2).width(boxWidth).height(boxHeight)
             .graphicsLayer {
                 alpha = (visible * 1.6f).coerceIn(0f, 1f)
                 // Fading must not render into a buffer of the box's size, which would cut the shadow.
@@ -293,7 +296,7 @@ private fun BoxScope.ToolBox(
 /** Round themes get the expressive press morph (circle → rounded square); other themes keep their
  * own corners (cut, bevelled, square), so the bar matches every app theme. */
 @Composable
-private fun themedPressShape(interaction: MutableInteractionSource, size: Dp): Shape {
+internal fun themedPressShape(interaction: MutableInteractionSource, size: Dp): Shape {
     val visuals = LocalAppVisuals.current
     val morph = pressMorphShape(interaction, 50, 30)
     val round = visuals.radiusScale >= 1f && (visuals.theme?.shapeStyle ?: ThemeShape.ROUNDED) == ThemeShape.ROUNDED
@@ -302,16 +305,19 @@ private fun themedPressShape(interaction: MutableInteractionSource, size: Dp): S
 
 /** One round tool. [slotEnd] is the distance of its right edge from the bar's right edge. */
 @Composable
-private fun BoxScope.ToolButton(
+internal fun BoxScope.ToolButton(
     slotEnd: Dp, reveal: Float, active: Boolean, label: String, tag: String, fill: Color,
     icon: Int, tint: Color, motion: IconTapMotion, onClick: () -> Unit,
+    /** Build 160: [slotEnd] is measured from the bar's left edge. */
+    fromStart: Boolean = false,
 ) {
     val tap = rememberIconTap(motion)
     val interaction = remember { MutableInteractionSource() }
     val shape = themedPressShape(interaction, NetworkEditBarGeometry.BUTTON)
     val visible = reveal.coerceIn(0f, 1f)
     Box(
-        Modifier.align(Alignment.BottomEnd).offset(x = -slotEnd, y = -(NetworkEditBarGeometry.OPEN_HEIGHT - NetworkEditBarGeometry.BUTTON) / 2)
+        Modifier.align(if (fromStart) Alignment.BottomStart else Alignment.BottomEnd)
+            .offset(x = if (fromStart) slotEnd else -slotEnd, y = -(NetworkEditBarGeometry.OPEN_HEIGHT - NetworkEditBarGeometry.BUTTON) / 2)
             .size(NetworkEditBarGeometry.BUTTON)
             .graphicsLayer {
                 alpha = (visible * 1.6f).coerceIn(0f, 1f)

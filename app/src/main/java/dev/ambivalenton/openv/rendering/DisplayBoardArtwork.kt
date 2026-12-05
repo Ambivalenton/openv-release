@@ -9,38 +9,6 @@ import androidx.core.graphics.ColorUtils
 import dev.ambivalenton.openv.data.model.*
 import kotlin.math.*
 
-/** Emissive colours retain each theme's hue; reflective LCDs retain their dark liquid crystals. */
-internal fun themedDisplayColors(theme:AppTheme,source:BoardColors,secondary:Long=theme.secondary):BoardColors {
-    fun blend(a:Long,b:Long,t:Float)=(ColorUtils.blendARGB(a.toInt(),b.toInt(),t).toLong() or 0xff000000L) and 0xffffffffL
-    // A light emitter keeps the hue of the theme colour but shines bright and saturated.
-    fun diode(color:Long):Long {
-        val hct=dev.ambivalenton.openv.color.utilities.Hct.fromInt(color.toInt())
-        return dev.ambivalenton.openv.color.utilities.Hct.from(hct.hue,max(hct.chroma,58.0),78.0).toInt().toLong() and 0xffffffffL
-    }
-    return when(boardDisplayTechnology(theme)) {
-        BoardDisplayTechnology.REFLECTIVE_LCD->BoardColors(0xff253520,blend(source.background,0xffacb6a1,.38f),0xff253520)
-        BoardDisplayTechnology.VFD->BoardColors(blend(source.accent,0xffffedd0,.72f),
-            blend(0xff080c0b,source.background,.065f),blend(source.accent,0xffffcf88,.64f))
-        BoardDisplayTechnology.MONO_CRT->{
-            val phosphor=if(theme==AppTheme.SPACE_TERMINAL)blend(source.accent,0xffa7f5b4,.75f) else blend(source.accent,0xfff2edd4,.76f)
-            BoardColors(phosphor,blend(0xff080d0c,source.background,.06f),phosphor)
-        }
-        BoardDisplayTechnology.COLOR_CRT->BoardColors(blend(secondary,0xfff1f9ff,.74f),
-            blend(0xff080b16,source.background,.075f),blend(source.accent,0xfff5dbfb,.62f))
-        BoardDisplayTechnology.TFT_LCD->BoardColors(0xfff0f8ff,blend(0xff102537,source.accent,.16f),blend(source.accent,0xffc7f1ff,.72f))
-        BoardDisplayTechnology.OLED,BoardDisplayTechnology.MICRO_LED->BoardColors(blend(secondary,0xfff1f7f8,.79f),
-            blend(0xff020508,source.background,.055f),blend(source.accent,0xffeaf7ff,.62f))
-        // Diodes and cells glow in the theme's hue at full luminance.
-        BoardDisplayTechnology.LED_MATRIX,BoardDisplayTechnology.SEGMENT_LED->BoardColors(diode(source.accent),
-            blend(0xff040506,source.background,.04f),diode(secondary))
-        BoardDisplayTechnology.FLIP_DOT->BoardColors(blend(diode(source.accent),0xffffe14d,.55f),0xff121410,blend(diode(secondary),0xffffe14d,.35f))
-        BoardDisplayTechnology.SPLIT_FLAP->BoardColors(0xfff4f1e8,blend(0xff17191d,source.background,.06f),blend(diode(source.accent),0xfff4f1e8,.25f))
-        BoardDisplayTechnology.E_INK->BoardColors(0xff1c1c1a,blend(0xffe6e5df,source.background,.12f),blend(source.accent,0xff1c1c1a,.4f))
-        BoardDisplayTechnology.NIXIE->BoardColors(0xffffa04d,0xff100b09,blend(diode(source.accent),0xffffc890,.6f))
-        BoardDisplayTechnology.PLASMA->BoardColors(0xffff7b2e,0xff1a0904,0xffffb07a)
-    }
-}
-
 /** Whole-screen materials: the host card alone owns corners, with no nested bezel/frame. */
 internal fun drawDisplayGlass(c:Canvas,theme:AppTheme,technology:BoardDisplayTechnology,
     w:Float,h:Float,colors:BoardColors,decoration:Boolean) {

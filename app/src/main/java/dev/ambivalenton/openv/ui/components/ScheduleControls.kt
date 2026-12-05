@@ -88,25 +88,7 @@ private val ScheduleGap = 8.dp
     // acceleration – it lags and stretches, swings on when the row brakes, swings back and settles.
     val row = modeSlide ?: rememberSearchEditorMotion(modeAway, null, false, quiet).row
     val travelPx = -(rowWidth + with(density) { 32.dp.toPx() })
-    val sway = remember { CapsuleSwayState() }
-    val target = row.targetValue
-    LaunchedEffect(row, target, travelPx, quiet) {
-        if (quiet || rowWidth == 0) { sway.reset(); return@LaunchedEffect }
-        val damping = if (target == 1f) .8f else .58f
-        val stiffness = if (target == 1f) 340f else 260f
-        val travelDp = travelPx / density.density
-        var last = withFrameNanos { it }
-        while (true) {
-            val now = withFrameNanos { it }
-            val dt = ((now - last) / 1e9f).coerceIn(0f, 1f / 30f); last = now
-            val x = (row.value - target) * travelDp; val v = row.velocity * travelDp
-            // The row's own spring gives its acceleration exactly (dp/s²).
-            val a = -stiffness * x - 2f * damping * kotlin.math.sqrt(stiffness) * v
-            sway.physics.step(dt, v, a)
-            sway.publish()
-            if (!row.isRunning && row.value == target && sway.physics.resting) { sway.reset(); break }
-        }
-    }
+    val sway = rememberRowSway(row, travelPx, quiet || rowWidth == 0)
     // Build 121: the room of the "Jetzt" area is only kept free while the area is out. Before, it was always
     // reserved; at a large system font "Abfahrt | Ankunft" then sat exactly at the limit, and a one-pixel
     // difference on landing a page let the capsule shrink in one jump. Now the pill keeps its natural size and
@@ -145,6 +127,34 @@ private val ScheduleGap = 8.dp
 }
 
 /**
+ * Build 105/160 · the capsule's swing while its row slides on [row] (the editor spring: .8/340 out, .58/260 back)
+ * over [travelPx]. The row's own spring gives its acceleration exactly; each end of the capsule feels it.
+ */
+@Composable internal fun rememberRowSway(row: Animatable<Float, AnimationVector1D>, travelPx: Float, still: Boolean): CapsuleSwayState {
+    val density = LocalDensity.current
+    val sway = remember { CapsuleSwayState() }
+    val target = row.targetValue
+    LaunchedEffect(row, target, travelPx, still) {
+        if (still) { sway.reset(); return@LaunchedEffect }
+        val damping = if (target == 1f) .8f else .58f
+        val stiffness = if (target == 1f) 340f else 260f
+        val travelDp = travelPx / density.density
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1e9f).coerceIn(0f, 1f / 30f); last = now
+            val x = (row.value - target) * travelDp; val v = row.velocity * travelDp
+            // The row's own spring gives its acceleration exactly (dp/s²).
+            val a = -stiffness * x - 2f * damping * kotlin.math.sqrt(stiffness) * v
+            sway.physics.step(dt, v, a)
+            sway.publish()
+            if (!row.isRunning && row.value == target && sway.physics.resting) { sway.reset(); break }
+        }
+    }
+    return sway
+}
+
+/**
  * Build 124 · the width of the "Jetzt" area (pure, unit-tested): what it would like ([preferred]), but never more
  * than the pill at its natural width leaves free, and never less than 30 % of the row.
  */
@@ -154,18 +164,18 @@ internal fun nowAreaWidth(width: Int, pillNatural: Int, preferred: Int, gap: Int
 private val TimeModeOptions @Composable get() = listOf(TimeMode.DEPARTURE to tr("Abfahrt"), TimeMode.ARRIVAL to tr("Ankunft"))
 
 /** The widest label of "Abfahrt | Ankunft" in pixels (both weights: a theme font may draw its medium cut wider). */
-@Composable private fun rememberTimeModeWidest(options: List<Pair<TimeMode, String>>, base: androidx.compose.ui.text.TextStyle): Int {
+@Composable private fun rememberTimeModeWidest(labels: List<String>, base: androidx.compose.ui.text.TextStyle): Int {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(options, base, density) {
-        options.maxOf { (_, label) -> listOf(FontWeight.SemiBold, FontWeight.Medium).maxOf { w ->
+    return remember(labels, base, density) {
+        labels.maxOf { label -> listOf(FontWeight.SemiBold, FontWeight.Medium).maxOf { w ->
             measurer.measure(label, base.copy(fontWeight = w), maxLines = 1, softWrap = false).size.width } }
     }
 }
 
 /** The width "Abfahrt | Ankunft" takes with all the room it wants: both labels at full size with their padding. */
 @Composable internal fun rememberTimeModeNaturalWidth(): Int {
-    val widest = rememberTimeModeWidest(TimeModeOptions, MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+    val widest = rememberTimeModeWidest(TimeModeOptions.map { it.second }, MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
     return with(LocalDensity.current) { 2 * (widest + 2 * TimeModeLabelPadding.roundToPx()) + 2 * ModePillInset.roundToPx() + 2 }
 }
 
@@ -178,11 +188,25 @@ private val TimeModeOptions @Composable get() = listOf(TimeMode.DEPARTURE to tr(
     /** Build 105: how the capsule's two ends swing on their own while the pill moves. */
     capsuleSway: CapsuleSwayState? = null) {
     val options = TimeModeOptions
+    ModeSwitch(options.map { it.second }, if (mode == TimeMode.ARRIVAL) 1 else 0, { onMode(options[it].first) }, modifier,
+        capsuleSway, options.map { "time-mode-${it.first.name}" }, "time-mode-pill")
+}
+
+/**
+ * Build 160 · the pill of "Abfahrt | Ankunft" for any two choices (also "Haltestellen-Liste | In der Nähe" under the
+ * board): the same shell, capsule, springs, swipe lever, haptics and font fitting. [tags] name each choice for tests.
+ */
+@Composable internal fun ModeSwitch(labels: List<String>, index: Int, onIndex: (Int) -> Unit, modifier: Modifier = Modifier,
+    capsuleSway: CapsuleSwayState? = null, tags: List<String> = labels.indices.map { "mode-switch-$it" }, pillTag: String = "mode-switch",
+    /** The pill is at least this tall (the board's bar matches its 48 dp pencil). */
+    minHeight: androidx.compose.ui.unit.Dp = ModePillHeight,
+    /** Both halves share the whole width instead of taking their natural size. */
+    fill: Boolean = false) {
     val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Both weights are measured: a theme font may draw its medium cut wider than its semi-bold one.
-    val widest = rememberTimeModeWidest(options, base)
+    val widest = rememberTimeModeWidest(labels, base)
     val lineHeight = remember(base, density) { measurer.measure("Ag", base, maxLines = 1).size.height }
     BoxWithConstraints(modifier) {
         val inset = with(density) { ModePillInset.toPx() }
@@ -193,7 +217,7 @@ private val TimeModeOptions @Composable get() = listOf(TimeMode.DEPARTURE to tr(
             for (round in 0 until 4) {
                 if (f.scale >= 1f) break
                 val style = scaledLabel(base, f.scale)
-                val width = options.maxOf { (_, label) -> listOf(FontWeight.SemiBold, FontWeight.Medium).maxOf { w ->
+                val width = labels.maxOf { label -> listOf(FontWeight.SemiBold, FontWeight.Medium).maxOf { w ->
                     measurer.measure(label, style.copy(fontWeight = w), maxLines = 1, softWrap = false).size.width } }
                 val available = (constraints.maxWidth - 2 * inset) / 2f - 2 * f.padding - 2f
                 if (width <= available) break
@@ -202,8 +226,8 @@ private val TimeModeOptions @Composable get() = listOf(TimeMode.DEPARTURE to tr(
             f
         }
         val text = with(density) { (lineHeight * fit.scale).toDp() }
-        val height = if (text + ModePillInset * 2 + 14.dp > ModePillHeight) text + ModePillInset * 2 + 14.dp else ModePillHeight
-        TimeModeSwitchBody(options, mode, onMode, if (fit.scale < 1f) scaledLabel(base, fit.scale) else base, fit.padding, height, capsuleSway)
+        val height = if (text + ModePillInset * 2 + 14.dp > minHeight) text + ModePillInset * 2 + 14.dp else minHeight
+        ModeSwitchBody(labels, index, onIndex, tags, pillTag, if (fit.scale < 1f) scaledLabel(base, fit.scale) else base, fit.padding, height, capsuleSway, fill)
     }
 }
 
@@ -225,10 +249,9 @@ internal fun timeModeLabelFit(maxWidth: Int, widest: Int, inset: Float, padding:
 private val TimeModeLabelPadding = 16.dp
 private val TimeModeMinPadding = 6.dp
 
-@Composable private fun TimeModeSwitchBody(options: List<Pair<TimeMode, String>>, mode: TimeMode, onMode: (TimeMode) -> Unit,
+@Composable private fun ModeSwitchBody(options: List<String>, index: Int, onIndex: (Int) -> Unit, tags: List<String>, pillTag: String,
     labelStyle: androidx.compose.ui.text.TextStyle, labelPadding: Float, pillHeight: androidx.compose.ui.unit.Dp,
-    capsuleSway: CapsuleSwayState? = null) {
-    val index = if (mode == TimeMode.ARRIVAL) 1 else 0
+    capsuleSway: CapsuleSwayState? = null, fill: Boolean = false) {
     val visuals = LocalAppVisuals.current
     val quiet = LocalAppSettings.current.reduceMotion
     val view = LocalView.current
@@ -261,11 +284,11 @@ private val TimeModeMinPadding = 6.dp
             scope.launch { shell.inflate(); shell.settle() }
             scope.launch { kotlinx.coroutines.delay(140); shell.land() }
         }
-        onMode(options[next].first)
+        onIndex(next)
     }
     Layout(content = {
-        options.forEachIndexed { i, (_, label) ->
-            Box(Modifier.testTag("time-mode-${options[i].first.name}")
+        options.forEachIndexed { i, label ->
+            Box(Modifier.testTag(tags[i])
                 .selectable(i == index, interactionSource = remember { MutableInteractionSource() }, indication = null,
                     role = Role.Tab, onClick = { choose(i) }), contentAlignment = Alignment.Center) {
                 // One size for both labels; never an ellipsis. The shared size is computed above; auto-size
@@ -278,7 +301,7 @@ private val TimeModeMinPadding = 6.dp
                         maxFontSize = labelStyle.fontSize, stepSize = .25.sp))
             }
         }
-    }, modifier = Modifier.height(pillHeight).selectableGroup().testTag("time-mode-pill")
+    }, modifier = Modifier.height(pillHeight).selectableGroup().testTag(pillTag)
         .onSizeChanged { slotPx = (it.width - 2 * with(density) { ModePillInset.toPx() }) / 2f }
         // The capsule is drawn left to right in both directions, so the lever is too.
         .detentSwipe(true, options.size, { index }, { slotPx }, rtl = false, onLean = { lean = it }, onCommit = { choose(it) })
@@ -320,7 +343,8 @@ private val TimeModeMinPadding = 6.dp
         val inset = ModePillInset.roundToPx()
         val height = pillHeight.roundToPx()
         val natural = measurables.maxOf { it.maxIntrinsicWidth(height) }
-        val slot = min(natural, ((constraints.maxWidth - 2 * inset) / 2).coerceAtLeast(0))
+        val room = ((constraints.maxWidth - 2 * inset) / 2).coerceAtLeast(0)
+        val slot = if (fill && constraints.hasBoundedWidth) room else min(natural, room)
         val placeables = measurables.map { it.measure(Constraints.fixed(slot, height - 2 * inset)) }
         layout(slot * 2 + 2 * inset, height) { placeables.forEachIndexed { i, p -> p.place(inset + i * slot, inset) } }
     }

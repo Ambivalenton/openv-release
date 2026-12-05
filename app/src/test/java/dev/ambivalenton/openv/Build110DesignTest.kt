@@ -4,8 +4,7 @@ package dev.ambivalenton.openv
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import dev.ambivalenton.openv.data.model.*
-import dev.ambivalenton.openv.rendering.DisplayMaterial
-import dev.ambivalenton.openv.rendering.displayProfile
+import dev.ambivalenton.openv.rendering.themeDisplayDesign
 import dev.ambivalenton.openv.ui.network.PlanFinish
 import dev.ambivalenton.openv.ui.network.planFinishFor
 import org.junit.Assert.*
@@ -36,39 +35,22 @@ class Build110DesignTest {
         assertEquals(PlanFinish.PLAIN, planFinishFor(AppTheme.CLASSIC_LIGHT))
     }
 
-    @Test fun collectionScreensAreMadeOfTheirMaterial() {
-        collection("TEXTILE_").forEach { assertEquals(it.name, DisplayMaterial.EMBROIDERY, displayProfile(it).material) }
-        collection("MINERAL_").forEach { assertEquals(it.name, DisplayMaterial.ENGRAVED, displayProfile(it).material) }
-        collection("PET_").forEach { assertEquals(it.name, DisplayMaterial.LETTERBOARD, displayProfile(it).material) }
-        collection("GAME_").forEach { assertEquals(it.name, DisplayMaterial.GAME, displayProfile(it).material) }
-        // Ten games, at least five different screens, each in counter-brightness to its design.
-        assertTrue(collection("GAME_").map { displayProfile(it).motif }.distinct().size >= 5)
-        (collection("TEXTILE_") + collection("MINERAL_") + collection("PET_") + collection("GAME_"))
-            .forEach { assertEquals(it.name, it.dark, displayProfile(it).light) }
+    /** Build 160 · "Display" shows the real display type of each collection, a few themes choose their own. */
+    @Test fun collectionsShowTheirOwnDisplays() {
+        collection("TEXTILE_").filter { it != AppTheme.TEXTILE_SILK }.forEach { assertEquals(it.name, BoardDesign.DOT_MATRIX, themeDisplayDesign(it)) }
+        collection("PET_DOG").forEach { assertEquals(it.name, BoardDesign.FLIP_DOT, themeDisplayDesign(it)) }
+        collection("PET_CAT").forEach { assertEquals(it.name, BoardDesign.LAMP_MATRIX, themeDisplayDesign(it)) }
+        // Twenty-two games, at least six different displays.
+        assertTrue(collection("GAME_").map { themeDisplayDesign(it) }.distinct().size >= 6)
     }
 
-    /** Build 112 · every screen era shows the board on the screen of its year: tubes, early flat panels, e-ink. */
+    /** Build 112/160 · screen eras before 2000 show the board on a tube. */
     @Test fun screenErasUseTheScreensOfTheirYear() {
         val eras = groupedAppThemes().first { it.first == AppThemeGroup.SYSTEMS }.second
         val tube = eras.filter { it.title.take(4).toInt() < 2000 }
         assertTrue(tube.size >= 4)
-        tube.forEach { assertEquals(it.name, DisplayMaterial.CRT, displayProfile(it).material) }
-        eras.forEach { t ->
-            val d = displayProfile(t)
-            assertNotEquals(t.name, DisplayMaterial.OS_WINDOW, d.material)
-            assertEquals(t.name, t.dark, d.light)
-            assertTrue(t.name, ColorUtils.calculateContrast(d.ink, d.background or android.graphics.Color.BLACK) >= 4.5)
-            assertTrue(t.name, ColorUtils.calculateContrast(d.accent, d.background or android.graphics.Color.BLACK) >= 4.5)
-        }
-        assertEquals(DisplayMaterial.E_PAPER, displayProfile(AppTheme.OS_ANDROID_HOLO).material)
-    }
-
-    @Test fun collectionScreensStayReadable() {
-        (collection("TEXTILE_") + collection("MINERAL_") + collection("PET_") + collection("GAME_")).forEach { t ->
-            val d = displayProfile(t)
-            assertTrue("${t.name} ink", ColorUtils.calculateContrast(d.ink, d.background or android.graphics.Color.BLACK) >= 4.5)
-            assertTrue("${t.name} accent", ColorUtils.calculateContrast(d.accent, d.background or android.graphics.Color.BLACK) >= 4.5)
-        }
+        tube.forEach { assertEquals(it.name, BoardDesign.RETRO_CRT, themeDisplayDesign(it)) }
+        eras.filter { it !in tube }.forEach { assertEquals(it.name, BoardDesign.DB, themeDisplayDesign(it)) }
     }
 }
 

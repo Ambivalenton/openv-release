@@ -19,9 +19,6 @@ import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.data.repository.*
 import dev.ambivalenton.openv.rendering.*
 import dev.ambivalenton.openv.ui.AppViewModel
-import dev.ambivalenton.openv.ui.components.DeparturesFooter
-import dev.ambivalenton.openv.ui.components.nearestFractionLeft
-import dev.ambivalenton.openv.ui.components.nearestMinutesLeft
 import dev.ambivalenton.openv.ui.components.segmentLevels
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import java.io.File
@@ -213,16 +210,8 @@ class Build159RulesTest {
         assertTrue(old > .1f && new > .1f)
     }
 
-    @Test fun theFooterCountsTheMinutesLeft() {
+    @Test fun theNearestBoardKnowsWhenItStarted() {
         val until = T + NEAREST_BOARD_MILLIS
-        assertEquals(5, nearestMinutesLeft(until, T))
-        assertEquals(5, nearestMinutesLeft(until, T + 1_000))
-        assertEquals(1, nearestMinutesLeft(until, until - 59_000))
-        assertEquals(0, nearestMinutesLeft(until, until))
-        assertEquals(0, nearestMinutesLeft(until, until + 10_000))
-        assertEquals(1f, nearestFractionLeft(until, T), .0001f)
-        assertEquals(.5f, nearestFractionLeft(until, T + NEAREST_BOARD_MILLIS / 2), .0001f)
-        assertEquals(0f, nearestFractionLeft(until, until + 1), .0001f)
         assertEquals(T, NearestBoard(until).startedAt)
     }
 }
@@ -422,41 +411,5 @@ class Build159BoardTest {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(NEAREST_BOARD_MILLIS + 1_000))
             assertNull(vm.state.value.nearestBoard)
         } finally { holder.clear() }
-    }
-}
-
-/** Build 159 · the footer: "In der Nähe" becomes "Zur Liste" and the list button the countdown. */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = OpenVApp::class, qualifiers = "de-rDE-w411dp-h900dp-mdpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class Build159FooterUiTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-
-    @Test fun theNearestButtonTurnsIntoTheWayBack() {
-        var nearest by mutableStateOf<NearestBoard?>(null)
-        var taps = 0; var lists = 0
-        compose.setContent {
-            OpenVTheme(AppSettings()) { Surface { DeparturesFooter({ lists++ }, nearest) { taps++ } } }
-        }
-        compose.onNodeWithText("Haltestellen-Liste").assertIsDisplayed()
-        compose.onNodeWithTag("footer-nearest").assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(1, taps) }
-        compose.onNodeWithTag("footer-stops").performClick()
-        compose.runOnIdle { assertEquals(1, lists) }
-
-        val now = System.currentTimeMillis()
-        nearest = NearestBoard(until = now + NEAREST_BOARD_MILLIS, startedAt = now)
-        compose.mainClock.advanceTimeBy(1_200)
-        compose.onNodeWithText("Zur Liste").assertExists()
-        compose.onNodeWithTag("footer-nearest-status").assertExists()
-        compose.onNodeWithText("noch 5 Min.").assertExists()
-        compose.onNodeWithTag("footer-stops").assertDoesNotExist()
-        compose.onNodeWithTag("footer-nearest").performClick()
-        compose.runOnIdle { assertEquals(2, taps) }
-
-        nearest = null
-        compose.mainClock.advanceTimeBy(1_200)
-        compose.onNodeWithTag("footer-stops").assertExists()
-        compose.onNodeWithTag("footer-nearest-status").assertDoesNotExist()
     }
 }

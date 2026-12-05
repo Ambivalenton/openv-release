@@ -39,6 +39,8 @@ data class BoardPresentation(
     val themeTypeface:Typeface?=null,
     /** "App-Theme" board: the app's own surfaces and inks, so the board blends into the screen. */
     val appPalette:BoardAppPalette?=null,
+    /** Build 160: keeps the room of the journey links although no row has one (the rows stay where they were). */
+    val journeyRows:Boolean=false,
 ) {
     fun description(limit: Int = rows.size): String =
         title +
@@ -82,15 +84,24 @@ fun boardPresentation(
     nearest: DepartureBoardState? = null,
 ): BoardPresentation {
     val options = state.settings.board
-    val following=normalizedBoardDesign(options.design).followsAppTheme
-    val design=if(inApp&&options.forceMaterialInApp&&!following)BoardDesign.MATERIAL else normalizedBoardDesign(options.design)
-    val integrated=design==BoardDesign.APP_INTEGRATED
-    val palette=if(integrated)scheme.boardAppPalette() else null
+    val chosen=normalizedBoardDesign(options.design)
+    val following=chosen.followsAppTheme
     val appStyle=if(following)state.settings.appTheme?:when {
         state.settings.themeMode==ThemeMode.AMOLED->AppTheme.AMOLED_BLACK
         scheme.background.luminance()<.35f->AppTheme.CLASSIC_DARK
         else->AppTheme.CLASSIC_LIGHT
     }else null
+    // Build 160: "Display" is a real display type chosen for the theme, drawn like that type in the theme's colours.
+    val displayDesign=if(chosen==BoardDesign.APP_THEME)themeDisplayDesign(appStyle!!) else null
+    val design=displayDesign ?: if(inApp&&options.forceMaterialInApp&&!following)BoardDesign.MATERIAL else chosen
+    val integrated=design==BoardDesign.APP_INTEGRATED
+    val palette=if(integrated)scheme.boardAppPalette() else null
+    // The theme's colours as the user set them; without a chosen theme the app's own (possibly dynamic) colours.
+    val themeColors=if(displayDesign==null)null else if(state.settings.appTheme==null) AppThemeColors(
+        scheme.background.toArgb().toLong() and 0xffffffffL,scheme.surfaceContainer.toArgb().toLong() and 0xffffffffL,
+        scheme.primary.toArgb().toLong() and 0xffffffffL,scheme.secondary.toArgb().toLong() and 0xffffffffL,
+        scheme.onSurface.toArgb().toLong() and 0xffffffffL)
+        else state.settings.appThemeColors[appStyle] ?: appStyle!!.defaultColors()
     val cached =
         nearest ?: state.departureBoard.takeIf { it.configurationKey == boardConfigurationKey(state) }
             ?: DepartureBoardState()
@@ -100,17 +111,12 @@ fun boardPresentation(
             scheme.surfaceContainer.toArgb().toLong() and 0xffffffffL,
             scheme.primary.toArgb().toLong() and 0xffffffffL,
         )
-    // "App-Theme" (APP_INTEGRATED) with a ThemeLanguage design is printed in the app's own
-    // material; "Display" (APP_THEME) shows either a curated screen or the language's real technology.
+    // "App-Theme" (APP_INTEGRATED) with a ThemeLanguage design is printed in the app's own material.
     val languageBoard=integrated && appStyle!!.themeLanguage!=ThemeLanguage.STANDARD
-    val displayTechnology=if(design==BoardDesign.APP_THEME) displayTechnologyFor(appStyle!!) else null
     val raw =
         if(languageBoard)material.copy(background=scheme.background.toArgb().toLong() and 0xffffffffL)
         else if(palette!=null)BoardColors(palette.onSurface.toLong() and 0xffffffffL,palette.container.toLong() and 0xffffffffL,palette.primary.toLong() and 0xffffffffL)
-        else if(following && displayTechnology!=null)themedDisplayColors(appStyle!!,material.copy(background=scheme.background.toArgb().toLong() and 0xffffffffL),
-            scheme.secondary.toArgb().toLong() and 0xffffffffL)
-        else if(following)displayProfile(appStyle!!,state.settings.appThemeColors[appStyle] ?: appStyle.defaultColors()).let {
-            BoardColors(it.ink.toLong() and 0xffffffffL,it.background.toLong() and 0xffffffffL,it.accent.toLong() and 0xffffffffL)}
+        else if(displayDesign!=null && themeColors!=null)themeDisplayColors(appStyle!!,displayDesign,themeColors)
         else if (inApp && options.forceMaterialInApp) material
         else
             options.customColors[design]
@@ -169,13 +175,13 @@ fun boardPresentation(
             cached.fetchedAt > 0 -> tr("Keine Abfahrten gemeldet")
             else -> tr("Abfahrten werden geladen")
         },
-        typeface=typeface,appStyle=appStyle,
-        appSurface=if(following)scheme.surfaceContainer.toArgb().toLong() and 0xffffffffL else null,
-        appSecondary=if(following)scheme.secondary.toArgb().toLong() and 0xffffffffL else null,
+        typeface=typeface,appStyle=appStyle.takeIf {displayDesign==null},
+        appSurface=if(following && displayDesign==null)scheme.surfaceContainer.toArgb().toLong() and 0xffffffffL else null,
+        appSecondary=if(following && displayDesign==null)scheme.secondary.toArgb().toLong() and 0xffffffffL else null,
         appCornerScale=state.settings.readability.normalized().cornerScale,appTextScale=state.settings.readability.normalized().textScale,
         appDecoration=!state.settings.reduceMotion && state.settings.readability.contrast!=AppContrast.HIGH,
         appRoles=if(languageBoard) scheme.boardLanguageRoles() else null,
-        themeTypeface=themeTypeface.takeIf {following},
+        themeTypeface=themeTypeface.takeIf {following && displayDesign==null},
         appPalette=palette,
     )
 }
@@ -214,7 +220,7 @@ fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolea
 
 /** Shared measurement for the bitmap and its Compose/Glance row hit areas. */
 fun BoardPresentation.layout(width:Float,height:Float,fontScale:Float)=boardLayout(width,height,
-    if(appStyle!=null)fontScale*appTextScale else fontScale,rows.any {it.journey!=null})
+    if(appStyle!=null)fontScale*appTextScale else fontScale,journeyRows || rows.any {it.journey!=null})
 
 /** Identical Canvas glyph/layout renderer for Compose and Glance, with a bounded bitmap size. */
 object BoardRenderer {
@@ -230,6 +236,8 @@ object BoardRenderer {
          * blurred); widgets keep the small bounded budget (0). */
         density: Float = 0f,
     ): Bitmap {
+        // A model built directly with "Display" (previews, tests) resolves to its theme's display type.
+        val model = if (model.design == BoardDesign.APP_THEME) model.resolvedDisplay() else model
         val w = width.coerceIn(40f, 1000f)
         val h = height.coerceIn(30f, 1600f)
         val sampling = if (density > 0f) minOf(density.coerceAtMost(3.5f), sqrt(4_500_000f / (w * h)))
@@ -272,9 +280,8 @@ object BoardRenderer {
         if(model.design==BoardDesign.APP_INTEGRATED && followedTheme!=null && followedTheme.themeLanguage!=ThemeLanguage.STANDARD &&
             drawLanguageBoardDesign(canvas,followed,w,h,layout,adaptiveScale,headerAction,followedTheme)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(model.design==BoardDesign.APP_INTEGRATED && drawAppThemeBoard(canvas,followed,w,h,layout,adaptiveScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
-        // "Display": a curated screen, unless the theme's design language brings a real display technology (era renderer below).
-        if(model.design==BoardDesign.APP_THEME && (followedTheme==null || displayTechnologyFor(followedTheme)==null) &&
-            drawThemeDisplay(canvas,followed,w,h,layout,adaptiveScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
+        // Build 160: the six hardware types (VFD, 16 segments, plasma, full-colour LED, colour e-paper, lamp matrix).
+        if(drawHardwareBoard(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawTeletextBoard(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawEraBoardDesign(canvas,model,w,h,layout,adaptiveScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawCreativeBoardDesign(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
@@ -644,4 +651,14 @@ internal fun boardFailureText(kind: String?): String? = when (kind) {
     "UNAVAILABLE", "INVALID_RESPONSE" -> tr("Der Fahrplandienst antwortet gerade nicht. Bitte erneut laden.")
     "MISSING_START" -> tr("Wähle eine feste Haltestelle oder einen Start.")
     else -> null
+}
+
+/** Build 160 · "Display" as the real display type of its theme ([themeDisplayDesign]) in the theme's colours. */
+internal fun BoardPresentation.resolvedDisplay(): BoardPresentation {
+    if (design != BoardDesign.APP_THEME) return this
+    val theme = appStyle ?: AppTheme.CLASSIC_DARK
+    val display = themeDisplayDesign(theme)
+    val colors = themeDisplayColors(theme, display)
+    return copy(design = display, colors = colors.copy(foreground = readableForeground(colors.foreground, colors.background),
+        accent = readableForeground(colors.accent, colors.background)), appStyle = null, appSurface = null, appSecondary = null, themeTypeface = null)
 }

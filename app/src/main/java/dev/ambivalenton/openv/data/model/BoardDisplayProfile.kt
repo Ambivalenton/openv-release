@@ -17,6 +17,8 @@ enum class BoardDisplayTechnology { VFD, MONO_CRT, COLOR_CRT, REFLECTIVE_LCD, TF
     NIXIE,
     /** Monochrome orange gas-plasma panel with fine pixels. */
     PLASMA,
+    /** Build 160 · incandescent bulbs behind reflectors (lamp matrix). */
+    LAMP,
 }
 
 fun boardDisplayTechnology(theme:AppTheme):BoardDisplayTechnology=theme.display ?: theme.language.defaultDisplay(theme.dark) ?:

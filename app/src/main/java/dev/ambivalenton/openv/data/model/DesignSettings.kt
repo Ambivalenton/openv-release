@@ -63,6 +63,13 @@ enum class BoardDesign(private val titleKey: String, private val descriptionKey:
     DECADE_90("90er · Netzkultur","Türkis, graue Fensterrahmen und kantige Pixel-Ecken"),
     DECADE_00("00er · Chromwelle","Glänzende Aquabögen, Silber und durchscheinende Flächen"),
     DECADE_10("10er · Flat Studio","Klare Farbflächen, Koralle und großzügige flache Formen"),
+    // Build 160 · six further real display types; "Display" also picks them for the app themes.
+    VFD("VFD-Anzeige","Leuchtende Punkte hinter Gitter und Filterglas wie an Fahrkartenautomaten und Kassen"),
+    SIXTEEN_SEGMENT("16-Segment-LED","Buchstaben aus sechzehn Leuchtsegmenten, unbenutzte Segmente schimmern dunkel"),
+    PLASMA("Plasma-Panel","Feine orange Gasentladungspixel auf schwarzem Glas, ruhig und gleichmäßig"),
+    RGB_LED("Vollfarb-LED","Moderne Fahrgastinformation: farbige Linienfelder und helle Schrift aus RGB-Dioden"),
+    COLOR_E_PAPER("Farb-E-Paper","Elektronisches Papier mit wenigen kräftigen Druckfarben und feinem Raster"),
+    LAMP_MATRIX("Glühlampen-Matrix","Warme Glühlampen hinter Reflektoren wie an alten Bahnhofs- und Stadiontafeln"),
     // Serialized name kept from the original adaptive board; shown as "Display".
     APP_THEME("Display","Ein echtes Display passend zu deinem App-Theme: hell zu dunklen Designs, dunkel zu hellen, bei Kunst und Retro auch als Gemälde oder Spiel"),
     APP_INTEGRATED("App-Theme","Fügt sich mit Farben, Formen, Schrift und Motiven nahtlos in dein App-Theme ein");
@@ -145,6 +152,24 @@ fun boardColorPresets(design: BoardDesign): List<BoardColorPreset> =
         BoardDesign.CHALKBOARD -> listOf(BoardColorPreset(tr("Tafelkreide"),BoardColors(0xFFF1F0D9,0xFF173A35,0xFFFFD784)))
         BoardDesign.CLOCKWORK -> listOf(BoardColorPreset(tr("Messingwerk"),BoardColors(0xFFF0DFC0,0xFF292522,0xFFE5B974)))
         BoardDesign.PAPER_DIORAMA -> listOf(BoardColorPreset(tr("Papierkulisse"),BoardColors(0xFF203F49,0xFFEDF5EC,0xFF6C4568)))
+        BoardDesign.VFD -> listOf(
+            BoardColorPreset(tr("Türkisgrün"), BoardColors(0xFF7CF5D8, 0xFF04110F, 0xFFC9FFF0)),
+            BoardColorPreset(tr("Himmelblau"), BoardColors(0xFF8FD8FF, 0xFF040B14, 0xFFE2F5FF)),
+        )
+        BoardDesign.SIXTEEN_SEGMENT -> listOf(
+            BoardColorPreset(tr("Rot"), BoardColors(0xFFFF5A47, 0xFF120706, 0xFFFFB25C)),
+            BoardColorPreset(tr("Bernstein"), BoardColors(0xFFFFB13D, 0xFF120C05, 0xFFFFE2A6)),
+        )
+        BoardDesign.PLASMA -> listOf(BoardColorPreset(tr("Neonorange"), BoardColors(0xFFFF8A2E, 0xFF0C0604, 0xFFFFC27A)))
+        BoardDesign.RGB_LED -> listOf(
+            BoardColorPreset(tr("Warmweiß"), BoardColors(0xFFFFF1D6, 0xFF050506, 0xFF3FA9FF)),
+            BoardColorPreset(tr("Bernstein"), BoardColors(0xFFFFC34D, 0xFF060504, 0xFFFF5A3C)),
+        )
+        BoardDesign.COLOR_E_PAPER -> listOf(
+            BoardColorPreset(tr("Rot auf Papier"), BoardColors(0xFF151515, 0xFFF2F0E8, 0xFFC4241C)),
+            BoardColorPreset(tr("Gelb auf Papier"), BoardColors(0xFF151515, 0xFFF2F0E8, 0xFFE2B300)),
+        )
+        BoardDesign.LAMP_MATRIX -> listOf(BoardColorPreset(tr("Glühlampe"), BoardColors(0xFFFFC56E, 0xFF140E0A, 0xFFFFE3B0)))
         BoardDesign.MATERIAL -> emptyList()
         else -> eraBoardPresets(design)
     }

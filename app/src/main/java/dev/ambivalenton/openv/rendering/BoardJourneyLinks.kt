@@ -20,15 +20,17 @@ internal fun drawBoardJourneyLinks(canvas:Canvas,model:BoardPresentation,width:F
     // "App-Theme" board (printed in the app's material) use plain type.
     val display=displayBoardTheme(model)?.takeIf {theme->when(model.design) {
         BoardDesign.APP_INTEGRATED->false
-        BoardDesign.APP_THEME->displayTechnologyFor(theme)!=null
         else->true
     }}?.let {DisplayText(canvas,paint.typeface ?: Typeface.SANS_SERIF,displayBoardTechnology(model,it))}
+    val hardware=hardwareTechnology(model.design)?.let {HardwareText(canvas,it,model.colors.background.toInt(),paint.typeface ?: Typeface.SANS_SERIF)}
     model.rows.take(layout.rows).forEachIndexed {index,row->
         if(row.journey!=null) {
             val text=TextUtils.ellipsize(tr("Zeitstrahl öffnen"),paint,width-2*layout.padding,TextUtils.TruncateAt.END).toString()
             val top=layout.padding+layout.header+index*layout.rowHeight+layout.rowHeight-layout.journeyLinkHeight
             val baseline=top+layout.journeyLinkHeight/2-(paint.fontMetrics.ascent+paint.fontMetrics.descent)/2
-            if(display!=null)display.draw(text,layout.padding+4,top+layout.journeyLinkHeight/2,
+            if(hardware!=null)hardware.draw(text,layout.padding+4,top+layout.journeyLinkHeight/2,
+                width-2*layout.padding-4,paint.textSize,layout.journeyLinkHeight,paint.color)
+            else if(display!=null)display.draw(text,layout.padding+4,top+layout.journeyLinkHeight/2,
                 width-2*layout.padding-4,paint.textSize,layout.journeyLinkHeight,paint.color)
             else canvas.drawText(text,layout.padding+4,baseline,paint)
         }

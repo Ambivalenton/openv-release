@@ -57,6 +57,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     val settings = ui.store.settings
     var radiusFilter by rememberSaveable { mutableStateOf(false) }
     var stopsSheet by rememberSaveable { mutableStateOf(false) }
+    // Build 160: "Design" in the pencil's bar under the board opens the board's design picker.
+    var designPicker by rememberSaveable { mutableStateOf(false) }
     // M08: the stop sheet either adds to the list or picks one fixed stop for the board.
     var fixedStopSheet by rememberSaveable { mutableStateOf(false) }
     val fixedStopRequest by vm.fixedStopRequest.collectAsState()
@@ -68,8 +70,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     val boardHidden=!settings.layout.shows(PageBlock.DEPARTURES_BOARD)
     // Build 159: while the nearest stop is shown, the list's stops do not rotate underneath.
     val nearestShown=ui.nearestBoard!=null
-    LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,boardHidden,settings.board.selectedStop,stopsSheet,nearestShown,lifecycle) {
-        if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !nearestShown)
+    LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,boardHidden,settings.board.selectedStop,stopsSheet,designPicker,nearestShown,lifecycle) {
+        if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !designPicker && !nearestShown)
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while(kotlinx.coroutines.currentCoroutineContext().isActive) {
                     kotlinx.coroutines.delay(settings.board.rotationSeconds*1000L)
@@ -107,7 +109,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     if(settings.minimalistMode && settings.layout.shows(PageBlock.DEPARTURES_BOARD)) {
         SharedDepartureBoard(ui.store,{stopsSheet=true},vm::toggleNearestBoard,
             modifier=Modifier.fillMaxSize().padding(start=20.dp,end=20.dp,top=8.dp,bottom=8.dp+LocalNavigationClearance.current),fillHeight=true,onJourney=onJourney,onComparison=onComparison,onRowsRequired=vm::requireBoardRows,
-            nearest=ui.nearestBoard)
+            nearest=ui.nearestBoard,onDesign={designPicker=true})
     } else LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+dev.ambivalenton.openv.ui.components.LocalNavigationClearance.current),
@@ -125,7 +127,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
                     { stopsSheet = true },
                     vm::toggleNearestBoard,
                     onJourney=onJourney,onComparison=onComparison,onRowsRequired=vm::requireBoardRows,
-                    nearest=ui.nearestBoard,
+                    nearest=ui.nearestBoard,onDesign={designPicker=true},
                 )
                 // M08: an empty board offers its two direct ways; a fixed stop needs no location.
                 if (boardCandidates(ui.store).isEmpty())
@@ -223,6 +225,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         }
         if (departureBlocks.isEmpty()) item(key = "departures-empty-layout") { EmptyPageHint() }
     }
+    if (designPicker) BoardDesignPicker(ui.store, { design -> vm.settings { it.copy(board = it.board.copy(design = design)) } },
+        { designPicker = false }, update = vm::settings, footer = { BoardOptionsDisclosure(ui.store, vm) })
     if (stopsSheet) BoardStopsSheet(ui.store, vm, onPermission, { stopsSheet = false; fixedStopSheet = false }, chooseFixed = fixedStopSheet)
 }
 

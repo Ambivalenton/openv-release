@@ -38,36 +38,51 @@ fun TransitioningBoardImage(frame: BoardFrame, modifier: Modifier = Modifier) {
     var source by remember { mutableStateOf<BoardFrame?>(null) }
     var plan by remember { mutableStateOf<TransitionPlan?>(null) }
     val clock = remember { Animatable(0f) }
-    LaunchedEffect(frame, quiet) {
-        val previous = target
-        if (previous === frame) return@LaunchedEffect
-        val reduced = quiet || !ValueAnimator.areAnimatorsEnabled()
-        val planned = if (reduced) null else try {
-            withContext(Dispatchers.Default) { planBoardTransition(previous, frame) }
-        } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
-        if (planned == null) { plan = null; source = null; target = frame; return@LaunchedEffect }
-        clock.snapTo(0f)
-        source = previous; plan = planned; target = frame
-        try { clock.animateTo(planned.total, tween(planned.total.roundToInt().coerceAtLeast(1), easing = LinearEasing)) }
-        finally { plan = null; source = null }
+    val latest by rememberUpdatedState(frame)
+    val still by rememberUpdatedState(quiet)
+    // Build 160: one change after the other. A picture that arrives while the board is still changing waits for the
+    // end of that change and then moves on from there – before, the running change was cut off and the board jumped
+    // to its end in one frame. Pictures in between are skipped: the board always heads for the newest.
+    LaunchedEffect(Unit) {
+        snapshotFlow { latest }.collect { next ->
+            val previous = target
+            if (previous === next) return@collect
+            val reduced = still || !ValueAnimator.areAnimatorsEnabled()
+            val planned = if (reduced) null else try {
+                withContext(Dispatchers.Default) { planBoardTransition(previous, next) }
+            } catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+            if (planned == null) { plan = null; source = null; target = next; return@collect }
+            clock.snapTo(0f)
+            source = previous; plan = planned; target = next
+            try { clock.animateTo(planned.total, tween(planned.total.roundToInt().coerceAtLeast(1), easing = LinearEasing)) }
+            finally { plan = null; source = null }
+        }
     }
     val shown = remember(target) { target.bitmap.asImageBitmap() }
     val before = remember(source) { source?.bitmap?.asImageBitmap() }
     val common = remember(plan) { plan?.common?.asImageBitmap() }
+    val plate = remember(plan) { plan?.plate?.asImageBitmap() }
     // While cells move the board draws into its own layer: a cell can then be cleared before its frame
     // is drawn, so on boards with a see-through page nothing of the other picture shows through.
     Canvas(modifier.graphicsLayer { compositingStrategy = if (plan != null) CompositingStrategy.Offscreen else CompositingStrategy.Auto }) {
-        val kx = size.width / shown.width; val ky = size.height / shown.height
+        // Build 160: a picture made for these very pixels is drawn 1:1. A scale a hair off 1 let the edges of the
+        // moving cells blend with their surroundings (thin seams during a change).
+        val kx = boardScale(size.width, shown.width); val ky = boardScale(size.height, shown.height)
         withTransform({ scale(kx, ky, Offset.Zero) }) {
             drawImage(shown)
             val running = plan; val old = before
-            if (running != null && old != null) drawBoardTransition(running, old, shown, common, clock.value)
+            if (running != null && old != null) drawBoardTransition(running, old, shown, common, clock.value, plate)
         }
     }
 }
 
+/** Scale of the board picture on its canvas: exactly 1 when they differ by less than two pixels (pure, unit-tested). */
+internal fun boardScale(canvas: Float, picture: Int): Float =
+    if (picture <= 0) 1f else if (abs(canvas - picture) < 2f) 1f else canvas / picture
+
 /** Draws the moving cells of [plan] at [time] ms over the new picture (coordinates: bitmap pixels). */
-internal fun DrawScope.drawBoardTransition(plan: TransitionPlan, old: ImageBitmap, new: ImageBitmap, common: ImageBitmap?, time: Float) {
+internal fun DrawScope.drawBoardTransition(plan: TransitionPlan, old: ImageBitmap, new: ImageBitmap, common: ImageBitmap?, time: Float,
+    plate: ImageBitmap? = null) {
     val images = arrayOf(old, new)
     val lit = if (plan.darkScreen && plan.units.any { it.motion in GLOWING }) litOnly(plan.background) else null
     for (unit in plan.units) {
@@ -94,8 +109,8 @@ internal fun DrawScope.drawBoardTransition(plan: TransitionPlan, old: ImageBitma
             BoardMotion.E_INK -> drawPaperRefresh(unit, old, new, p, plan)
             BoardMotion.CRT -> drawBeam(unit, old, new, p, plan)
             BoardMotion.TELETEXT -> Unit
-            BoardMotion.TERMINAL -> drawTyping(unit, local, plan)
-            BoardMotion.SLIDE -> drawGlide(unit, old, new, local)
+            BoardMotion.TERMINAL -> drawTyping(unit, local, plan, plate)
+            BoardMotion.SLIDE -> drawGlide(unit, old, new, local, plate)
         }
     }
 }
@@ -258,29 +273,40 @@ private fun DrawScope.drawBeam(u: TransitionUnit, old: ImageBitmap, new: ImageBi
 }
 
 /** A terminal clears the line and types the new text, a block cursor running ahead. */
-private fun DrawScope.drawTyping(u: TransitionUnit, local: Float, plan: TransitionPlan) {
+private fun DrawScope.drawTyping(u: TransitionUnit, local: Float, plan: TransitionPlan, plate: ImageBitmap?) {
     val characters = (u.duration / 13f).coerceAtLeast(1f)
     val cell = u.width / characters
     val typed = (floor(local / 13f) + 1f).coerceAtMost(characters)
     val x = u.left + typed * cell
-    drawRect(Color(u.fill), Offset(x, u.top.toFloat()), Size(u.right - x, u.height.toFloat()))
+    val from = x.roundToInt().coerceIn(u.left, u.right)
+    if (plate != null) part(plate, from, u.top, u.right - from, u.height, from.toFloat(), u.top.toFloat(), (u.right - from).toFloat(), u.height.toFloat())
+    else drawRect(Color(u.fill), Offset(x, u.top.toFloat()), Size(u.right - x, u.height.toFloat()))
     drawRect(Color(plan.ink).copy(alpha = .85f), Offset(x, u.top + u.height * .14f), Size(cell * .8f, u.height * .72f))
 }
 
 /** Modern screens: the old row glides up and fades, the new one rises from below on a spring and settles. */
-private fun DrawScope.drawGlide(u: TransitionUnit, old: ImageBitmap, new: ImageBitmap, local: Float) {
-    val t = local / 1000f
-    val zeta = .62f; val omega = 2f * PI.toFloat() / .42f
+private fun DrawScope.drawGlide(u: TransitionUnit, old: ImageBitmap, new: ImageBitmap, local: Float, plate: ImageBitmap?) {
+    val p = glidePose(local, u.height.toFloat())
+    clipRect(u.left.toFloat(), u.top.toFloat(), u.right.toFloat(), u.bottom.toFloat()) {
+        // Build 160: the screen itself stays still under the text (its own gradient and texture, no patch of one colour).
+        if (plate != null) region(plate, u) else drawRect(Color(u.fill), Offset(u.left.toFloat(), u.top.toFloat()), Size(u.width.toFloat(), u.height.toFloat()))
+        part(old, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + p.oldShift, u.width.toFloat(), u.height.toFloat(), p.oldAlpha)
+        part(new, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + p.newShift, u.width.toFloat(), u.height.toFloat(), p.newAlpha)
+    }
+}
+
+/** Build 160 · pose of a gliding row (pure, unit-tested): the old text rises a little and fades, the new one rises on a spring. */
+internal data class GlidePose(val oldShift: Float, val oldAlpha: Float, val newShift: Float, val newAlpha: Float)
+internal fun glidePose(local: Float, height: Float): GlidePose {
+    val t = (local / 1000f).coerceAtLeast(0f)
+    val zeta = .72f; val omega = 2f * PI.toFloat() / .46f
     val damped = omega * sqrt(1f - zeta * zeta)
     val spring = 1f - exp(-zeta * omega * t) * (cos(damped * t) + zeta * omega / damped * sin(damped * t))
-    val distance = u.height * .6f
-    clipRect(u.left.toFloat(), u.top.toFloat(), u.right.toFloat(), u.bottom.toFloat()) {
-        drawRect(Color(u.fill), Offset(u.left.toFloat(), u.top.toFloat()), Size(u.width.toFloat(), u.height.toFloat()))
-        val out = (local / 200f).coerceIn(0f, 1f)
-        part(old, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top - distance * easeStep(0f, 1f, out), u.width.toFloat(), u.height.toFloat(), 1f - out)
-        part(new, u.left, u.top, u.width, u.height, u.left.toFloat(), u.top + distance * (1f - spring), u.width.toFloat(), u.height.toFloat(),
-            (local / 150f).coerceIn(0f, 1f))
-    }
+    // A third of the row, not more: the text moves, the row itself stays a calm frame.
+    val distance = height * .34f
+    val out = (local / 180f).coerceIn(0f, 1f)
+    return GlidePose(-distance * .6f * easeStep(0f, 1f, out), 1f - easeStep(0f, 1f, out),
+        distance * (1f - spring), easeStep(0f, 1f, (local - 40f) / 200f))
 }
 
 private val GLOWING = setOf(BoardMotion.SEGMENT, BoardMotion.VFD, BoardMotion.NIXIE)

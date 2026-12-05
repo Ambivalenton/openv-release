@@ -38,27 +38,19 @@ class Build84MergeTest {
         assertEquals(redesigned.headFont, redesigned.headFace)
     }
 
-    @Test fun displayIsACuratedScreenOrARealTechnologyInCounterBrightness() {
-        var technologies = 0
-        for (theme in AppTheme.entries) {
-            val technology = displayTechnologyFor(theme)
-            if (technology == null) {
-                val d = displayProfile(theme)
-                assertEquals("${theme.name}: light designs get dark screens and vice versa", theme.dark, d.light)
-            } else {
-                technologies++
-                assertFalse("${theme.name} curated", hasCuratedDisplay(theme))
-                val lightScreen = technology == BoardDisplayTechnology.E_INK || technology == BoardDisplayTechnology.REFLECTIVE_LCD
-                assertEquals("${theme.name} $technology", theme.dark, lightScreen)
-            }
-        }
-        // Real technologies stay in use, including for the ten collections.
-        assertTrue("technologies in use: $technologies", technologies >= 40)
-        assertEquals(BoardDisplayTechnology.FLIP_DOT, displayTechnologyFor(AppTheme.BRUTAL_POSTER))
-        assertEquals(BoardDisplayTechnology.E_INK, displayTechnologyFor(AppTheme.GLOW_VIOLET))
-        // Curated screens of the later request win: art paints, retro plays, systems show windows.
-        assertNull(displayTechnologyFor(AppTheme.REN_LUMEN)); assertNull(displayTechnologyFor(AppTheme.POCKET_CONSOLE))
-        assertNull(displayTechnologyFor(AppTheme.OS_WIN_95))
+    /** Build 160 · "Display" picks the real display type that fits the theme's character. */
+    @Test fun displayFollowsTheCharacterOfTheTheme() {
+        assertEquals(BoardDesign.FLIP_DOT, themeDisplayDesign(AppTheme.BRUTAL_POSTER))
+        assertEquals(BoardDesign.VFD, themeDisplayDesign(AppTheme.CAFE_LATTE))
+        assertEquals(BoardDesign.LAMP_MATRIX, themeDisplayDesign(AppTheme.FESTIVAL_DIWALI))
+        assertEquals(BoardDesign.COLOR_E_PAPER, themeDisplayDesign(AppTheme.PRINT_RISO))
+        assertEquals(BoardDesign.SIXTEEN_SEGMENT, themeDisplayDesign(AppTheme.DECADE_90))
+        assertEquals(BoardDesign.PLASMA, themeDisplayDesign(AppTheme.COSMOS_MARS))
+        assertEquals(BoardDesign.RGB_LED, themeDisplayDesign(AppTheme.TUBE_RAIN))
+        assertEquals(BoardDesign.RETRO_LCD, themeDisplayDesign(AppTheme.POCKET_CONSOLE))
+        // The ten design-language collections are not all alike.
+        val language = AppTheme.entries.filter { it.themeLanguage != ThemeLanguage.STANDARD }.map { themeDisplayDesign(it) }.toSet()
+        assertTrue("${language.size}", language.size >= 8)
     }
 
     private fun board(theme: AppTheme, design: BoardDesign): BoardPresentation {

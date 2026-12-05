@@ -75,7 +75,8 @@ class Build81DesignTest {
         assertEquals(BoardDisplayTechnology.SEGMENT_LED,boardDisplayTechnology(AppTheme.INDUSTRIAL))
         // Operating systems keep their era screens.
         assertEquals(BoardDisplayTechnology.COLOR_CRT,boardDisplayTechnology(AppTheme.OS_WIN_95))
-        assertTrue(BoardDisplayTechnology.entries.all {tech->AppTheme.entries.any {boardDisplayTechnology(it)==tech}})
+        // Build 160: the lamp matrix is a board of its own (LAMP_MATRIX), no theme technology.
+        assertTrue(BoardDisplayTechnology.entries.filter {it!=BoardDisplayTechnology.LAMP}.all {tech->AppTheme.entries.any {boardDisplayTechnology(it)==tech}})
     }
 
     @Test fun everyTechnologyRendersALegibleDeterministicBoard() {
@@ -83,10 +84,12 @@ class Build81DesignTest {
         val stop=Location("Bochum Hbf","b",51.478,7.223,"TEST")
         val rows=listOf(Departure("1",stop,"RE 1",LineType.REGIONAL,"Aachen Hbf",now+240_000,now+240_000,DelayInfo(),"4"),
             Departure("2",stop,"U35",LineType.SUBWAY,"Herne Schloß Strünkede",now+420_000,now+540_000,DelayInfo(120,120),"1"))
-        BoardDisplayTechnology.entries.forEach {tech->
+        BoardDisplayTechnology.entries.filter {it!=BoardDisplayTechnology.LAMP}.forEach {tech->
             val theme=AppTheme.entries.first {boardDisplayTechnology(it)==tech}
-            val colors=themedDisplayColors(theme,BoardColors(0xFF202020,theme.background,theme.accent))
-            val model=BoardPresentation("Bochum Hbf",rows,BoardDesign.APP_THEME,colors,"Stand 14:28","",appStyle=theme)
+            // Build 160: an era board draws the theme's technology (the "Display" board now shows real display types).
+            val light=tech==BoardDisplayTechnology.E_INK||tech==BoardDisplayTechnology.REFLECTIVE_LCD
+            val colors=if(light)BoardColors(0xFF151515,0xFFE8E6DE,0xFF202020) else BoardColors(0xFFF0F0F0,0xFF101010,0xFFFFC870)
+            val model=BoardPresentation("Bochum Hbf",rows,BoardDesign.MINT_SILENCE,colors,"Stand 14:28","",appStyle=theme)
             val a=BoardRenderer.render(model,340f,170f);val b=BoardRenderer.render(model,340f,170f)
             assertTrue(tech.name,a.sameAs(b))
             val bg=colors.background.toInt()
