@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.7] (159) · 2026-12-05
+
+- Anzeigetafel, neuer Knopf „In der Nähe“: Er ersetzt „Design“ in der Leiste unter der Tafel (das Design wählst du weiter in den Einstellungen). Ein Tipp zeigt die Abfahrten der Haltestelle, die dir am nächsten liegt, unabhängig von deiner Haltestellen-Liste. Die Kapsel fließt dabei über die Leiste und federt unter dem neuen Knopf „Zur Liste“ ein; links zeigt die Leiste „In der Nähe · noch 5 Min.“. Nach fünf Minuten oder mit „Zur Liste“ kehrt die Tafel zu deiner Haltestellen-Liste zurück. Ohne Standortfreigabe gilt dein Startort.
+- Echte Tafel-Übergänge: Wechselt die Tafel, bewegt sich nur, was sich ändert, und zwar wie das nachgeahmte Display. Fallblätter klappen und blättern über die Zeichen dazwischen, Segmentziffern erlöschen und leuchten neu auf, Nixie-Röhren zünden mit kurzem Flackern, Klapppunkte drehen Spalte für Spalte, LED-Zeilen rollen im Punktraster, E-Ink blitzt, Röhrenbildschirme schreiben mit dem Strahl, DOS tippt. Andere Designs gleiten mit Feder. Ein Übergang dauert höchstens 2,2 Sekunden. Mit Ruhemodus oder Stromsparen wechselt die Tafel ohne Bewegung.
+- Abfahrten gemerkt: Bereits geladene Abfahrten einer Haltestelle bleiben bis zu 24 Stunden auf dem Gerät (bis 16 Haltestellen). Beim Wechsel zwischen Haltestellen oder zu „In der Nähe“ stehen sie sofort da, mit ihrem Stand in der Beschriftung. Die neue Antwort ändert nur, was sich geändert hat: Verspätungen, Ausfälle, Gleise. Eine Verspätung gilt dabei nur 20 Minuten lang; danach zeigt die Tafel wieder die Sollzeit, bis eine neue Antwort die Verspätung bestätigt. Gefragt wird wie bisher nur für die sichtbare Tafel. Eine Antwort jünger als eine Minute wird nicht wiederholt. „Zwischengespeicherte Fahrten löschen“ leert den Speicher.
+
 ## [1.2.3.6] (158) · 2026-12-05
 
 - Übersicht sofort da: Beim Öffnen zeigt die Übersicht gleich die zuletzt geladenen Verbindungen und fragt dabei neu an. Solange die neue Antwort fehlt, sind diese Zeilen leicht abgeblendet; TalkBack sagt „Gespeicherter Stand, wird aktualisiert“. Gespeichert wird höchstens 30 Minuten lang. Bei einem Start per Standort erscheint der gespeicherte Stand nur, wenn du noch in der Nähe bist (300 m).

@@ -1,0 +1,3 @@
+• Anzeigetafel: Neuer Knopf „In der Nähe“ zeigt fünf Minuten lang die nächstgelegene Haltestelle, „Zur Liste“ führt zurück.
+• Echte Tafel-Übergänge: Fallblätter klappen, Segmente erlöschen und leuchten auf, Klapppunkte drehen.
+• Abfahrten bleiben bis zu 24 Stunden gemerkt und erscheinen sofort; neue Antworten ändern nur Verspätungen, Ausfälle und Gleise.

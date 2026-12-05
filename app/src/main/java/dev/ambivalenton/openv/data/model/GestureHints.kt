@@ -31,6 +31,7 @@ object GestureHintKeys {
     const val PLAN_TAP = "plan-tap"
     const val CHART_HOLD = "chart-hold"
     const val PAGES = "pages-swipe"
-    const val BOARD_DESIGN = "board-design"
+    /** Build 159: the board's "In der Nähe" (replaces the former "Design" button and its hint). */
+    const val BOARD_NEAREST = "board-nearest"
     const val SEARCH_TIME = "search-time"
 }

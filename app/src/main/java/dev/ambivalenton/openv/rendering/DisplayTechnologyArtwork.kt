@@ -56,6 +56,8 @@ internal fun drawDotText(c:Canvas,technology:BoardDisplayTechnology,value:String
     val shownCols=if(center)mask.used else cols
     val left=if(center)x+(width-mask.used*pitch)/2f else x
     val top=cy-rows*pitch/2f
+    // Build 159: the field as the transition knows it (only while the app records a board).
+    if(BoardCellRecorder.recording) BoardCellRecorder.record(c,BoardCellKind.DOTS,left,top,left+shownCols*pitch,top+rows*pitch,pitch=pitch,technology=technology)
     val p=Paint(Paint.ANTI_ALIAS_FLAG)
     fun lit(row:Int,col:Int)=mask.lit[row*mask.cols+col]
     when(technology) {
@@ -158,6 +160,7 @@ internal fun drawFlapText(c:Canvas,value:String,x:Float,cy:Float,width:Float,siz
         p.color=ColorUtils.setAlphaComponent(Color.WHITE,22);c.drawRect(l+r*.5f,cy+gap/2f,rgt-r*.5f,cy+gap/2f+max(.35f,gap*.35f),p)
         p.color=ColorUtils.blendARGB(background,Color.WHITE,.30f)
         c.drawRect(l-.2f,cy-gap*.9f,l+gap*.9f,cy+gap*.9f,p);c.drawRect(rgt-gap*.9f,cy-gap*.9f,rgt+.2f,cy+gap*.9f,p)
+        if(BoardCellRecorder.recording) BoardCellRecorder.record(c,BoardCellKind.FLAP,l,top,rgt,top+h,hinge=cy,glyph=ch,technology=BoardDisplayTechnology.SPLIT_FLAP)
     }
 }
 
@@ -187,6 +190,7 @@ internal fun drawNixieTime(c:Canvas,value:String,x:Float,cy:Float,height:Float,c
         tp.color=color;tp.setShadowLayer(height*.12f,0f,0f,color)
         c.drawText(ch.toString(),xx+tube/2f,baseline,tp)
         tp.clearShadowLayer()
+        if(BoardCellRecorder.recording) BoardCellRecorder.record(c,BoardCellKind.TUBE,xx,top,xx+tube,top+height,technology=BoardDisplayTechnology.NIXIE)
         xx+=tube+gap
     }
 }

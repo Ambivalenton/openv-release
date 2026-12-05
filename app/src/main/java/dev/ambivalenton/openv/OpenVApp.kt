@@ -71,6 +71,7 @@ class OpenVApp : Application() {
                             single { StaticStopCatalog(get<android.content.Context>()) }
                             single { TransitProviderFactory(get()) }
                             single { OverviewRepository(get<TransitProviderFactory>()::get, file = java.io.File(cacheDir, "overview-v1.json")) }
+                            single { DepartureMemory(file = java.io.File(cacheDir, "departures-v1.json")) }
                             single { PinnedJourneyController(get(), get<TransitProviderFactory>()::get,
                                 get<DeviceLocationProvider>(), get<WeatherRepository>()) }
                             single {
@@ -81,6 +82,7 @@ class OpenVApp : Application() {
                                     { tracker.focusIsOpen },
                                     get<RegionalTimetable>(),
                                     get<LearnedTimetable>(),
+                                    get<DepartureMemory>(),
                                 )
                             }
                             single { WidgetUpdater(get()) }
@@ -90,7 +92,7 @@ class OpenVApp : Application() {
                                 OverviewViewModel(get(), get(), get<DeviceLocationProvider>(), weather = get<WeatherRepository>())
                             }
                             viewModel {
-                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get(),get(),get())
+                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get(),get(),get(),get())
                             }
                         }
                     )

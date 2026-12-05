@@ -10,6 +10,8 @@ import dev.ambivalenton.openv.ui.theme.appFrame
 import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.togetherWith
+import dev.ambivalenton.openv.data.model.reduceMotion
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.draw.clip
 import dev.ambivalenton.openv.ui.theme.appPanelDecoration
@@ -36,7 +38,9 @@ import dev.ambivalenton.openv.rendering.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onConfigure: () -> Unit,modifier:Modifier=Modifier,fillHeight:Boolean=false,onJourney:(JourneyQuery,Trip)->Unit={_,_->},onComparison:(JourneyQuery,List<Trip>)->Unit={_,_->},onRowsRequired:(Int)->Unit={}) {
+fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () -> Unit,modifier:Modifier=Modifier,fillHeight:Boolean=false,onJourney:(JourneyQuery,Trip)->Unit={_,_->},onComparison:(JourneyQuery,List<Trip>)->Unit={_,_->},onRowsRequired:(Int)->Unit={},
+    /** Build 159: "In der Nähe" – while set, the board shows the nearest stop instead of the list's board. */
+    nearest:NearestBoard?=null) {
     val clock = rememberWallClock()
     val model =
         boardPresentation(
@@ -46,6 +50,7 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onConfigure: (
             typeface=dev.ambivalenton.openv.ui.theme.AppTypefaces.get(androidx.compose.ui.platform.LocalContext.current,state.settings.fontId),
             themeTypeface=dev.ambivalenton.openv.ui.theme.AppTypefaces.get(androidx.compose.ui.platform.LocalContext.current,state.settings.appTheme?.bodyFace),
             now = clock.toInstant().toEpochMilli(),
+            nearest = nearest?.board,
         )
     val fontScale = LocalDensity.current.fontScale
     val pixelDensity = LocalDensity.current.density
@@ -60,7 +65,7 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onConfigure: (
     val single=groups.singleOrNull()
     // "App-Theme" is part of the screen, not a picture of a board: a real card of the app.
     if(model.design==BoardDesign.APP_INTEGRATED) {
-        IntegratedDepartureBoard(model,onStops,onConfigure,modifier,fillHeight,onJourney,groups,::compare,onRowsRequired)
+        IntegratedDepartureBoard(model,onStops,onNearest,nearest,modifier,fillHeight,onJourney,groups,::compare,onRowsRequired)
         return
     }
     val cardShape=dev.ambivalenton.openv.ui.theme.appCorner(24.dp)
@@ -78,17 +83,20 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onConfigure: (
             LaunchedEffect(capacity) {onRowsRequired((capacity+2).coerceAtMost(30))}
             Column(Modifier.then(if(fillHeight && linked>0)Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Box {
-            val bitmap =
+            // Build 159: the picture with the cells it is made of, so a change moves like the display it imitates.
+            val frame =
                 remember(model, boardWidth, height, fontScale, pixelDensity) {
-                    BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
+                    val (picture, cells) = BoardCellRecorder.capture {
+                        BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
+                    }
+                    BoardFrame(picture, cells, boardMotion(model),
+                        listOf(model.design, model.appStyle, model.colors.background, boardWidth.value, height, fontScale, pixelDensity,
+                            model.typeface, model.themeTypeface, model.appPalette, model.appRoles),
+                        model.colors.foreground.toInt(), model.colors.background.toInt())
                 }
             // M09: the picture is decoration; the rows on top of it carry one readable focus each.
-            Image(
-                bitmap.asImageBitmap(),
-                null,
-                Modifier.fillMaxWidth().height(height.dp).testTag("shared-departure-board-image").clearAndSetSemantics {},
-                contentScale = ContentScale.FillBounds,
-            )
+            TransitioningBoardImage(frame,
+                Modifier.fillMaxWidth().height(height.dp).testTag("shared-departure-board-image").clearAndSetSemantics {})
             val layout=model.layout(boardWidth.value,height,fontScale)
             model.rows.take(layout.rows).forEachIndexed {index,row->
                 val described=boardRowDescription(row)
@@ -112,7 +120,7 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onConfigure: (
         // Build 102: the source stands once, under the screen title ("Fahrplandaten: VRR").
         // H11/M09: the comparison of each group named in words, and the list view of the same rows.
         BoardGroupActions(groups,::compare)
-        DeparturesFooter(onStops, onConfigure)
+        DeparturesFooter(onStops, nearest, onNearest)
     }
 }
 
@@ -162,7 +170,7 @@ internal const val INTEGRATED_BOARD_ROWS=6
  * take tones of the theme instead of the transport colours, so nothing looks attached.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun IntegratedDepartureBoard(model:BoardPresentation,onStops:()->Unit,onConfigure:()->Unit,modifier:Modifier,
+@Composable private fun IntegratedDepartureBoard(model:BoardPresentation,onStops:()->Unit,onNearest:()->Unit,nearest:NearestBoard?,modifier:Modifier,
     fillHeight:Boolean,onJourney:(JourneyQuery,Trip)->Unit,groups:List<BoardComparisonGroup>,onCompare:(Departure)->Unit,onRowsRequired:(Int)->Unit) {
     val cardShape=dev.ambivalenton.openv.ui.theme.appCorner(28.dp)
     val rows=if(fillHeight) model.rows else model.rows.take(INTEGRATED_BOARD_ROWS)
@@ -175,19 +183,26 @@ internal const val INTEGRATED_BOARD_ROWS=6
             Column(Modifier.fillMaxWidth().then(if(fillHeight) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier)
                 .padding(start=16.dp,end=16.dp,top=16.dp,bottom=4.dp).testTag("shared-departure-board-rows"),
                 verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                // Build 159: another stop (the list's next one, "In der Nähe" and back) glides in on a spring.
+                val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
+                androidx.compose.animation.AnimatedContent(model.title to rows,contentKey={it.first},label="integrated-board-stop",
+                    transitionSpec={integratedStopSwap(quiet)}) {(title,shownRows)->
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min=40.dp).padding(bottom=4.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                     AppIcon(R.drawable.ic_train,null,tint=MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    FittedText(model.title,Modifier.weight(1f).semantics {heading()},style=MaterialTheme.typography.titleMedium)
+                    FittedText(title,Modifier.weight(1f).semantics {heading()},style=MaterialTheme.typography.titleMedium)
                 }
-                if(rows.isEmpty()) Text(model.emptyMessage,Modifier.padding(vertical=8.dp),style=MaterialTheme.typography.bodyMedium,
+                if(shownRows.isEmpty()) Text(model.emptyMessage,Modifier.padding(vertical=8.dp),style=MaterialTheme.typography.bodyMedium,
                     color=MaterialTheme.colorScheme.onSurfaceVariant)
-                rows.forEachIndexed {index,row->IntegratedBoardRow(row,index,onJourney,groups.firstOrNull {it.matches(row)}?.let {group->group to {onCompare(row)}})}
+                shownRows.forEachIndexed {index,row->IntegratedBoardRow(row,index,onJourney,groups.firstOrNull {it.matches(row)}?.let {group->group to {onCompare(row)}})}
+                }
+                }
                 Text(model.caption,Modifier.padding(top=6.dp),style=MaterialTheme.typography.labelSmall,
                     color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             BoardGroupActions(groups,onCompare)
-            DeparturesFooter(onStops,onConfigure)
+            DeparturesFooter(onStops,nearest,onNearest)
         }
     }
 }
@@ -220,14 +235,35 @@ internal const val INTEGRATED_BOARD_ROWS=6
                 overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment=androidx.compose.ui.Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Text(if(cancelled) tr("Fällt aus") else clockTime(row.time),style=MaterialTheme.typography.titleMedium,
+            // Build 159: a changed time (a delay, a recovered one) rolls like a counter instead of jumping.
+            val quiet=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
+            androidx.compose.animation.AnimatedContent(if(cancelled) tr("Fällt aus") else clockTime(row.time),label="integrated-board-time",
+                transitionSpec={integratedTimeRoll(quiet)}) {time->
+            Text(time,style=MaterialTheme.typography.titleMedium,
                 fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,color=if(cancelled) scheme.error else scheme.primary,maxLines=1)
+            }
             if(late!=null) Surface(color=scheme.errorContainer,contentColor=scheme.onErrorContainer,shape=dev.ambivalenton.openv.ui.theme.appCorner(8.dp)) {
                 Text(tr("+%1\$s Min.",late),Modifier.padding(horizontal=6.dp,vertical=1.dp),style=MaterialTheme.typography.labelSmall,maxLines=1)
             }
         }
         if(opens) AppIcon(R.drawable.ic_chevron_right,null,Modifier.size(18.dp),tint=scheme.onSurfaceVariant)
     }
+}
+
+private fun integratedStopSwap(quiet:Boolean):androidx.compose.animation.ContentTransform {
+    if(quiet) return androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap()) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+    return (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio=.7f,stiffness=380f)) {it/6}+
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220,delayMillis=70))) togetherWith
+        (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.spring(dampingRatio=1f,stiffness=600f)) {-it/10}+
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+}
+
+private fun integratedTimeRoll(quiet:Boolean):androidx.compose.animation.ContentTransform {
+    if(quiet) return androidx.compose.animation.fadeIn(androidx.compose.animation.core.snap()) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+    return (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio=.55f,stiffness=500f)) {it}+
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(120))) togetherWith
+        (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.spring(dampingRatio=1f,stiffness=700f)) {-it}+
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)))
 }
 
 /** Theme tones per kind of transport: rail, urban rail, road and water stay distinguishable. */

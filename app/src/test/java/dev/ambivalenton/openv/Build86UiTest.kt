@@ -157,7 +157,7 @@ class Build86UiTest {
         compose.onNodeWithTag("board-journey-0").performClick()
         compose.onNodeWithTag("board-journey-0").performTouchInput {longClick()}
         compose.runOnIdle {assertEquals(1,opened);assertEquals(8,compared)}
-        compose.onNodeWithTag("footer-design").assertIsDisplayed()
+        compose.onNodeWithTag("footer-nearest").assertIsDisplayed()
     }
 
     @Test fun theRemovedSearchButtonBecomesADropOnTheNavigationPill() {

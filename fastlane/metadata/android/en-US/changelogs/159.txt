@@ -1,0 +1,3 @@
+• Departure board: the new "Nearby" button shows the nearest stop for five minutes, "To list" returns.
+• Real board transitions: split flaps fold, segments go out and light up, flip dots turn.
+• Departures are remembered for up to 24 hours and appear at once; new answers only change delays, cancellations and platforms.

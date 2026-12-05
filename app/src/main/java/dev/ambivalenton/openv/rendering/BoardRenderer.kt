@@ -78,6 +78,8 @@ fun boardPresentation(
     typeface:Typeface?=null,
     /** Bundled typeface of the app theme; [typeface] (the user's font) wins. */
     themeTypeface:Typeface?=null,
+    /** Build 159: "In der Nähe" – this board instead of the list's board (independent of the stop list). */
+    nearest: DepartureBoardState? = null,
 ): BoardPresentation {
     val options = state.settings.board
     val following=normalizedBoardDesign(options.design).followsAppTheme
@@ -90,7 +92,7 @@ fun boardPresentation(
         else->AppTheme.CLASSIC_LIGHT
     }else null
     val cached =
-        state.departureBoard.takeIf { it.configurationKey == boardConfigurationKey(state) }
+        nearest ?: state.departureBoard.takeIf { it.configurationKey == boardConfigurationKey(state) }
             ?: DepartureBoardState()
     val material =
         BoardColors(
@@ -120,8 +122,32 @@ fun boardPresentation(
             foreground = readableForeground(raw.foreground, raw.background),
             accent = readableForeground(stopAccent ?: raw.accent, raw.background),
         )
+    // Build 159: the nearest stop's board says what it is, in the caption every design prints.
+    val stand =
+        when {
+            // H05: the cause in a few words, then the stand of the rows that are still shown.
+            cached.error != null -> {
+                val basis = if (cached.scheduled && cached.learned) tr("Gemerkter Fahrplan") else if (cached.scheduled) tr("Sollfahrplan")
+                    else if (cached.fetchedAt > 0) tr("Stand %1\$s", clockTime(cached.fetchedAt)) else tr("erneut laden")
+                when (cached.errorKind) {
+                    "OFFLINE" -> tr("Offline · %1\$s", basis)
+                    "TIMEOUT" -> tr("Keine Antwort · %1\$s", basis)
+                    "RATE_LIMITED" -> tr("Kurz pausiert · %1\$s", basis)
+                    "UNAVAILABLE", "INVALID_RESPONSE" -> tr("Dienst antwortet nicht · %1\$s", basis)
+                    "MISSING_START" -> tr("Start fehlt · %1\$s", basis)
+                    null -> tr("Offline · %1\$s", basis)
+                    else -> tr("Nicht aktualisiert · %1\$s", basis)
+                }
+            }
+            cached.fetchedAt == 0L -> if (nearest != null) tr("Abfahrten werden geladen") else tr("Standort & Abfahrten laden")
+            nearest == null && activeBoardSelection(state) == null && state.settings.originMode != OriginMode.MANUAL && now - cached.presenceAt !in 0..15 * 60_000 ->
+                tr("Standort aktualisieren · Stand %1\$s", clockTime(cached.fetchedAt))
+            now - cached.fetchedAt !in 0..120_000 ->
+                tr("Stand %1\$s · aktualisieren", clockTime(cached.fetchedAt))
+            else -> tr("Stand %1\$s", clockTime(cached.fetchedAt))
+        }
     return BoardPresentation(
-        cached.stop?.name ?: tr("Öpen-V"),
+        cached.stop?.name ?: if (nearest != null) tr("In der Nähe") else tr("Öpen-V"),
         cached.departures
             .filter {
                 it.time >= now - 60_000 &&
@@ -134,31 +160,11 @@ fun boardPresentation(
             .take(30),
         design,
         colors,
-        when {
-            // H05: the cause in a few words, then the stand of the rows that are still shown.
-            cached.error != null -> {
-                val stand = if (cached.scheduled && cached.learned) tr("Gemerkter Fahrplan") else if (cached.scheduled) tr("Sollfahrplan")
-                    else if (cached.fetchedAt > 0) tr("Stand %1\$s", clockTime(cached.fetchedAt)) else tr("erneut laden")
-                when (cached.errorKind) {
-                    "OFFLINE" -> tr("Offline · %1\$s", stand)
-                    "TIMEOUT" -> tr("Keine Antwort · %1\$s", stand)
-                    "RATE_LIMITED" -> tr("Kurz pausiert · %1\$s", stand)
-                    "UNAVAILABLE", "INVALID_RESPONSE" -> tr("Dienst antwortet nicht · %1\$s", stand)
-                    "MISSING_START" -> tr("Start fehlt · %1\$s", stand)
-                    null -> tr("Offline · %1\$s", stand)
-                    else -> tr("Nicht aktualisiert · %1\$s", stand)
-                }
-            }
-            cached.fetchedAt == 0L -> tr("Standort & Abfahrten laden")
-            activeBoardSelection(state) == null && state.settings.originMode != OriginMode.MANUAL && now - cached.presenceAt !in 0..15 * 60_000 ->
-                tr("Standort aktualisieren · Stand %1\$s", clockTime(cached.fetchedAt))
-            now - cached.fetchedAt !in 0..120_000 ->
-                tr("Stand %1\$s · aktualisieren", clockTime(cached.fetchedAt))
-            else -> tr("Stand %1\$s", clockTime(cached.fetchedAt))
-        },
+        if (nearest != null) tr("In der Nähe · %1\$s", stand) else stand,
         when {
             options.products.isEmpty() -> tr("Verkehrsmittel in den Einstellungen auswählen")
-            boardCandidates(state).isEmpty() -> tr("Haltestellen hinzufügen")
+            nearest != null && cached.stop == null && cached.error == null -> tr("Nächste Haltestelle wird gesucht")
+            nearest == null && boardCandidates(state).isEmpty() -> tr("Haltestellen hinzufügen")
             cached.error != null -> boardFailureText(cached.errorKind) ?: cached.error
             cached.fetchedAt > 0 -> tr("Keine Abfahrten gemeldet")
             else -> tr("Abfahrten werden geladen")
@@ -622,6 +628,8 @@ object BoardRenderer {
                     horizontal(xx+t*.3f,y+height/2-t/2,xx+digitW-t*.3f),
                 )
                 segments.forEachIndexed {bit,path->paint.alpha=if(masks[c-'0'] and (1 shl bit)!=0) 255 else 16;canvas.drawPath(path,paint)}
+                if(BoardCellRecorder.recording) BoardCellRecorder.record(canvas,BoardCellKind.SEGMENT,xx-t*.2f,y-t*.2f,xx+digitW+t*.2f,y+height+t*.2f,
+                    glyph=c,technology=BoardDisplayTechnology.SEGMENT_LED)
                 xx+=digitW+gap
             }
         }

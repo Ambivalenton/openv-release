@@ -123,6 +123,17 @@ internal suspend fun resolveBoardStops(
         .distinctBy(::boardLocationKey)
 }
 
+/** The rows a board shows from one answer: still ahead, the chosen kinds of transport, sorted, at most 30. */
+internal fun filterBoardRows(rows: List<Departure>, settings: AppSettings, now: Long): List<Departure> =
+    rows.filter {
+        it.time >= now - 60_000 &&
+            it.lineType in settings.board.products &&
+            (settings.includeLongDistance || !isLongDistance(it.lineType, it.lineName))
+    }
+        .sortedBy { it.time }
+        .distinctBy { it.id }
+        .take(30)
+
 class DepartureBoardRepository(
     private val locations: LocationRepository,
     private val providerFor: (AppSettings) -> TransitRepository,
@@ -131,6 +142,8 @@ class DepartureBoardRepository(
     private val timetable: RegionalTimetable? = null,
     /** Build 131: remembers the boards loaded here and stands in for stations without a shipped timetable. */
     private val learned: LearnedTimetable? = null,
+    /** Build 159: the rows already loaded per stop (up to 24 hours), shown at once while the board asks again. */
+    private val memory: DepartureMemory? = null,
 ) {
     constructor(locations: LocationRepository, providerFor: (AppSettings) -> TransitRepository) :
         this(locations, providerFor, { false })
@@ -199,20 +212,23 @@ class DepartureBoardRepository(
                             tr("Keine der gespeicherten Haltestellen konnte aufgelöst werden.")
                         )
                 chosen = nearest
+                // Build 159: another stop than the one shown – its remembered rows appear at once (with their own
+                // stand in the caption) while the live answer is on its way.
+                val shownHere = previous.configurationKey == key && previous.stop?.let(::boardLocationKey) == boardLocationKey(nearest)
+                val remembered = if (shownHere) null else memory?.recall(nearest)
+                if (remembered != null) {
+                    val latest = locations.state.first()
+                    if (key == boardConfigurationKey(latest) && boardChoiceSignature(latest, now) == boardChoiceSignature(state, now))
+                        locations.saveDepartureBoard(DepartureBoardState(nearest, filterBoardRows(remembered.departures, state.settings, now),
+                            remembered.fetchedAt, state.presence?.capturedAt ?: 0L, key, requestedRows = 8, choice = boardChoiceSignature(state, now)))
+                }
                 // Departures only: no connections, no favourite pairs and no network plan nodes.
-                val rows =
-                    provider.departures(nearest,wanted)
-                        // Build 131: remembered exactly as loaded – every row, before this board's own filters.
-                        .also { loaded -> if (state.settings.learnTimetable) learned?.observeDepartures(nearest, loaded) }
-                        .filter {
-                            it.time >= now - 60_000 &&
-                                it.lineType in state.settings.board.products &&
-                                (state.settings.includeLongDistance ||
-                                    !isLongDistance(it.lineType, it.lineName))
-                        }
-                        .sortedBy { it.time }
-                        .distinctBy { it.id }
-                        .take(30)
+                val loaded = provider.departures(nearest,wanted)
+                // Build 131: remembered exactly as loaded – every row, before this board's own filters.
+                if (state.settings.learnTimetable) learned?.observeDepartures(nearest, loaded)
+                val shownRows = if (shownHere) previous.departures else remembered?.departures.orEmpty()
+                memory?.remember(nearest, loaded, now)
+                val rows = settleDepartures(shownRows, filterBoardRows(loaded, state.settings, now))
                 // Do not publish a response to a list/provider that was changed during the request.
                 val latest = locations.state.first()
                 if (key == boardConfigurationKey(latest) && boardChoiceSignature(latest, now) == boardChoiceSignature(state, now))
@@ -241,11 +257,17 @@ class DepartureBoardRepository(
                         }
                         catch (c: CancellationException) { throw c } catch (_: Exception) { null }
                     }.orEmpty().filter { state.settings.includeLongDistance || !isLongDistance(it.lineType, it.lineName) }
-                    val live = retained.departures.takeIf { retained.stop?.let(::boardLocationKey) == stop?.let(::boardLocationKey) }.orEmpty()
+                    // Build 159: rows of this stop remembered from an earlier answer count like the retained ones.
+                    val same = retained.stop?.let(::boardLocationKey) == stop?.let(::boardLocationKey)
+                    val recalled = if (same && retained.departures.isNotEmpty()) null
+                        else stop?.let { place -> try { memory?.recall(place) } catch (c: CancellationException) { throw c } catch (_: Exception) { null } }
+                    val live = recalled?.departures?.let { filterBoardRows(it, state.settings, now) }
+                        ?: retained.departures.takeIf { same }.orEmpty()
                     locations.saveDepartureBoard(
                         retained.copy(
                             stop = stop ?: retained.stop,
-                            departures = if (planned.isEmpty()) retained.departures else mergeScheduledDepartures(live, planned, now),
+                            departures = if (planned.isEmpty()) live.ifEmpty { retained.departures } else mergeScheduledDepartures(live, planned, now),
+                            fetchedAt = recalled?.fetchedAt ?: retained.fetchedAt,
                             scheduled = planned.isNotEmpty(),
                             learned = planned.isNotEmpty() && remembered,
                             error = e.message ?: tr("Abfahrten konnten nicht geladen werden."),

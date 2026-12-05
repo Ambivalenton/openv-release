@@ -6,7 +6,6 @@ package dev.ambivalenton.openv.ui.screens
 
 import dev.ambivalenton.openv.ui.components.FittedText
 
-import dev.ambivalenton.openv.ui.components.AppModalBottomSheet as ModalBottomSheet
 
 import dev.ambivalenton.openv.localization.tr
 
@@ -36,23 +35,6 @@ import dev.ambivalenton.openv.ui.components.ColorPickerSheet
 import dev.ambivalenton.openv.ui.components.ColorSelectionButton
 import dev.ambivalenton.openv.ui.components.ContinuousSettingSlider
 import dev.ambivalenton.openv.ui.components.ToggleRow
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun BoardDesignSheet(state: StoredState, vm: AppViewModel, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(24.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            FittedText(tr("Anzeigetafel"), style = MaterialTheme.typography.headlineSmall)
-            BoardDesignSettings(state, vm)
-        }
-    }
-}
 
 @Composable
 internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel,

@@ -78,6 +78,8 @@ data class AppUiState(
     val searchFailure: TransitFailure? = null,
     /** 2.2: the search runs "from now"; a departed boarding then removes a journey. */
     val searchFromNow: Boolean = false,
+    /** Build 159: "In der Nähe" – the board of the nearest stop, shown for a while instead of the list's board. */
+    val nearestBoard: NearestBoard? = null,
 ) {
     /** One authoritative, duplicate-free list with unique IDs for chart, list and pager keys. */
     val showingRegionalPlan get() = trips.value.isNullOrEmpty() && regionalResults?.first == query && regionalResults?.second?.isNotEmpty() == true
@@ -108,6 +110,8 @@ class AppViewModel(
     private val overviewCache:OverviewRepository?=null,
     /** Build 158: saved forecasts; „Cache löschen“ empties them as well. */
     private val weatherCache:WeatherRepository?=null,
+    /** Build 159: departures already loaded per stop (up to 24 hours), shared with the board repository. */
+    private val departureMemory:DepartureMemory?=null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(AppUiState())
     val state = mutable.asStateFlow()
@@ -135,6 +139,9 @@ class AppViewModel(
     private var sharedBoardRequestKey:String? = null
     private var sharedBoardRequestedRows=8
     private var nearbyJob: Job? = null
+    private var nearestJob: Job? = null
+    private var nearestTimer: Job? = null
+    private var nearestGeneration = 0L
     private val boardJobs = mutableMapOf<String, Job>()
     private val visibleBoards = mutableSetOf<String>()
     private val boardSlots = kotlinx.coroutines.sync.Semaphore(3)
@@ -674,7 +681,7 @@ class AppViewModel(
         mutable.update { it.copy(regionalBoardAt=null) }
         viewModelScope.launch { regularRoutes?.clear() }
         journeyCache.clear();journeyCache.persist(viewModelScope,immediate=true)
-        viewModelScope.launch { overviewCache?.clear(); weatherCache?.clear() }
+        viewModelScope.launch { overviewCache?.clear(); weatherCache?.clear(); departureMemory?.clear() }
         mutable.update {it.copy(activeCacheId=null)}
     }
 
@@ -1427,6 +1434,7 @@ class AppViewModel(
     fun refreshVisibleBoards() {
         if (liveFocus) return
         refreshBoard()
+        if (mutable.value.nearestBoard != null) loadNearestBoard(nearestGeneration, force = false)
         visibleBoards.toList().forEach { key ->
             mutable.value.boards[key]?.let { loadBoard(key, it.title, it.place, force = true) }
         }
@@ -1604,6 +1612,115 @@ class AppViewModel(
             force = true,
             limit = (current.requestedLimit + 8).coerceAtMost(30),
         )
+    }
+
+    /** Build 159: the footer's "In der Nähe" / "Zur Liste". */
+    fun toggleNearestBoard() { if (mutable.value.nearestBoard != null) closeNearestBoard() else openNearestBoard() }
+
+    /**
+     * Shows the stop nearest to the person for [NEAREST_BOARD_MILLIS], independent of the stop list:
+     * the stop of the shipped catalogue nearest to the device (no request), its remembered rows at once,
+     * then one live answer. A later position does not move the board to another stop while it is shown.
+     */
+    fun openNearestBoard(now: Long = System.currentTimeMillis()) {
+        val generation = ++nearestGeneration
+        nearestTimer?.cancel(); nearestJob?.cancel()
+        mutable.update { it.copy(nearestBoard = NearestBoard(until = now + NEAREST_BOARD_MILLIS, startedAt = now)) }
+        nearestTimer = viewModelScope.launch {
+            delay(NEAREST_BOARD_MILLIS)
+            if (nearestGeneration == generation) closeNearestBoard()
+        }
+        loadNearestBoard(generation, force = true)
+    }
+
+    fun closeNearestBoard() {
+        nearestGeneration++
+        nearestTimer?.cancel(); nearestJob?.cancel()
+        mutable.update { it.copy(nearestBoard = null) }
+    }
+
+    private fun publishNearest(generation: Long, change: (NearestBoard) -> NearestBoard) {
+        mutable.update { ui ->
+            val shown = ui.nearestBoard
+            if (shown == null || generation != nearestGeneration) ui else ui.copy(nearestBoard = change(shown))
+        }
+    }
+
+    private fun loadNearestBoard(generation: Long, force: Boolean) {
+        if (nearestJob?.isActive == true && !force) return
+        nearestJob?.cancel()
+        nearestJob = viewModelScope.launch {
+            val shown = mutable.value.nearestBoard ?: return@launch
+            var stop: Location? = shown.board.stop
+            var position: DevicePresence? = null
+            try {
+                val saved = loaded()
+                val clock = System.currentTimeMillis()
+                if (stop == null) {
+                    // The person's own position: the device where it may be asked, else the start the app uses.
+                    val point = if (!saved.settings.plannerMode && device.hasPermission() && device.locationEnabled())
+                        try { device.current() } catch (e: CancellationException) { throw e } catch (_: Exception) { saved.presence?.location ?: origin(saved) }
+                    else origin(saved)
+                    require(point.hasCoordinates) { tr("Für die nächstgelegene Haltestelle bitte den Standort aktualisieren.") }
+                    val here = device.lastPresence?.takeIf { distanceMeters(it.location, point)?.let { m -> m < 1.0 } == true }
+                        ?: DevicePresence(point, clock, Float.POSITIVE_INFINITY)
+                    position = here
+                    val catalogue = try { stopCatalog?.nearby(point.latitude!!, point.longitude!!, 1_000, 60).orEmpty() }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                    val physical = catalogue.filter { it.hasCoordinates }.minByOrNull { distanceMeters(point, it) ?: Double.MAX_VALUE }
+                    val remembered = physical?.let { departureMemory?.near(it, it.name) }
+                    if (physical != null) publishNearest(generation) {
+                        it.copy(board = it.board.copy(stop = remembered?.stop ?: physical, presenceAt = here.capturedAt,
+                            departures = remembered?.departures?.let { rows -> filterBoardRows(rows, saved.settings, clock) }.orEmpty(),
+                            fetchedAt = remembered?.fetchedAt ?: 0L))
+                    }
+                    stop = remembered?.stop ?: run {
+                        if (liveFocus) throw TransitException(tr("Abfahrten konnten nicht geladen werden."))
+                        val around = physical ?: point
+                        providers.get(saved.settings).nearby(around.latitude!!, around.longitude!!, if (physical != null) 400 else 1_500)
+                            .filter { it.hasCoordinates && it.kind == LocationKind.STOP }
+                            .minByOrNull { distanceMeters(around, it) ?: Double.MAX_VALUE }
+                            ?: throw TransitException(tr("In der Nähe wurde keine Haltestelle gefunden."))
+                    }
+                }
+                val place = stop!!
+                val remembered = departureMemory?.recall(place)
+                val measuredAt = position?.capturedAt
+                publishNearest(generation) {
+                    it.copy(board = it.board.copy(stop = place, presenceAt = measuredAt ?: it.board.presenceAt,
+                        departures = remembered?.departures?.let { rows -> filterBoardRows(rows, saved.settings, clock) } ?: it.board.departures,
+                        fetchedAt = remembered?.fetchedAt ?: it.board.fetchedAt))
+                }
+                // One minute old is current enough: switching back and forth asks nothing again.
+                if (remembered != null && clock - remembered.fetchedAt in 0 until DEPARTURE_FRESH_MILLIS) {
+                    publishNearest(generation) { it.copy(loading = false, board = it.board.copy(error = null, errorKind = null)) }
+                    return@launch
+                }
+                if (liveFocus) throw TransitException(tr("Abfahrten konnten nicht geladen werden."))
+                val loadedRows = providers.get(saved.settings).departures(place, sharedBoardRequestedRows.coerceIn(8, 30))
+                val time = System.currentTimeMillis()
+                if (saved.settings.learnTimetable) learned?.observeDepartures(place, loadedRows)
+                departureMemory?.remember(place, loadedRows, time)
+                publishNearest(generation) {
+                    it.copy(loading = false, board = it.board.copy(stop = place, fetchedAt = time, error = null, errorKind = null,
+                        scheduled = false, learned = false,
+                        departures = settleDepartures(it.board.departures, filterBoardRows(loadedRows, saved.settings, time))))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val place = stop ?: mutable.value.nearestBoard?.board?.stop
+                val planned = place?.let { plannedBoard(it, 12) }
+                val time = System.currentTimeMillis()
+                publishNearest(generation) {
+                    val rows = if (planned == null || planned.first.isEmpty()) it.board.departures
+                        else mergeScheduledDepartures(it.board.departures, planned.first, time)
+                    it.copy(loading = false, board = it.board.copy(stop = place ?: it.board.stop, departures = rows,
+                        scheduled = planned?.first?.isNotEmpty() == true, learned = planned?.second == true,
+                        error = errorText(e), errorKind = transitFailure(e).kind.name))
+                }
+            }
+        }
     }
 
     fun advanceBoardStop() {

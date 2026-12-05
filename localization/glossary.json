@@ -220,8 +220,8 @@
     "de": "Anzeigetafel",
     "en": "Departure board",
     "category": "Unterwegs",
-    "description_de": "Deine Abfahrtsanzeige im gewählten Design. Die Haltestellen-Liste enthält Favoritenorte und eigene Einträge. Entfernen aus der Tafel löscht keinen Favoriten. Nächstgelegene nutzt den verfügbaren Standort.",
-    "description_en": "Your departures in a chosen design. The stop list contains favourite places and added entries. Removing a place from the board does not delete its favourite. Nearest uses the available location."
+    "description_de": "Deine Abfahrtsanzeige im gewählten Design. Die Haltestellen-Liste enthält Favoritenorte und eigene Einträge. Entfernen aus der Tafel löscht keinen Favoriten. Nächstgelegene nutzt den verfügbaren Standort. „In der Nähe“ zeigt fünf Minuten lang die nächstgelegene Haltestelle, unabhängig von der Liste.",
+    "description_en": "Your departures in a chosen design. The stop list contains favourite places and added entries. Removing a place from the board does not delete its favourite. Nearest uses the available location. \"Nearby\" shows the nearest stop for five minutes, independent of the list."
   },
   {
     "id": "forecast",
