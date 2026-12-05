@@ -63,14 +63,14 @@ class OpenVApp : Application() {
                             single { NetworkClient(get()) { deviceOnline(get<android.content.Context>()) } }
                             single<WalkingDirectionsSource> { WalkingDirectionsRepository(get()) }
                             single<WalkingMapTileSource> { WalkingMapTiles(get(),get()) }
-                            single { WeatherRepository(get()) }
+                            single { WeatherRepository(get(), file = java.io.File(cacheDir, "weather-v1.json")) }
                             single { GeocodingRepository(get()) }
                             single { RegularRouteMemory(get<android.content.Context>()) }
                             single { RegionalTimetable(get<android.content.Context>()) }
                             single { LearnedTimetable(get<android.content.Context>()) }
                             single { StaticStopCatalog(get<android.content.Context>()) }
                             single { TransitProviderFactory(get()) }
-                            single { OverviewRepository(get<TransitProviderFactory>()::get) }
+                            single { OverviewRepository(get<TransitProviderFactory>()::get, file = java.io.File(cacheDir, "overview-v1.json")) }
                             single { PinnedJourneyController(get(), get<TransitProviderFactory>()::get,
                                 get<DeviceLocationProvider>(), get<WeatherRepository>()) }
                             single {
@@ -90,7 +90,7 @@ class OpenVApp : Application() {
                                 OverviewViewModel(get(), get(), get<DeviceLocationProvider>(), weather = get<WeatherRepository>())
                             }
                             viewModel {
-                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get())
+                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get(),get(),get())
                             }
                         }
                     )
@@ -110,6 +110,8 @@ class OpenVApp : Application() {
                 runCatching {java.io.File(filesDir,name).delete()}
             }
         }
+        // Build 158: the timetable host is resolved while the app starts (DNS only, no request to the provider).
+        runCatching { koin.get<NetworkClient>().warmUp(httpsBase(dev.ambivalenton.openv.data.model.TimetableProfile.endpoint)) }
         // "Planermodus" switches every position request off, also for a running companion.
         policyScope.launch {
             locations.state.map {it.settings.plannerMode}.distinctUntilChanged().catch {}.collect {off->deviceLocation.setLocationOff(off)}

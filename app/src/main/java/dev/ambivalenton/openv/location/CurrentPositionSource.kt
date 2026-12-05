@@ -19,6 +19,12 @@ interface CurrentPositionSource {
 
     suspend fun current(): Location
 
+    /**
+     * Build 158: the newest position the device already knows, without starting a measurement
+     * (may be minutes old). Only for deciding whether a saved overview still fits; never a start.
+     */
+    fun lastKnownPresence(): DevicePresence? = lastPresence
+
     /** Explicit resync; adapters without a platform cache can use their regular measurement. */
     suspend fun currentFresh(): Location = current()
 }

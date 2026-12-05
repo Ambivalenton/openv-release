@@ -1324,6 +1324,7 @@ internal val englishStrings: Map<String, String> = buildMap {
     put("Gespeicherte Orte und Haltestellen aus dem Verzeichnis bleiben auswählbar.", "Saved places and stops from the directory remain selectable.")
     put("Gespeicherte Suchen zum erneuten Ansehen", "Saved searches to look at again")
     put("Gespeicherter Stand %1\$s Uhr", "Saved status as of %1\$s")
+    put("Gespeicherter Stand, wird aktualisiert", "Saved state, updating")
     put("Gestalten", "Design")
     put("Gestaltet Balken, Linien, Beschriftungen und Fußabdrücke. App-Theme folgt deinem App-Design; eigenständige Designs behalten ihre eigene Gestaltung.", "Styles bars, lines, labels and footprints. App theme follows your app design; standalone designs keep their own look.")
     put("Gestanzte Karten mit codierten Löchern und Schreibmaschinenschrift", "Punched cards with encoded holes and typewriter lettering")

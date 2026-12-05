@@ -359,9 +359,13 @@ private fun OpenVNavigation(
     val quiet=ui.store.settings.reduceMotion
     // Only the search page, no navigation pill and no position requests.
     val planner=ui.store.settings.plannerMode
+    // Build 158: a tap from one outer page to the other glides past the middle page without showing it
+    // (the capsule still travels through). While it runs, the target already counts as the open page,
+    // so the middle page starts no loads of its own on the way.
+    var skipJump by remember { mutableStateOf<SkipJump?>(null) }
     val route =
         if (destinationRoute == "search")
-            tabAt(homePager.currentPage).route
+            tabAt(skipJump?.to ?: homePager.currentPage).route
         else destinationRoute
     // One owner for every page change. A tap names its page; the capsule heads there and the
     // pager reaches it even when another scroll (a layout change, a focus request) cuts the animation
@@ -378,10 +382,15 @@ private fun OpenVNavigation(
             return
         }
         tabTarget = page
+        val resting = kotlin.math.abs(homePager.currentPageOffsetFraction) < .02f && !homePager.isScrollInProgress
+        val jump = SkipJump(homePager.currentPage, page).takeIf { animate && resting && kotlin.math.abs(page - homePager.currentPage) >= 2 }
+        skipJump = jump
         // Build 118: the target is cleared however the change ends – also when it is cancelled before it
         // ever ran (then its finally block never runs). A left-over target made the tab count as open.
         lateinit var change: kotlinx.coroutines.Job
         change = scope.launch {
+            // The target page is composed first (one frame), so it is there when it slides in.
+            if (jump != null) { withFrameNanos {}; withFrameNanos {} }
             var attempt = 0
             while (homePager.settledPage != page || homePager.currentPage != page || homePager.currentPageOffsetFraction != 0f) {
                 // A page that is within 2 % of its place (the spring ends a pixel short when its
@@ -397,10 +406,13 @@ private fun OpenVNavigation(
                 withFrameNanos {}
             }
         }
-        change.invokeOnCompletion { if (tabTarget == page && tabJob[0] === change) tabTarget = null }
+        change.invokeOnCompletion {
+            if (tabTarget == page && tabJob[0] === change) tabTarget = null
+            if (jump != null && skipJump === jump) skipJump = null
+        }
         tabJob[0] = change
     }
-    LaunchedEffect(pagerDragged.value) { if (pagerDragged.value) { tabJob[0]?.cancel(); tabTarget = null } }
+    LaunchedEffect(pagerDragged.value) { if (pagerDragged.value) { tabJob[0]?.cancel(); tabTarget = null; skipJump = null } }
     /** Opens [tab]; a page the person hid is answered by the search (or the first page). */
     fun openHome(tab: HomeTab) {
         val page = pageOf(tab) ?: pageOf(HomeTab.SEARCH) ?: 0
@@ -1105,16 +1117,19 @@ private fun OpenVNavigation(
                             userScrollEnabled = !planner,
                             modifier = Modifier.fillMaxSize().testTag("main-tabs-pager"),
                             key = { tabAt(it).name },
+                            // Only during a jump past the middle page: the far page is composed ahead of time.
+                            beyondViewportPageCount = if (skipJump != null) 2 else 0,
                         ) { page ->
+                            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
                             Box(
                                 // Build 118: requests to bring something into view end at the page.
                                 Modifier.fillMaxSize().bringIntoViewResponder(HomePageBringIntoView).graphicsLayer {
-                                    val offset =
-                                        kotlin.math.abs(
-                                            (homePager.currentPage - page) +
-                                                homePager.currentPageOffsetFraction
-                                        )
-                                    alpha = 1f - .12f * offset.coerceIn(0f, 1f)
+                                    val position = homePager.currentPage + homePager.currentPageOffsetFraction
+                                    val placement = skipJumpPlacement(skipJump, page, position)
+                                    val offset = placement?.distance ?: kotlin.math.abs(position - page)
+                                    // Pages lie side by side; the shift moves start and target next to each other.
+                                    translationX = (placement?.shift ?: 0f) * size.width * (if (rtl) -1f else 1f)
+                                    alpha = if (placement?.hidden == true) 0f else 1f - .12f * offset.coerceIn(0f, 1f)
                                     // Build 156: the slight fade is applied to each drawing, not through an offscreen copy
                                     // of the whole page – two full-screen buffers per frame made the page change stutter.
                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha

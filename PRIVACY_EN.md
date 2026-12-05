@@ -1,6 +1,6 @@
 # Privacy policy for Öpen-V
 
-Updated: 22 November 2026.
+Updated: 5 December 2026.
 
 **At a glance:** no account, advertising or analytics SDKs. Favourites and settings remain on your device. Functional services receive necessary request information and technical connection data.
 
@@ -47,13 +47,14 @@ The active journey is stored privately with sections, times, confirmed progress,
 | Cache | Limit |
 | --- | --- |
 | Connection views | Eight views, 30 minutes and 8 MiB in private cache; clearing search history removes these. |
+| Overview | The overview rows last shown and up to 24 answers with at most eight upcoming connections each, for up to 30 minutes and 2 MiB in private cache. With a start from your location, that start is included; the saved overview is shown only while the device is still nearby. No extra request. "Delete cached journeys" and clearing search history remove it. |
 | Repeated direct-journey searches | Up to 64 local entries with a hashed search key, hashed timetable pattern, boarding-stop ID, count and last check. Inactive after 48 hours, pruned on the next write after 14 days, and removed when the connection cache is cleared. |
 | Personal timetable | Extract of the bundled VRR timetable for at most 24 own stops (favourites, departure list, chosen start, places searched in the last 30 days), at most 8 MiB. Holds only timetable data and the list of these stops, no location or live data. A stop that no longer belongs is removed with the next rebuild. |
 | Remembered timetable | Only the planned times from departure boards and connections you loaded anyway: stop ID, line, direction, platform, kind of service day and time, plus up to 400 shown connections with start and destination as in the search history. A GPS fix or map point is kept only as its stop and the length of the walk, not as a place. No live data, no extra request. Entries appear only once loaded on two days; unseen ones step back after six weeks and are deleted after four months, at most 20,000 departures. On this device only, not in backups or exports. Switch off under Info & help → Services & data → "Remember timetables"; switching off, "Delete remembered timetable" and clearing search history remove everything. |
 | HTTP responses | 20 MiB, following server caching rules. Android can remove the cache. |
 | Walking-map tiles | 32 MiB on disk and 16 MiB in RAM; server expiry, otherwise seven days. MapLibre has an additional map cache. |
 | Detailed walking routes | 32 entries for up to 24 hours in RAM; requests use HTTP no-store. |
-| Weather | 48 destinations for 30 minutes in RAM; short error pause. |
+| Weather | 48 destinations in RAM; up to 24 of them with rounded destination coordinates and the hours up to three days ahead for at most three hours in private cache. After 30 minutes a forecast is renewed in the background the next time it is needed. Short error pause. "Delete cached journeys" and clearing search history remove it. |
 
 Short-lived transit/search data and shared in-flight requests also remain in RAM. Caching is not permanent archival or a guarantee of current predictions.
 

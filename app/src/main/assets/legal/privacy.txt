@@ -1,6 +1,6 @@
 # Datenschutzerklärung für Öpen-V
 
-Stand: 22. November 2026.
+Stand: 5. Dezember 2026.
 
 **Kurz gelesen:** kein Konto, keine Werbung, keine Analyse-SDKs. Deine Favoriten und Einstellungen bleiben auf dem Gerät. Fahrplan-, Such-, Karten- und Wetterdienste erhalten die Daten, die ihre jeweilige Funktion benötigt, sowie technische Verbindungsdaten.
 
@@ -83,13 +83,14 @@ Bis zu acht geschlossene oder ersetzte Reisen können mit dem letzten zuverläss
 | Cache | Begrenzung / Entfernung |
 | --- | --- |
 | Verbindungsansichten | Bis acht Ansichten, höchstens 30 Minuten und 8 MiB im privaten Cache. Verlauf löschen leert sie. |
+| Übersicht | Die zuletzt gezeigten Zeilen der Übersicht und bis 24 Antworten mit je höchstens acht noch bevorstehenden Verbindungen, höchstens 30 Minuten und 2 MiB im privaten Cache. Bei einem Start per Standort ist dieser Startpunkt enthalten; die gespeicherte Übersicht erscheint nur, wenn das Gerät noch in der Nähe ist. Kein zusätzlicher Abruf. „Zwischengespeicherte Fahrten löschen“ und Suchverlauf löschen leeren sie. |
 | Wiederkehrende Direktfahrtsuchen | Bis 64 lokale Einträge mit gehashtem Suchschlüssel, gehashtem Fahrplanmuster, Kennung der Einstiegshaltestelle, Zähler und Prüfzeit. Nach 48 Stunden für Schnellabfragen inaktiv, bei der nächsten Speicherung nach 14 Tagen bereinigt. „Cache löschen“ entfernt sie. |
 | Persönlicher Fahrplan | Auszug des mitgelieferten VRR-Sollfahrplans für höchstens 24 eigene Haltestellen (Favoriten, Abfahrtsliste, gewählter Start, in den letzten 30 Tagen gesuchte Orte), höchstens 8 MiB. Enthält nur Fahrplandaten und die Liste dieser Haltestellen, keine Standort- oder Echtzeitdaten. Eine Haltestelle, die nicht mehr dazugehört, fällt beim nächsten Aufbau heraus. |
 | Gemerkter Fahrplan | Nur die Sollzeiten aus Abfahrtstafeln und Verbindungen, die du ohnehin geladen hast: Haltestellenkennung, Linie, Richtung, Gleis, Verkehrstagsart und Uhrzeit sowie bis 400 gezeigte Verbindungen mit Start und Ziel wie im Suchverlauf. Ein GPS- oder Kartenpunkt wird dabei nur als Haltestelle und Länge des Fußwegs gemerkt, nicht als Ort. Keine Echtzeit, kein zusätzlicher Abruf. Gezeigt wird erst, was an zwei Tagen geladen wurde; ungesehene Einträge treten nach sechs Wochen zurück und werden nach vier Monaten gelöscht, höchstens 20.000 Abfahrten. Nur auf diesem Gerät, nicht in Sicherungen oder im Export. Abschaltbar unter Info & Hilfe → Dienste & Daten → „Fahrpläne merken“; Ausschalten, „Gemerkten Fahrplan löschen“ und „Suchverlauf löschen“ entfernen alles. |
 | Allgemeine HTTP-Antworten | Höchstens 20 MiB, nach Server-Cachevorgaben. Android kann sie entfernen. |
 | Gehweg-Kartenkacheln | Höchstens 32 MiB im privaten Cache und 16 MiB im RAM. Servervorgaben, sonst sieben Tage. MapLibre hat daneben einen eigenen Kartencache. |
 | Genaue Gehrouten | Bis 32 Einträge, höchstens 24 Stunden im RAM; diese Anfragen verwenden HTTP no-store. |
-| Wetter | Bis 48 Ziele, 30 Minuten im RAM; nach Fehlern kurze Abrufpause. |
+| Wetter | Bis 48 Ziele im RAM; bis 24 davon mit gerundeten Zielkoordinaten und den Stunden bis drei Tage voraus höchstens drei Stunden im privaten Cache. Nach 30 Minuten wird eine Vorhersage beim nächsten Bedarf im Hintergrund erneuert. Nach Fehlern kurze Abrufpause. „Zwischengespeicherte Fahrten löschen“ und Suchverlauf löschen leeren sie. |
 
 Kurzlebige Such-/Fahrplancaches liegen zusätzlich im RAM. Betriebssystem und Servervorgaben können Daten früher entfernen; ein voller Cache ist keine dauerhafte Archivierung.
 

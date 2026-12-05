@@ -4,6 +4,7 @@
 
 package dev.ambivalenton.openv.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.animation.AnimatedVisibility
@@ -126,7 +127,7 @@ fun Section(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            AppIcon(R.drawable.ic_expand, null, Modifier.rotate(rotation))
+            AppIcon(R.drawable.ic_expand, null, Modifier.graphicsLayer { rotationZ = rotation })
         }
         CalmVisibility(expanded) {
             Column(

@@ -104,6 +104,10 @@ class AppViewModel(
     private val regularRoutes:RegularRouteMemory?=null,
     /** Build 131: the timetable remembered from what the person loaded (departures and connections). */
     private val learned:LearnedTimetable?=null,
+    /** Build 158: the overview's saved answers go together with the saved journeys. */
+    private val overviewCache:OverviewRepository?=null,
+    /** Build 158: saved forecasts; „Cache löschen“ empties them as well. */
+    private val weatherCache:WeatherRepository?=null,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(AppUiState())
     val state = mutable.asStateFlow()
@@ -670,6 +674,7 @@ class AppViewModel(
         mutable.update { it.copy(regionalBoardAt=null) }
         viewModelScope.launch { regularRoutes?.clear() }
         journeyCache.clear();journeyCache.persist(viewModelScope,immediate=true)
+        viewModelScope.launch { overviewCache?.clear(); weatherCache?.clear() }
         mutable.update {it.copy(activeCacheId=null)}
     }
 

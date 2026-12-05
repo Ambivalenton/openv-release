@@ -132,6 +132,25 @@ class DeviceLocationProvider(private val context: Context) : CurrentPositionSour
         return presence
     }
 
+    @Suppress("MissingPermission")
+    override fun lastKnownPresence(): DevicePresence? {
+        if (!hasPermission() || !locationEnabled()) return null
+        val manager = context.getSystemService(LocationManager::class.java) ?: return lastPresence
+        val precise = hasPrecisePermission()
+        val fix = try {
+            locationProviderNames(manager.getProviders(true), precise, false, true)
+                .mapNotNull { provider -> try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null } }
+                .filter { it.latitude.isFinite() && it.latitude in -90.0..90.0 && it.longitude.isFinite() && it.longitude in -180.0..180.0 }
+                .maxByOrNull { it.elapsedRealtimeNanos }
+        } catch (_: SecurityException) { null }
+        val platform = fix?.let {
+            val age = (SystemClock.elapsedRealtime() - it.elapsedRealtimeNanos / 1_000_000).coerceAtLeast(0)
+            DevicePresence(Location(tr("Aktueller Standort"), latitude = it.latitude, longitude = it.longitude),
+                System.currentTimeMillis() - age, if (it.hasAccuracy() && it.accuracy.isFinite() && it.accuracy >= 0) it.accuracy else 500f)
+        }
+        return listOfNotNull(platform, lastPresence).maxByOrNull { it.capturedAt }
+    }
+
     override suspend fun current(): Location = measure(false)
     override suspend fun currentFresh(): Location = measure(true)
 

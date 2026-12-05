@@ -1,0 +1,5 @@
+• Übersicht sofort da: zuletzt geladene Verbindungen erscheinen gleich, frische folgen.
+• Keine leeren Zeilen mehr bei kleinen Standortänderungen oder abgefahrenen Verbindungen.
+• Wetter bleibt bis zu drei Stunden auf dem Gerät und wird im Hintergrund erneuert.
+• Navigationsleiste: Sprung von außen nach außen ohne mittlere Seite.
+• Vorausschauende Zurück-Geste und flüssigere Bewegungen.

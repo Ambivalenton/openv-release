@@ -1,0 +1,5 @@
+• Overview at once: the connections loaded last appear straight away, fresh ones follow.
+• No more empty rows after small location changes or departed connections.
+• Weather stays on the device for up to three hours and is renewed in the background.
+• Navigation bar: jumping between the outer tabs no longer shows the middle page.
+• Predictive back gesture and smoother motion.

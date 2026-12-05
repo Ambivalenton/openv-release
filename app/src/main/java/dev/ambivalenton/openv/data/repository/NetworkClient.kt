@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
@@ -68,6 +69,9 @@ internal fun retryAfterUntil(value: String?, now: Long): Long {
     return date?.takeIf { it > now } ?: (now + 30_000)
 }
 
+/** How long an abandoned request keeps running for a reader that asks for exactly the same again. */
+internal const val REQUEST_LINGER_MILLIS = 1_500L
+
 /** Bounded and cancellable transport, shared across geocoding and EFA. */
 class NetworkClient(val client: OkHttpClient, private val online: () -> Boolean? = { null }) {
     private val slots = Semaphore(3)
@@ -92,11 +96,37 @@ class NetworkClient(val client: OkHttpClient, private val online: () -> Boolean?
             inFlightLock.withLock {
                 shared.readers--
                 if (shared.readers == 0) {
-                    if (inFlight[key] === shared) inFlight.remove(key)
-                    if (!shared.response.isCompleted) shared.response.cancel()
+                    if (shared.response.isCompleted) { if (inFlight[key] === shared) inFlight.remove(key) }
+                    // Build 158: a screen that restarts its load (a new position, a tab back and forth) asks for the
+                    // very same request a moment later. It joins the running one instead of starting it again.
+                    else requestScope.launch { release(key, shared) }
                 }
             }
         } }
+    }
+
+    private suspend fun release(key: Key, shared: Shared) {
+        kotlinx.coroutines.delay(REQUEST_LINGER_MILLIS)
+        inFlightLock.withLock {
+            if (shared.readers == 0) {
+                if (inFlight[key] === shared) inFlight.remove(key)
+                if (!shared.response.isCompleted) shared.response.cancel()
+            }
+        }
+    }
+
+    private val warmed = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Build 158: resolves the provider's host name ahead of the first request (while the position is
+     * being measured). Only a DNS lookup – nothing is sent to the provider. At most every five minutes.
+     */
+    fun warmUp(url: HttpUrl) {
+        val time = System.currentTimeMillis()
+        val last = warmed[url.host]
+        if (last != null && time - last in 0 until 5 * 60_000L) return
+        warmed[url.host] = time
+        requestScope.launch { runCatching { client.dns.lookup(url.host) } }
     }
 
     private suspend fun execute(url: HttpUrl, headers: Map<String,String>, fresh: Boolean,

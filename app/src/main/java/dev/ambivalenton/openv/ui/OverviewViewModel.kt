@@ -33,7 +33,32 @@ data class OverviewEntry(
     val error: String? = null,
     val weather: ArrivalWeather? = null,
     val network: OverviewNetworkRow? = null,
+    /**
+     * Build 158: false while the row shows a connection from an earlier answer (saved on the device or
+     * older than a few minutes) that no live answer has confirmed yet. The row is then shown dimmed.
+     */
+    val confirmed: Boolean = true,
 )
+
+/** Build 158: a saved overview is shown again at the start only if the device is still this close to it. */
+const val OVERVIEW_RESTORE_METERS = 300.0
+/** ... and its last known position is at most this old. */
+const val OVERVIEW_RESTORE_FIX_MILLIS = 15 * 60_000L
+/** A stand-in from a live answer of this process counts as confirmed while it is this young. */
+const val OVERVIEW_CONFIRMED_MILLIS = 5 * 60_000L
+
+/** Identity of the settings an overview was made with; null when they cannot be written. */
+internal fun overviewRoutingIdentity(settings: AppSettings): String? = try {
+    java.security.MessageDigest.getInstance("SHA-256")
+        .digest(overviewIdentityJson.encodeToString(AppSettings.serializer(), settings).toByteArray())
+        .joinToString("") { "%02x".format(it) }
+} catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+private val overviewIdentityJson = kotlinx.serialization.json.Json { encodeDefaults = true }
+
+private fun OverviewNetworkRow.saved() = OverviewSavedNetwork(anchorId, targetId, firstEdgeIds,
+    candidates.map { OverviewSavedCandidate(it.viaNodeIds, it.query) }, shownKey, anchorIcon, directEdgeId)
+private fun OverviewSavedNetwork.row() = OverviewNetworkRow(anchorId, targetId, firstEdgeIds,
+    candidates.map { RouteCandidate(it.viaNodeIds, it.query) }, shownKey, anchorIcon, directEdgeId)
 
 /** Next departure per outgoing line of the node nearest to the person (network plan chips). */
 data class NetworkCountdownChip(val edgeId: String, val targetLabel: String, val trip: Trip?, val loading: Boolean = false)
@@ -177,12 +202,15 @@ class OverviewViewModel(
             catch(e:Exception){mutable.update {it.copy(loading=false,ready=true,error=errorText(e),missingStart=false)}}
             return
         }
-        val previous =
+        val firstLoad = previousInput == null
+        val keptRows =
             mutable.value.entries
                 .takeIf { previousInput?.routing == input.routing }
                 .orEmpty()
-                .associateBy { it.favorite.id }
         previousInput = input
+        // Build 158: the first load after a start shows the last overview at once (dimmed) while it asks again.
+        val restored = if (firstLoad && keptRows.isEmpty()) restoredRows(input) else null
+        val previous = (restored?.second ?: keptRows).associateBy { it.favorite.id }
         variants.keys.retainAll(input.favorites.map { it.id }.toSet())
         if (input.favorites.isEmpty()) {
             if(force && (input.routing.originMode!=OriginMode.MANUAL || input.routing.manualOrigin?.isDevicePosition==true) && positions.hasPermission())try {
@@ -208,6 +236,7 @@ class OverviewViewModel(
                         .map { it.copy(loading = true, error = null) },
                 ready = true,
                 loading = true,
+                anchorId = restored?.first,
             )
         try {
             // One measurement for the entire batch. The shared provider reuses a fix for 60 s.
@@ -287,11 +316,21 @@ class OverviewViewModel(
             // GPS start snaps to the nearby favourite; a manual start or an override is its own position.
             val snapped = anchor?.takeIf { input.source.originSource() == OriginSource.DEVICE || scheduled != null }
             val start = snapped?.let { a -> input.source.favorites.firstOrNull { it.id == a.nodeId }?.location } ?: origin
-            fun directEntry(savedFavorite: Favorite): OverviewEntry {
+            fun reachable(query: JourneyQuery): (Trip) -> Boolean = { trip ->
+                devicePresence == null || anchor == null || reachableAlternative(trip, query, now(), devicePresence, s.walkingSpeed) != null
+            }
+            fun confirmedStandIn(standIn: OverviewStandIn) = !standIn.restored && timestamp - standIn.capturedAt in 0 until OVERVIEW_CONFIRMED_MILLIS
+            // Build 158: the row keeps its connection while it asks again, also when a measured start moved a
+            // little; a departed one is followed by the next connection of an earlier answer (no request).
+            suspend fun directEntry(savedFavorite: Favorite): OverviewEntry {
                 val query = savedFavorite.journeyQuery(start, s, departure)
-                val cached = previous[savedFavorite.id]?.takeIf { it.query?.copy(time = query.time) == query }?.trip?.takeIf { it.startTime >= departure }
+                val earlier = previous[savedFavorite.id]
+                val kept = earlier?.takeIf { row -> row.query?.let { sameOverviewRequest(it, query) } == true }?.trip?.takeIf { it.startTime >= departure }
+                val standIn = if (kept == null) connections.standIn(query, s, reachable(query)) else null
+                val cached = kept ?: standIn?.trip
                 return OverviewEntry(savedFavorite, variant(savedFavorite.id), query, trip = cached,
-                    weather = previous[savedFavorite.id]?.weather?.takeIf { cached != null && it.covers(cached.endTime) })
+                    weather = earlier?.weather?.takeIf { kept != null && it.covers(kept.endTime) },
+                    confirmed = if (kept != null) earlier?.confirmed ?: true else standIn?.let(::confirmedStandIn) ?: true)
             }
             // The pinned favourite is not reachable over the plan's lines: it gets its own direct row.
             val pinnedDirect = pinned.filter { p -> routes.isNotEmpty() && routes.none { it.target.id == p.id } && p.id != anchor?.nodeId }
@@ -300,24 +339,29 @@ class OverviewViewModel(
                     val favorite = route.routingFavorite()
                     val candidates = input.source.routeCandidates(route, departure, allowVia = index < OVERVIEW_MAX_VIA_TARGETS)
                     val earlier = previous[favorite.id]
-                    val shownKey = earlier?.network?.shownKey
-                    val cached = earlier?.trip?.takeIf { it.startTime >= departure && earlier.network?.candidates?.map { c -> c.query.copy(time = 0) } == candidates.map { c -> c.query.copy(time = 0) } }
+                    val sameCandidates = earlier?.network?.candidates?.let { old ->
+                        old.size == candidates.size && old.zip(candidates).all { (a, b) -> a.key == b.key && sameOverviewRequest(a.query, b.query) }
+                    } == true
+                    val kept = earlier?.trip?.takeIf { it.startTime >= departure && sameCandidates }
+                    val standIns = if (kept == null) candidates.mapNotNull { c -> connections.standIn(c.query, s, reachable(c.query))?.let { c to it } } else emptyList()
+                    val standIn = pickFastest(standIns.map { it.first to it.second.trip }, earlier?.network?.shownKey)
+                        ?.let { (c, _) -> standIns.first { it.first == c } }
+                    val shownKey = standIn?.first?.key ?: earlier?.network?.shownKey
+                    val cached = kept ?: standIn?.second?.trip
                     OverviewEntry(favorite, variant(favorite.id), (candidates.firstOrNull { it.key == shownKey } ?: candidates.first()).query,
-                        trip = cached, weather = earlier?.weather?.takeIf { cached != null && it.covers(cached.endTime) },
+                        trip = cached, weather = earlier?.weather?.takeIf { kept != null && it.covers(kept.endTime) },
                         network = OverviewNetworkRow(route.anchor.id, route.target.id, route.firstEdgeIds, candidates, shownKey, route.anchor.icon,
-                            route.paths.firstOrNull { it.via.isEmpty() }?.edgeIds?.singleOrNull()))
-                } + pinnedDirect.map(::directEntry)
+                            route.paths.firstOrNull { it.via.isEmpty() }?.edgeIds?.singleOrNull()),
+                        confirmed = if (kept != null) earlier?.confirmed ?: true else standIn?.second?.let(::confirmedStandIn) ?: true)
+                } + pinnedDirect.map { directEntry(it) }
                 else {
                     val candidates = visible.filterNot { snapped != null && it.id == snapped.nodeId }
                     (if (focus) overviewFocusRows(candidates, { it.rule?.matches(clock) == true }, { row -> pinned.any { it.id == row.id } },
                         { roles[it.id] != NodeRole.TRANSFER })
-                    else onlyHighlighted(candidates) { it.rule?.matches(clock) == true }).map(::directEntry)
+                    else onlyHighlighted(candidates) { it.rule?.matches(clock) == true }).map { directEntry(it) }
                 }
             mutable.value =
                 OverviewUiState(entries, loading = true, ready = true, hiddenNearby = hidden, anchorId = anchor?.nodeId.takeIf { routes.isNotEmpty() })
-            fun reachable(query: JourneyQuery): (Trip) -> Boolean = { trip ->
-                devicePresence == null || anchor == null || reachableAlternative(trip, query, now(), devicePresence, s.walkingSpeed) != null
-            }
             fun publish(ids: Set<String>, change: (OverviewEntry) -> OverviewEntry) =
                 mutable.update { state -> state.copy(entries = state.entries.map { if (it.favorite.id in ids) change(it) else it }) }
             // Share the request budget across visible favourites and alternate routes.
@@ -335,26 +379,36 @@ class OverviewViewModel(
                                 val options = row.network?.candidates ?: listOf(RouteCandidate(emptyList(), requireNotNull(row.query)))
                                 // Failures stay values: a failing async would cancel its sibling rows otherwise.
                                 val outcomes = options.map { option -> async(requestBudget) {
-                                    try { Result.success(connections.next(option.query, s, force, reachable(option.query))?.let { option to it }) }
+                                    try {
+                                        val trip = connections.next(option.query, s, force, reachable(option.query))
+                                        // Build 158: an empty row shows the first answer at once; the faster way follows if there is one.
+                                        if (trip != null && options.size > 1) publish(ids) { entry ->
+                                            if (entry.trip != null) entry
+                                            else entry.copy(trip = trip, query = option.query, network = entry.network?.copy(shownKey = option.key))
+                                        }
+                                        Result.success(trip?.let { option to it })
+                                    }
                                     catch (e: CancellationException) { throw e }
                                     catch (e: Exception) { Result.failure(e) }
                                 } }.awaitAll()
                                 val results = outcomes.mapNotNull { it.getOrNull() }
                                 if (results.isEmpty()) outcomes.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
-                                val chosen = pickFastest(results, row.network?.shownKey)
+                                // The way already on screen stays unless another arrives at least a minute earlier.
+                                val shown = mutable.value.entries.firstOrNull { it.favorite.id in ids }?.network?.shownKey ?: row.network?.shownKey
+                                val chosen = pickFastest(results, shown)
                                 currentCoroutineContext().ensureActive()
                                 // A journey found over the direct line tells which vehicles run there (plan decoration).
                                 if (chosen != null && chosen.first.viaNodeIds.isEmpty())
                                     row.network?.directEdgeId?.let { dev.ambivalenton.openv.ui.network.NetworkVehicleMemory.record(it, chosen.second) }
                                 publish(ids) { entry ->
-                                    entry.copy(trip = chosen?.second, query = chosen?.first?.query ?: entry.query, loading = false,
+                                    entry.copy(trip = chosen?.second, query = chosen?.first?.query ?: entry.query, loading = false, confirmed = true,
                                         network = entry.network?.copy(shownKey = chosen?.first?.key ?: entry.network.shownKey),
                                         error = if (chosen == null) tr("Zurzeit keine passende Verbindung gefunden.") else null)
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: AlreadyAtDestinationException) {
-                                publish(ids) { it.copy(trip = null, loading = false, error = tr("Dieses Ziel liegt bereits am gewählten Startpunkt.")) }
+                                publish(ids) { it.copy(trip = null, loading = false, confirmed = true, error = tr("Dieses Ziel liegt bereits am gewählten Startpunkt.")) }
                             } catch (e: Exception) {
                                 publish(ids) { it.copy(loading = false, error = errorText(e)) }
                             }
@@ -362,6 +416,8 @@ class OverviewViewModel(
                     }
             }
             mutable.update { it.copy(loading = false, updatedAt = now()) }
+            // Build 158: kept for the next start of the app (only confirmed rows; a time-dependent start is not kept).
+            saveOverview(input, if (scheduled != null) null else origin, !manual)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -426,6 +482,45 @@ class OverviewViewModel(
     private fun Exception?.orMissingLocation(): Exception =
         MissingStartException(this?.message?.takeIf { it.isNotBlank() }
             ?: tr("Wähle einen Start oder nutze deinen Standort, dann zeigt die Übersicht deine Verbindungen."))
+
+    /**
+     * Build 158: the last overview, if it was made with the same settings and – for a measured start – the
+     * device's last known position (no new measurement) is still within [OVERVIEW_RESTORE_METERS] of it.
+     * Rows keep their connection while it is ahead; otherwise the next one of the saved answer follows.
+     */
+    private suspend fun restoredRows(input: Input): Pair<String?, List<OverviewEntry>>? {
+        val saved = try { connections.savedOverview() } catch (e: CancellationException) { throw e } catch (_: Exception) { null } ?: return null
+        if (saved.rows.isEmpty() || saved.routing != overviewRoutingIdentity(input.routing)) return null
+        if (saved.deviceStart) {
+            val start = saved.start ?: return null
+            val known = if (positions.hasPermission()) positions.lastKnownPresence() else null
+            if (known == null || now() - known.capturedAt !in 0..OVERVIEW_RESTORE_FIX_MILLIS ||
+                (distanceMeters(known.location, start) ?: Double.MAX_VALUE) > OVERVIEW_RESTORE_METERS) return null
+        }
+        val departure = overviewDepartureTime(now(), input.routing.overview.bufferMinutes)
+        val favorites = input.favorites.associateBy { it.id }
+        val rows = saved.rows.mapNotNull { row ->
+            val favorite = favorites[row.favoriteId] ?: return@mapNotNull null
+            val trip = row.trip.takeIf { it.startTime >= departure }
+                ?: connections.standIn(row.query.copy(time = departure), input.routing)?.trip ?: return@mapNotNull null
+            OverviewEntry(favorite, variant(favorite.id), row.query, trip, loading = true, network = row.network?.row(), confirmed = false)
+        }
+        return if (rows.isEmpty()) null else saved.anchorId to rows
+    }
+
+    private suspend fun saveOverview(input: Input, start: Location?, device: Boolean) {
+        try {
+            val routing = overviewRoutingIdentity(input.routing)
+            val ui = mutable.value
+            val rows = ui.entries.mapNotNull { entry ->
+                val trip = entry.trip ?: return@mapNotNull null
+                val query = entry.query ?: return@mapNotNull null
+                if (!entry.confirmed || entry.error != null) null else OverviewSavedRow(entry.favorite.id, query, trip, entry.network?.saved())
+            }
+            connections.saveOverview(if (routing == null || start == null || rows.isEmpty()) null
+                else OverviewSnapshot(routing, now(), start, device, ui.anchorId, rows))
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Saving is a convenience only. */ }
+    }
 
     private fun routingSource(saved: StoredState, routing: AppSettings) = StoredState(favorites = saved.favorites,
         network = saved.network.copy(nodes = saved.network.nodes.map { it.copy(point = it.point?.let { GridPoint(0, 0) }) }, revision = 0),

@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.3.6] (158) · 2026-12-05
+
+- Übersicht sofort da: Beim Öffnen zeigt die Übersicht gleich die zuletzt geladenen Verbindungen und fragt dabei neu an. Solange die neue Antwort fehlt, sind diese Zeilen leicht abgeblendet; TalkBack sagt „Gespeicherter Stand, wird aktualisiert“. Gespeichert wird höchstens 30 Minuten lang. Bei einem Start per Standort erscheint der gespeicherte Stand nur, wenn du noch in der Nähe bist (300 m).
+- Ruhigere Übersicht: Eine Zeile bleibt nicht mehr leer, wenn sich dein Standort ein paar Meter bewegt oder die gezeigte Verbindung abgefahren ist. Die nächste Verbindung aus der letzten Antwort rückt sofort nach, ohne zusätzliche Anfrage. Bei Zielen mit mehreren Wegen erscheint der erste gefundene Weg sofort, ein schnellerer ersetzt ihn danach.
+- Kein Laden im Hintergrund bei geschlossener App: Die Nutzungsbedingungen des Fahrplandienstes erlauben automatische Abrufe nur für eine sichtbare Ansicht. Die nächsten Verbindungen kommen deshalb aus den Antworten, die die Übersicht ohnehin lädt (meist sechs Fahrten je Ziel).
+- Wetter: Vorhersagen bleiben bis zu drei Stunden auf dem Gerät und erscheinen sofort. Ist eine älter als 30 Minuten, wird sie im Hintergrund erneuert, während die alte noch angezeigt wird. „Zwischengespeicherte Fahrten löschen“ leert auch diesen Speicher.
+- Schnellere Anfragen: Startet die Übersicht ihr Laden neu, etwa wegen eines neuen Standorts, übernimmt sie die noch laufende gleiche Anfrage, statt sie abzubrechen und neu zu senden. Beim Start der App wird die Adresse des Fahrplandienstes vorab aufgelöst.
+- Navigationsleiste: Ein Sprung von der linken zur rechten Seite (oder umgekehrt) zeigt die mittlere Seite nicht mehr im Vorbeiflug. Die Zielseite gleitet direkt herein, die Kapsel wandert weiter fließend über die Leiste.
+- Flüssigere Bewegungen: Die Zurück-Geste zeigt ab Android 13 vorab, wohin es geht. Übersichtszeilen gleiten mit Feder an ihren Platz. Drehende Pfeile in Einstellungen und Karten kosten weniger Rechenzeit. Mit Ruhemodus oder Stromsparen bleibt alles still.
+
 ## [1.2.3.5] (157) · 2026-12-04
 
 - Favorit hinzufügen: Unter dem Suchfeld steht keine Reihe „Zuhause, Arbeit …“ mehr. Was für ein Ort es ist, wählst du nur noch im nächsten Schritt, gleich nach der Suche. Das gilt auch in der Ersteinrichtung.

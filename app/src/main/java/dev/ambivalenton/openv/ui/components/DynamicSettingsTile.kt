@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.ambivalenton.openv.ui.theme.languageInnerMaterial
 import dev.ambivalenton.openv.ui.theme.fill
 import dev.ambivalenton.openv.ui.theme.border
@@ -47,7 +48,7 @@ enum class SettingsTileKind { PAGE, INLINE }
                     }
                     AppIcon(if(kind==SettingsTileKind.PAGE) R.drawable.ic_chevron_right else R.drawable.ic_expand,
                         if(kind==SettingsTileKind.PAGE) tr("Unterseite öffnen") else tr("Bereich aufklappen"),
-                        Modifier.testTag("$tag-indicator").then(if(kind==SettingsTileKind.INLINE) Modifier.rotate(rotation) else Modifier))
+                        Modifier.testTag("$tag-indicator").then(if(kind==SettingsTileKind.INLINE) Modifier.graphicsLayer { rotationZ = rotation } else Modifier))
                 }
             }
             CalmVisibility(kind==SettingsTileKind.INLINE && expanded) {

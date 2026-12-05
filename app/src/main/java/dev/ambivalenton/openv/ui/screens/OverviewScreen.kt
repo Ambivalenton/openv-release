@@ -33,6 +33,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -233,7 +235,19 @@ fun OverviewScreen(
         val storySeen = overviewStorySeen
         itemsIndexed(ui.entries, key = { index, _ -> rowKeys[index] }) { index, entry ->
             val trip = remember(entry.trip,walkingSettings.ignoreWalking,walkingSettings.walkingSpeed) {entry.trip?.let {if(walkingSettings.ignoreWalking)assembleTimeline(it,walkingSettings).trip else it}}
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Build 158: a connection from the saved overview stays dimmed until a live answer confirms it.
+            val settled = entry.confirmed || entry.trip == null
+            val dim by androidx.compose.animation.core.animateFloatAsState(if (settled) 1f else .62f,
+                if (calm) androidx.compose.animation.core.snap() else tween(if (settled) 420 else 0), label = "overview-confirmed")
+            val savedState = tr("Gespeicherter Stand, wird aktualisiert")
+            Column(
+                (if (calm) Modifier else Modifier.animateItem(fadeInSpec = tween(220),
+                    placementSpec = androidx.compose.animation.core.spring(dampingRatio = .86f, stiffness = 380f,
+                        visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold),
+                    fadeOutSpec = tween(160)))
+                    .graphicsLayer { alpha = dim }
+                    .then(if (settled) Modifier else Modifier.semantics { stateDescription = savedState }),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if(settings.cards)OverviewConnectionCard(entry,settings,{onOpenConnection(entry)},Modifier.pressScale(.98f).then(
                     if(index==firstReadyIndex)Modifier.tutorialTarget("overview-connection") else Modifier),
                     onSearchConnections={onSearchConnections(entry)})
