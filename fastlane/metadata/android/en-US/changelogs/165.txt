@@ -1,0 +1,3 @@
+• Overview with the network plan: rows stay on start and tab switch instead of reloading.
+• Dot displays without leftover pixels: message and connections change calmly in one step.
+• Time capsules in the network plan without the dot before the time.

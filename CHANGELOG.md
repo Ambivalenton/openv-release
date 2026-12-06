@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.3] (165) · 2026-12-06
+
+- Übersicht mit Netzplan lädt nicht mehr bei jedem Start und Tab-Wechsel neu: Steht man an einem Favoriten des Netzplans, heißen die Zeilen „Start>Ziel“ (etwa Hbf>Zuhause). Beim Wiederherstellen und Weiterzeigen suchte die App sie aber unter dem Namen eines einzelnen Favoriten, fand nichts und leerte die Übersicht, bis der Standort neu gemessen war. Solche Zeilen bleiben jetzt stehen, und der gespeicherte Stand kommt beim Start sofort wieder.
+- Keine Pixelreste mehr auf Punkt-Displays: Wechselt die Bildschirmansicht von einer Meldung wie „Verbindungen werden gesucht …“ zu Zeilen oder zurück, erscheint das neue Bild ruhig in einem Schritt. Vorher rollte das Display Meldung und Zeilen streifenweise übereinander um, und Reste der Meldung blieben zwischen den neuen Zeilen stehen. Ändern sich nur Zeilen, wechseln sie wie bisher mit dem Übergang des jeweiligen Displays.
+- Uhrzeit-Kapseln im Netzplan ohne Punkt: Die kleine farbige Lampe vor der Abfahrtszeit entfällt. Die Linienfarbe zeigen weiterhin Rand und Tönung der Kapsel.
+
 ## [1.2.4.2] (164) · 2026-12-06
 
 - Übersicht ruhig beim Wechseln und Starten: Prüft die App im Hintergrund nach, während Verbindungen angezeigt werden, erscheint keine Ladelinie mehr. Bisher schob die gepunktete Linie bei jedem Tab-Wechsel und jeder minütlichen Prüfung das Display nach unten und zog es danach wieder hoch. Sie zeigt sich nur noch, wenn die Übersicht noch nichts anzeigen kann. Die Bildschirmansicht meldet dann „Verbindungen werden gesucht …“ statt „Keine Verbindung gefunden“.

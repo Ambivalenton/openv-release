@@ -44,6 +44,28 @@ data class OverviewEntry(
 const val OVERVIEW_RESTORE_METERS = 300.0
 /** ... and its last known position is at most this old (build 164: an hour; the rows stay dimmed until confirmed). */
 const val OVERVIEW_RESTORE_FIX_MILLIS = 60 * 60_000L
+
+/**
+ * Build 165 · the rows of the last overview that still have a place while it asks again (pure, unit-tested): a plain
+ * favourite while it is visible, a row of the network plan while its start and destination still exist. Before, only
+ * plain favourites were kept, so with the network plan the overview emptied on every start and tab switch.
+ */
+internal fun keptOverviewRows(rows: List<OverviewEntry>, visible: List<Favorite>, all: List<Favorite>): List<OverviewEntry> {
+    val shown = visible.map { it.id }.toSet()
+    val known = all.map { it.id }.toSet()
+    return rows.filter { row ->
+        val way = row.network
+        if (way != null && row.favorite.id == "${way.anchorId}>${way.targetId}") way.anchorId in known && way.targetId in known
+        else row.favorite.id in shown
+    }
+}
+
+/** Build 165 · the favourite of a saved network-plan row, as [NetworkRoute.routingFavorite] made it (pure, unit-tested). */
+internal fun savedRouteFavorite(id: String, anchor: Favorite?, target: Favorite?): Favorite? {
+    if (anchor == null || target == null) return null
+    val route = NetworkRoute(anchor, target, emptyList(), directEdge = false)
+    return route.routingFavorite().takeIf { route.rowKey == id }
+}
 /** A stand-in from a live answer of this process counts as confirmed while it is this young. */
 const val OVERVIEW_CONFIRMED_MILLIS = 5 * 60_000L
 
@@ -245,7 +267,8 @@ class OverviewViewModel(
         }
         mutable.value =
             OverviewUiState(
-                entries = input.favorites.mapNotNull { previous[it.id] }.map { it.copy(loading = true, error = null) },
+                // Build 165: rows of the network plan ("start>destination") are kept as well, not only plain favourites.
+                entries = keptOverviewRows(previous.values.toList(), input.favorites, input.source.favorites).map { it.copy(loading = true, error = null) },
                 ready = true,
                 loading = true,
                 hiddenNearby = mutable.value.hiddenNearby.takeIf { restored == null } ?: 0,
@@ -534,8 +557,11 @@ class OverviewViewModel(
         }
         val departure = overviewDepartureTime(now(), input.routing.overview.bufferMinutes)
         val favorites = input.favorites.associateBy { it.id }
+        val all = input.source.favorites.associateBy { it.id }
         val rows = saved.rows.mapNotNull { row ->
-            val favorite = favorites[row.favoriteId] ?: return@mapNotNull null
+            // Build 165: a row of the network plan is named "start>destination"; it is rebuilt from both favourites.
+            val favorite = favorites[row.favoriteId] ?: row.network?.let { n -> savedRouteFavorite(row.favoriteId, all[n.anchorId], all[n.targetId]) }
+                ?: return@mapNotNull null
             val trip = row.trip.takeIf { it.startTime >= departure }
                 ?: connections.standIn(row.query.copy(time = departure), input.routing)?.trip ?: return@mapNotNull null
             OverviewEntry(favorite, variant(favorite.id), row.query, trip, loading = true, network = row.network?.row(), confirmed = false)

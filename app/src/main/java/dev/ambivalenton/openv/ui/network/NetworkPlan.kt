@@ -925,7 +925,7 @@ fun NetworkPlan(
                     val planned = !first.isWalk && !first.realtimeDeparture
                     val timeSize = labelMeasurer.measure(time, timeStyle, softWrap = false, maxLines = 1).size
                     val badge = late?.let { labelMeasurer.measure("+$it", badgeStyle, softWrap = false, maxLines = 1).size }
-                    val width = 2 * px(NetworkChipMetrics.padX) + px(NetworkChipMetrics.lamp) + px(NetworkChipMetrics.lampGap) + timeSize.width +
+                    val width = 2 * px(NetworkChipMetrics.padX) + timeSize.width +
                         (badge?.let { px(NetworkChipMetrics.badgeGap) + it.width + 2 * px(NetworkChipMetrics.badgePadX) } ?: 0f)
                     val height = maxOf(timeSize.height.toFloat(), (badge?.height ?: 0) + 2 * px(NetworkChipMetrics.badgePadY)) +
                         2 * px(NetworkChipMetrics.padY)

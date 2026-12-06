@@ -102,6 +102,14 @@ internal class RowSlots(private val top: Float, private val pitch: Float, val be
     }
 }
 
+/**
+ * Build 165 · a message ("Verbindungen werden gesucht …") gives way to rows or the other way round: the board shows
+ * the new picture at once (pure, unit-tested). The message and the rows lie across each other, so a change band by
+ * band left pieces of the message standing between the new rows.
+ */
+internal fun messageSwap(old: BoardFrame, new: BoardFrame): Boolean =
+    old.rowPitch > 0f && new.rowPitch > 0f && (old.rowCount == 0) != (new.rowCount == 0)
+
 /** A face of a flap: the rectangle at [left]/[top] (cell size) of the old (0) or new (1) picture. */
 data class FlapFace(val image: Int, val left: Int, val top: Int)
 
@@ -149,6 +157,7 @@ private const val BLOCK = 4
  */
 fun planBoardTransition(old: BoardFrame, new: BoardFrame): TransitionPlan? {
     if (old.identity != new.identity || old.bitmap.width != new.bitmap.width || old.bitmap.height != new.bitmap.height) return null
+    if (messageSwap(old, new)) return null
     val w = new.bitmap.width; val h = new.bitmap.height
     val grid = changedBlocks(old.bitmap, new.bitmap) ?: return null
     val cols = (w + BLOCK - 1) / BLOCK; val rows = (h + BLOCK - 1) / BLOCK

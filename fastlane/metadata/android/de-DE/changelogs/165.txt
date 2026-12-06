@@ -1,0 +1,3 @@
+• Übersicht mit Netzplan: Die Zeilen bleiben beim Start und Tab-Wechsel stehen, statt neu zu laden.
+• Punkt-Displays ohne Pixelreste: Meldung und Verbindungen wechseln ruhig in einem Schritt.
+• Uhrzeit-Kapseln im Netzplan ohne Punkt vor der Zeit.

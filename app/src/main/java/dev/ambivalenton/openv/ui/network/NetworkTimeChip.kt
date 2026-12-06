@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,9 +54,6 @@ import kotlin.math.roundToInt
 internal object NetworkChipMetrics {
     val padX = 7.dp
     val padY = 3.dp
-    /** The line's colour as a small lamp before the time. */
-    val lamp = 6.dp
-    val lampGap = 5.dp
     val badgeGap = 4.dp
     val badgePadX = 4.dp
     val badgePadY = 1.dp
@@ -68,8 +64,8 @@ internal object NetworkChipMetrics {
 }
 
 /**
- * Build 161 · the next departure on a line of the network plan: a capsule tinted with the line's colour, its lamp, the
- * time in even figures and a delay as its own small badge. A time without forecast keeps the dashed rim. The chip pops
+ * Build 161 · the next departure on a line of the network plan: a capsule tinted and rimmed with the line's colour, the
+ * time in even figures (build 165: without the lamp before it) and a delay as its own small badge. A time without forecast keeps the dashed rim. The chip pops
  * in with a spring (one after the other), glides when the plan places it elsewhere and rolls its figures when the time
  * changes; with calm motion it simply stands.
  */
@@ -114,8 +110,6 @@ internal fun NetworkTimeChip(time: String, late: Int?, planned: Boolean, lineCol
         contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             modifier = Modifier.padding(horizontal = NetworkChipMetrics.padX)) {
-            Box(Modifier.size(NetworkChipMetrics.lamp).background(lineColor, CircleShape))
-            Box(Modifier.size(NetworkChipMetrics.lampGap, 1.dp))
             // The figures roll like a counter when the time changes (a later or an earlier forecast).
             AnimatedContent(time, Modifier.clipToBounds(), transitionSpec = {
                 if (quiet) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
