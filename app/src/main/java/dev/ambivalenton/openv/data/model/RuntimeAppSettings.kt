@@ -66,6 +66,10 @@ data class AppSettings(
     val networkPlanDesign: NetworkPlanDesign = NetworkPlanDesign.OPENV,
     /** Small trains and buses moving along the plan's lines; decoration only (build 70: switchable). */
     val networkVehicles: Boolean = true,
+    /** Build 162 · how fast those vehicles move (1 = as before), set freely between [NETWORK_VEHICLE_SPEEDS]. */
+    val networkVehicleSpeed: Float = 1f,
+    /** Build 162 · the capsules with the next departures on the lines of the nearby favourite. */
+    val networkTimeChips: Boolean = true,
     /** Holding a favourite in the network plan (live mode). */
     val networkHoldAction: NetworkHoldAction = NetworkHoldAction.MOVE,
     /** Build 106: holding a favourite while the Planermodus is on – its own choice, by default the
@@ -103,6 +107,11 @@ data class AppSettings(
     /** Null offers setup. NONE is the explicit choice to leave the header empty. */
     val settingsHeaderAction: SettingsHeaderAction? = null,
 )
+
+/** Build 162 · the range of the vehicles' speed in the network plan (slow … fast). */
+val NETWORK_VEHICLE_SPEEDS = .3f..2.5f
+/** The vehicles' speed in use, kept within its range. */
+val AppSettings.shownVehicleSpeed get() = networkVehicleSpeed.takeIf { it.isFinite() }?.coerceIn(NETWORK_VEHICLE_SPEEDS) ?: 1f
 
 /** Build 141 · the steps of "Größe der Favoriten-Symbole" (1 = as before). */
 val favoriteIconScales = listOf(.8f, .9f, 1f, 1.15f, 1.3f)

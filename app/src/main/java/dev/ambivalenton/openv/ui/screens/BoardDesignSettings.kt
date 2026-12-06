@@ -11,12 +11,14 @@ import dev.ambivalenton.openv.localization.tr
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.ambivalenton.openv.rendering.iconResource
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -33,114 +35,120 @@ import dev.ambivalenton.openv.rendering.BoardRenderer
 import dev.ambivalenton.openv.ui.AppViewModel
 import dev.ambivalenton.openv.ui.components.ColorPickerSheet
 import dev.ambivalenton.openv.ui.components.ColorSelectionButton
-import dev.ambivalenton.openv.ui.components.ContinuousSettingSlider
-import dev.ambivalenton.openv.ui.components.ToggleRow
 
 @Composable
-internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel,
-    beforeProducts: @Composable ()->Unit={},extraSwitches: @Composable ()->Unit={}) {
-    BoardDesignSettingsContent(state,beforeProducts,extraSwitches) {change->vm.settings(change)}
+internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel) {
+    BoardDesignSettingsContent(state) {change->vm.settings(change)}
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun BoardDesignSettingsContent(state: StoredState,
-    beforeProducts: @Composable ()->Unit={},extraSwitches: @Composable ()->Unit={},
-    update: ((AppSettings)->AppSettings)->Unit) {
+internal fun BoardDesignSettingsContent(state: StoredState,update: ((AppSettings)->AppSettings)->Unit) {
     var picker by rememberSaveable {mutableStateOf(false)}
-    dev.ambivalenton.openv.ui.components.SettingsDisclosure(tr("Anzeigeoptionen"),"board-display-options") {
-        BoardDisplayOptions(state,beforeProducts,extraSwitches,update)
-    }
+    BoardOptionsFrame(state,update)
     dev.ambivalenton.openv.ui.components.BoardDesignSelector(state) {picker=true}
     if(picker) dev.ambivalenton.openv.ui.components.BoardDesignPicker(state,{design ->
         update {it.copy(board=it.board.copy(design=design))}
-    },{picker=false},update=update,footer={BoardOptionsDisclosure(state,update)})
+    },{picker=false},update=update,footer={BoardOptionsFrame(state,update)})
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun BoardDisplayOptions(state:StoredState,beforeProducts:@Composable ()->Unit={},
-    extraSwitches:@Composable ()->Unit={},update:((AppSettings)->AppSettings)->Unit) {
+/**
+ * Build 162 · "Anzeigeoptionen" in one frame of its own, above the designs: which kinds of transport the board shows,
+ * and whether it changes through the stop list by itself (off, or every 10 to 60 seconds). Nothing else.
+ */
+@Composable internal fun BoardOptionsFrame(state:StoredState,update:((AppSettings)->AppSettings)->Unit) {
     val options=state.settings.board
-    beforeProducts()
-    FittedText(tr("Verkehrsmittel"), style = MaterialTheme.typography.titleSmall)
-    FlowRow(Modifier.testTag("board-products"),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        selectableProducts.forEach { product ->
-            FilterChip(
-                product in options.products,
-                {
-                    update { settings ->
-                        settings.copy(
-                            board =
-                                settings.board.copy(
-                                    products =
-                                        if (product in settings.board.products)
-                                            settings.board.products - product
-                                        else settings.board.products + product
-                                )
-                        )
+    dev.ambivalenton.openv.ui.components.SettingsCard(Modifier.testTag("board-display-options")) {
+        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            BoardProductPicker(options.products) {products->update {it.copy(board=it.board.copy(products=products))}}
+            BoardRotationIntervalSetting(options.rotationSeconds) {seconds->
+                update {it.copy(board=it.board.copy(rotationIntervalSeconds=seconds,autoRotate=seconds>0))}
+            }
+        }
+    }
+}
+
+/**
+ * Build 162 · the kinds of transport as tiles in a grid: a chosen one is filled in the accent colour and carries a tick,
+ * one left out is only outlined and pale. At least one stays chosen (the board would otherwise stay empty).
+ */
+@Composable internal fun BoardProductPicker(selected:Set<LineType>,onChange:(Set<LineType>)->Unit) {
+    val products=selectableProducts.sortedBy {productOrder.indexOf(it).let {i->if(i<0)99 else i}}
+    val colors=MaterialTheme.colorScheme
+    val calm=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
+    val haptics=androidx.compose.ui.platform.LocalHapticFeedback.current
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            FittedText(tr("Verkehrsmittel"),Modifier.weight(1f),style=MaterialTheme.typography.titleSmall)
+            Text(tr("%1\$s von %2\$s",products.count {it in selected},products.size),Modifier.testTag("board-products-count"),
+                style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
+        }
+        Column(Modifier.testTag("board-products"),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            products.chunked(4).forEach {row->
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    row.forEach {product->
+                        val on=product in selected
+                        val fill by androidx.compose.animation.animateColorAsState(if(on)colors.primary else colors.surface.copy(alpha=0f),
+                            if(calm)androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(stiffness=600f),label="product-fill")
+                        val ink by androidx.compose.animation.animateColorAsState(if(on)colors.onPrimary else colors.onSurfaceVariant.copy(alpha=.72f),
+                            if(calm)androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(stiffness=600f),label="product-ink")
+                        val tick by androidx.compose.animation.core.animateFloatAsState(if(on)1f else 0f,
+                            if(calm)androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio=.45f,stiffness=520f),label="product-tick")
+                        Surface(Modifier.weight(1f).height(64.dp).testTag("board-product-${product.name}")
+                            .checkTile(on) {wanted->
+                                val next=if(wanted)selected+product else selected-product
+                                if(next.isEmpty()) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Reject)
+                                else onChange(next)
+                            },
+                            shape=dev.ambivalenton.openv.ui.theme.appCorner(16.dp),color=fill,contentColor=ink,
+                            border=androidx.compose.foundation.BorderStroke(if(on)0.dp else 1.dp,if(on)colors.primary else colors.outlineVariant)) {
+                            Box {
+                                Column(Modifier.fillMaxSize().padding(horizontal=4.dp,vertical=6.dp),
+                                    horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                                    dev.ambivalenton.openv.ui.components.AppIcon(product.iconResource(),null,Modifier.size(22.dp),tint=ink)
+                                    FittedText(product.label,style=MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight=if(on)androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal),
+                                        color=ink,textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=1)
+                                }
+                                if(tick>.01f) Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp).size(14.dp)
+                                    .graphicsLayer {scaleX=tick;scaleY=tick;alpha=tick.coerceIn(0f,1f)}
+                                    .background(colors.onPrimary,androidx.compose.foundation.shape.CircleShape),
+                                    contentAlignment=androidx.compose.ui.Alignment.Center) {
+                                    dev.ambivalenton.openv.ui.components.AppIcon(dev.ambivalenton.openv.R.drawable.ic_check,null,Modifier.size(10.dp),tint=colors.primary)
+                                }
+                            }
+                        }
                     }
-                },
-                label = { Text(product.label) },
-            )
+                    repeat(4-row.size) {Spacer(Modifier.weight(1f))}
+                }
+            }
         }
-    }
-    Column(Modifier.testTag("board-visibility-switches")) {
-    extraSwitches()
-    BoardRotationIntervalSetting(options.rotationSeconds) {seconds->
-        update {it.copy(board=it.board.copy(rotationIntervalSeconds=seconds,autoRotate=seconds>0))}
-    }
-    // Build 136: whether the board shows in "Abfahrten" is set in the "App-Baukasten" (block "Anzeigetafel").
-    if(!normalizedBoardDesign(options.design).followsAppTheme) ToggleRow(
-        tr("Standard Material Design erzwingen"),
-        tr("Gilt für die Anzeigetafel innerhalb der App"),
-        options.forceMaterialInApp,
-    ) { enabled ->
-        update { it.copy(board = it.board.copy(forceMaterialInApp = enabled)) }
-    }
-    ToggleRow(
-        tr("Einstellungsbuttons verbergen"),
-        tr("Mehr Platz für Abfahrten im Widget"),
-        options.hideSettingsButtons,
-    ) { enabled ->
-        update { it.copy(board = it.board.copy(hideSettingsButtons = enabled)) }
-    }
     }
 }
 
-/** Save once on release, while the label and thumb follow every pointer movement. */
+/** The order of the tiles: from the local lines to the long-distance trains, ferries and the rest at the end. */
+private val productOrder=listOf(LineType.SUBURBAN,LineType.SUBWAY,LineType.TRAM,LineType.BUS,LineType.REGIONAL,LineType.ICE,LineType.FERRY,LineType.OTHER)
+
+/** A tile that switches on and off like a check box (TalkBack reads it as one). */
+private fun Modifier.checkTile(on:Boolean,onChange:(Boolean)->Unit)=
+    this.toggleable(on,role=androidx.compose.ui.semantics.Role.Checkbox,onValueChange=onChange)
+
+/** The stops of "Haltestellen automatisch wechseln" (build 162): off, then every 10 to 60 seconds. */
+internal val boardRotationStops=listOf(10f,20f,30f,40f,50f,60f)
+
+/** Build 162 · the board's change through the stop list: a separate dot for "Aus", then stops every 10 seconds up to 60. */
 @Composable internal fun BoardRotationIntervalSetting(seconds:Int,onChange:(Int)->Unit) {
-    var draft by remember(seconds) {mutableFloatStateOf(seconds.toFloat())}
-    val rounded=draft.roundToInt().coerceIn(0,120)
-    val label=tr("Haltestellen automatisch wechseln")
-    val value=when(rounded) {
-        0->tr("Nicht wechseln")
-        1->tr("Jede Sekunde")
-        else->tr("Alle %1\$s Sekunden",rounded)
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
-        Text(label,style=MaterialTheme.typography.titleSmall)
-        Text(value,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
-        Slider(draft,{draft=it},onValueChangeFinished={onChange(draft.roundToInt().coerceIn(0,120))},valueRange=0f..120f,
-            modifier=Modifier.testTag("board-rotation-interval").semantics {contentDescription=label;stateDescription=value})
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text(tr("Nicht wechseln"),style=MaterialTheme.typography.labelSmall)
-            Text(tr("120 Sekunden"),style=MaterialTheme.typography.labelSmall)
-        }
-    }
+    dev.ambivalenton.openv.ui.components.OffDotSlider(
+        title=tr("Haltestellen automatisch wechseln"),
+        value=seconds.takeIf {it>0}?.toFloat(),
+        range=10f..60f,
+        onChange={value->onChange(value?.roundToInt() ?: 0)},
+        tag="board-rotation-interval",
+        valueLabel={value->if(value==null)tr("Aus") else tr("Alle %1\$s Sekunden",value.roundToInt())},
+        stops=boardRotationStops,
+        offLabel=tr("Aus"),
+        stopLabel={it.roundToInt().toString()},
+    )
 }
-
-@Composable internal fun BoardOptionsDisclosure(state:StoredState,vm:AppViewModel) {
-    dev.ambivalenton.openv.ui.components.SettingsDisclosure(tr("Anzeigeoptionen"),"board-display-options") {
-        BoardDisplayOptions(state,beforeProducts={TextButton(vm::updateWidgets) {Text(tr("Anzeigetafel aktualisieren"))}},
-            extraSwitches={BoardLocationControls(state.settings, vm::settings)},update=vm::settings)
-    }
-}
-@Composable internal fun BoardOptionsDisclosure(state:StoredState,update:((AppSettings)->AppSettings)->Unit) {
-    dev.ambivalenton.openv.ui.components.SettingsDisclosure(tr("Anzeigeoptionen"),"board-display-options") {
-        BoardDisplayOptions(state,update=update)
-    }
-}
-
 
 @Composable
 private fun BoardDesignPreview(state: StoredState) {

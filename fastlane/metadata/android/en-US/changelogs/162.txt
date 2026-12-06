@@ -1,0 +1,5 @@
+• Network plan: large favourites stay inside the frame, time capsules sit around them.
+• Board and network plan: options in a frame above the designs, with new sliders for rotation and vehicle speed.
+• Overview design no longer jumps: fixed preview, collapsible sections.
+• Screen view shows every chosen detail with symbols and arrows.
+• Display border follows the frame's corner, even drop shadow.

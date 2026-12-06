@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
@@ -39,13 +40,14 @@ class Build70UiTest {
         }
         compose.onNodeWithTag("network-design-selector").assertIsDisplayed().assertTextContains("Netzplan-Design").assertTextContains("Öpen-V")
         compose.onNodeWithTag("network-design-selector").performClick()
-        compose.onNodeWithTag("network-vehicles-switch").assertIsDisplayed()
-        compose.onNodeWithText("Animierte Verkehrsmittel anzeigen").assertIsDisplayed()
-        // The switch sits above the list.
-        val switchTop = compose.onNodeWithTag("network-vehicles-switch").fetchSemanticsNode().boundsInRoot.top
+        // Build 162: the options frame (vehicles' speed, capsules, symbol size) sits above the list.
+        compose.onNodeWithTag("network-options").assertIsDisplayed()
+        compose.onNodeWithText("Fahrzeuge im Netzplan").assertIsDisplayed()
+        val frameTop = compose.onNodeWithTag("network-options").fetchSemanticsNode().boundsInRoot.top
         val firstDesignTop = compose.onNodeWithTag("network-design-OPENV").fetchSemanticsNode().boundsInRoot.top
-        assertTrue(switchTop < firstDesignTop)
-        compose.onNode(hasText("Animierte Verkehrsmittel anzeigen").and(isToggleable())).assertIsOn().performClick()
+        assertTrue(frameTop < firstDesignTop)
+        // The separate dot at the start of the slider switches the vehicles off.
+        compose.onNodeWithTag("network-vehicle-speed-control").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         compose.runOnIdle { assertFalse(settings.value.networkVehicles) }
         val list = compose.onNodeWithTag("network-design-picker")
         for (design in NetworkPlanDesign.entries) {

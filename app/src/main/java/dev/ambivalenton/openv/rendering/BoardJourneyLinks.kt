@@ -11,6 +11,8 @@ import dev.ambivalenton.openv.data.model.BoardDesign
 
 /** Functional row action is shared even by custom theme painters. Never obscures their content. */
 internal fun drawBoardJourneyLinks(canvas:Canvas,model:BoardPresentation,width:Float,layout:BoardLayout,fontScale:Float) {
+    // Build 162: a board with detail lines (the overview's screen view) shows those instead of the link.
+    if(model.noteLines>0){drawBoardNotes(canvas,model,width,layout,fontScale);return}
     // Dot panels write the link into their own grid.
     if(layout.journeyLinkHeight<=0 || model.isDesignPreview || dotStyle(model.design)!=null)return
     val paint=TextPaint(Paint.ANTI_ALIAS_FLAG).apply {

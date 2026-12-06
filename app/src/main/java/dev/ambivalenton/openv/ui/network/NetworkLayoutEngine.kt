@@ -171,20 +171,52 @@ fun routeNetwork(placed: Map<String, GridPoint>, edges: List<NetworkEdge>,
 }
 
 /** Screen geometry of the plan: grid point centres and the inverse lookup. The plan fills
- * [side] in width; a tall grid (3 × 12) is limited to 1.3 × [side] in height and centred. */
-class NetworkGeometry(val side: Float, val columns: Int = N, val rows: Int = N) {
-    val pitch = min(side / columns, side * 1.3f / rows)
-    val width = pitch * columns
-    val height = pitch * rows
-    fun center(p: GridPoint) = Offset((p.x + .5f) * pitch, (p.y + .5f) * pitch)
+ * [side] in width; a tall grid (3 × 12) is limited to 1.3 × [side] in height and centred.
+ * Build 162: [inset] keeps a margin inside the plan, so large favourites and their rings stay on the sheet. */
+class NetworkGeometry(val side: Float, val columns: Int = N, val rows: Int = N, val inset: Float = 0f) {
+    val pitch = min((side - 2 * inset) / columns, (side * 1.3f - 2 * inset) / rows).coerceAtLeast(1f)
+    val width = pitch * columns + 2 * inset
+    val height = pitch * rows + 2 * inset
+    fun center(p: GridPoint) = Offset(inset + (p.x + .5f) * pitch, inset + (p.y + .5f) * pitch)
     /** Nearest grid point to [o] if it lies within [tolerance] grid units of it. */
     fun pointNear(o: Offset, tolerance: Float = .6f): GridPoint? {
-        val x = (o.x / pitch - .5f).let { kotlin.math.round(it).toInt() }
-        val y = (o.y / pitch - .5f).let { kotlin.math.round(it).toInt() }
+        val x = ((o.x - inset) / pitch - .5f).let { kotlin.math.round(it).toInt() }
+        val y = ((o.y - inset) / pitch - .5f).let { kotlin.math.round(it).toInt() }
         val p = GridPoint(x, y)
         if (!p.within(columns, rows)) return null
         return p.takeIf { (center(p) - o).getDistance() <= tolerance * pitch }
     }
+}
+
+/** The corner of the plan's sheet: its size and whether it is cut (chamfered) instead of rounded. */
+data class SheetCorner(val size: Float, val cut: Boolean = false)
+
+/**
+ * Build 162: how far from both edges of a sheet corner the centre of a round mark with radius [reach] must
+ * lie to stay on the sheet. Straight edges need [reach]; a rounded corner needs a little more where the
+ * mark is smaller than the corner, a chamfered one keeps the mark clear of its slanted edge.
+ */
+fun cornerClearance(reach: Float, corner: SheetCorner): Float {
+    val r = reach.coerceAtLeast(0f); val s = corner.size.coerceAtLeast(0f)
+    if (s <= 0f) return r
+    val c = if (corner.cut) (r * SQRT2.toFloat() + s) / 2f else r / SQRT2.toFloat() + s * (1f - 1f / SQRT2.toFloat())
+    return max(r, c)
+}
+
+/**
+ * Build 162: the margin inside the plan that keeps every favourite with its largest ring on the sheet.
+ * [node] gives a favourite's diameter for a grid pitch, [ring] is the widest ring around it (nearby mark and
+ * overview pin), [pad] how far the sheet reaches beyond the plan and [gap] the air left to its edge.
+ * The margin shrinks the pitch, and the pitch the favourites; a few rounds settle both.
+ */
+fun planInset(side: Float, columns: Int, rows: Int, node: (Float) -> Float, ring: Float, pad: Float, gap: Float, corner: SheetCorner): Float {
+    var inset = 0f
+    repeat(4) {
+        val pitch = NetworkGeometry(side, columns, rows, inset).pitch
+        val need = cornerClearance(node(pitch) / 2f + ring + gap, corner) - pad - pitch / 2f
+        inset = need.coerceIn(0f, side * .2f)
+    }
+    return inset
 }
 
 fun distanceToSegment(p: Offset, a: Offset, b: Offset): Float {
@@ -318,8 +350,23 @@ internal fun placeNetworkChips(chips: List<NetworkChipRequest>, nodes: List<andr
             val shift = (abs(normal.x) * w + abs(normal.y) * h) / 2 + gap
             listOf(rectAt(at + normal * shift), rectAt(at - normal * shift))
         }
-        val best = onLine.firstOrNull { cost(it) == 0f } ?: sideways.firstOrNull { cost(it) == 0f }
-            ?: (onLine + sideways).withIndex().minBy { (i, r) -> cost(r) + i * .001f }.value
+        // Build 162: very large favourites (and their rings) can cover all of a short line. Then the chip
+        // circles its node, starting beside the line, just outside the node's square and never further.
+        val home = nodes.filter { it.contains(chip.path.first()) }.minByOrNull { (it.center - chip.path.first()).getDistance() }
+        val orbit = if (home == null) emptyList() else {
+            val dir = pointAlong(chip.path, 0f).second
+            val base = kotlin.math.atan2(dir.y, dir.x)
+            val half = home.width / 2f
+            listOf(0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9).map { k ->
+                val angle = base + k * (Math.PI / 9).toFloat()
+                val u = Offset(kotlin.math.cos(angle), kotlin.math.sin(angle))
+                val byX = if (abs(u.x) > 1e-3f) (half + w / 2 + gap * 1.5f) / abs(u.x) else Float.MAX_VALUE
+                val byY = if (abs(u.y) > 1e-3f) (half + h / 2 + gap * 1.5f) / abs(u.y) else Float.MAX_VALUE
+                rectAt(home.center + u * min(byX, byY))
+            }
+        }
+        val best = onLine.firstOrNull { cost(it) == 0f } ?: sideways.firstOrNull { cost(it) == 0f } ?: orbit.firstOrNull { cost(it) == 0f }
+            ?: (onLine + sideways + orbit).withIndex().minBy { (i, r) -> cost(r) + i * .001f }.value
         taken += best
         out[chip.id] = best.center
     }

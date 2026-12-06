@@ -26,7 +26,7 @@ PAGES = {
     'SEARCH_PRIORITY': ['SearchPrioritySettings'],
     'APP_LOGO': ['AppLogoSettings'],
     'APP_THEME': ['AppAppearanceSettings'],
-    'BOARD': ['BoardDesignSettings', 'BoardLocationControls'],
+    'BOARD': ['BoardDesignSettings'],
     'SENTENCES': ['OverviewDesignSettings'],
     'TYPOGRAPHY': ['ReadabilitySettings'],
     'TIMELINE': ['TimelineDesignSettings'],

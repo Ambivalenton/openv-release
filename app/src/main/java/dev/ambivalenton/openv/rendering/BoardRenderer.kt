@@ -46,6 +46,9 @@ data class BoardPresentation(
     val physicalScreen:Boolean=true,
     /** Build 161: the board is exactly as tall as its rows (the overview's screen view): one line per row, no empty lines. */
     val fitRows:Boolean=false,
+    /** Build 162: detail lines under each row (the overview's screen view), [noteLines] of them per row, in row order. */
+    val notes:List<List<BoardNoteLine>> = emptyList(),
+    val noteLines:Int=0,
 ) {
     fun description(limit: Int = rows.size): String =
         title +
@@ -98,7 +101,8 @@ fun boardPresentation(
     }else null
     // Build 160: "Display" is a real display type chosen for the theme, drawn like that type in the theme's colours.
     val displayDesign=if(chosen==BoardDesign.APP_THEME)themeDisplayDesign(appStyle!!) else null
-    val design=displayDesign ?: if(inApp&&options.forceMaterialInApp&&!following)BoardDesign.MATERIAL else chosen
+    // Build 162: the option to force Material Design is gone; the chosen design always shows.
+    val design=displayDesign ?: chosen
     val integrated=design==BoardDesign.APP_INTEGRATED
     val palette=if(integrated)scheme.boardAppPalette() else null
     // The theme's colours as the user set them; without a chosen theme the app's own (possibly dynamic) colours.
@@ -122,7 +126,6 @@ fun boardPresentation(
         if(languageBoard)material.copy(background=scheme.background.toArgb().toLong() and 0xffffffffL)
         else if(palette!=null)BoardColors(palette.onSurface.toLong() and 0xffffffffL,palette.container.toLong() and 0xffffffffL,palette.primary.toLong() and 0xffffffffL)
         else if(displayDesign!=null && themeColors!=null)themeDisplayColors(appStyle!!,displayDesign,themeColors)
-        else if (inApp && options.forceMaterialInApp) material
         else
             options.customColors[design]
                 ?: boardColorPresets(design).firstOrNull()?.colors
@@ -188,7 +191,7 @@ fun boardPresentation(
         appRoles=if(languageBoard) scheme.boardLanguageRoles() else null,
         themeTypeface=themeTypeface.takeIf {following && displayDesign==null},
         appPalette=palette,
-        physicalScreen=!(inApp&&options.forceMaterialInApp&&!following) && state.settings.readability.contrast!=AppContrast.HIGH,
+        physicalScreen=state.settings.readability.contrast!=AppContrast.HIGH,
     )
 }
 
@@ -203,11 +206,11 @@ data class BoardLayout(
     val journeyLinkHeight:Float = 0f,
 )
 
-fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolean=false,fit:Int=0): BoardLayout {
-    if (width >= 220 && height <= 220 && !journeyRows) {
+fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolean=false,fit:Int=0,notes:Int=0,footer:Boolean=true): BoardLayout {
+    if (width >= 220 && height <= 220 && !journeyRows && notes <= 0) {
         val pad = 6f
         val heading = if (height >= 100 || fit > 0) 22f else 18f
-        val foot = if (height >= 110 || fit > 0) 12f else 0f
+        val foot = if (footer && (height >= 110 || fit > 0)) 12f else 0f
         val available = (height - 2 * pad - heading - foot).coerceAtLeast(0f)
         val count = (if (fit > 0) fit else maxOf(4, floor(available / 22f).toInt())).coerceAtMost(30)
         return BoardLayout(pad, available / count, count, heading, foot, false, true)
@@ -216,18 +219,24 @@ fun boardLayout(width: Float, height: Float, fontScale: Float,journeyRows:Boolea
     val compact = height < 180
     val padding = if (width < 120) 6f else if (compact) 8f else 12f
     val narrow = width < 230 * scale
-    val linkHeight=if(journeyRows)14f*scale else 0f
+    // Build 162: a detail line is a little taller than a journey link, so dot displays have room for a whole character.
+    val linkHeight=if(notes>0)NOTE_LINE_HEIGHT*scale*notes else if(journeyRows)14f*scale else 0f
     val rowHeight = (if (narrow) if (compact) 44f else 52f else if (compact) 30f else 34f) * scale+linkHeight
     val header = (if (compact) 24f else 29f) * scale
-    val footer = if (height >= 100) (if (compact) 16f else 22f) * scale else 0f
-    val rows = floor((height - padding * 2 - header - footer) / rowHeight).toInt().coerceIn(0, 30)
-    return BoardLayout(padding, rowHeight, rows, header, footer, narrow,journeyLinkHeight=linkHeight)
+    val foot = if (footer && height >= 100) (if (compact) 16f else 22f) * scale else 0f
+    val rows = floor((height - padding * 2 - header - foot) / rowHeight).toInt().coerceIn(0, 30)
+    return BoardLayout(padding, rowHeight, rows, header, foot, narrow,journeyLinkHeight=linkHeight)
 }
 
 /** Shared measurement for the bitmap and its Compose/Glance row hit areas. */
 fun BoardPresentation.layout(width:Float,height:Float,fontScale:Float)=boardLayout(width,height,
     if(appStyle!=null)fontScale*appTextScale else fontScale,journeyRows || rows.any {it.journey!=null},
-    if(fitRows)rows.size.coerceAtLeast(1) else 0)
+    if(fitRows)rows.size.coerceAtLeast(1) else 0,noteLines.coerceIn(0,2),
+    // Build 162: a fitted board without a caption has no footer (no empty band under the rows).
+    !(fitRows && caption.isBlank()))
+
+/** Build 162 · the height (dp, at font scale 1) of one detail line under a row. */
+const val NOTE_LINE_HEIGHT = 17f
 
 /** Build 161 · one line of a board that is [BoardPresentation.fitRows] in its compact form (dp). */
 const val FIT_ROW_HEIGHT = 22f
@@ -238,8 +247,8 @@ const val FIT_ROW_HEIGHT = 22f
  */
 fun BoardPresentation.fittedHeight(width: Float, fontScale: Float): Float {
     val count = rows.size.coerceAtLeast(1)
-    val compact = 2 * 6f + 22f + 12f + FIT_ROW_HEIGHT * count + .5f
-    if (width >= 220 && compact <= 220 && rows.none { it.journey != null }) return compact
+    val compact = 2 * 6f + 22f + (if (caption.isBlank()) 0f else 12f) + FIT_ROW_HEIGHT * count + .5f
+    if (width >= 220 && compact <= 220 && rows.none { it.journey != null } && noteLines <= 0) return compact
     val probe = layout(width, 2_000f, fontScale)
     var height = probe.padding * 2 + probe.header + probe.footer + probe.rowHeight * count + 1f
     // A board up to 220 dp would take the compact form; the full rows then keep a little more room.
@@ -261,18 +270,20 @@ object BoardRenderer {
          * the real screen resolution (it was about 1.2 px/dp and scaled up, so fine dots and type
          * blurred); widgets keep the small bounded budget (0). */
         density: Float = 0f,
+        /** Build 162: the corners of the frame the board is shown in; its screen border and clip follow them. */
+        corner: BoardScreenCorner? = null,
     ): Bitmap {
-        val image = renderContent(model, width, height, fontScale, headerAction, clipCorners, density)
+        val shape = corner ?: if (clipCorners) BoardScreenCorner(if (model.design in squareBoards) 3f else 20f) else null
+        val image = renderContent(model, width, height, fontScale, headerAction, clipCorners, density, shape)
         // Build 160: the physical screen of the display type in front of the picture.
         val shown = if (model.design == BoardDesign.APP_THEME) model.resolvedDisplay() else model
         if (shown.physicalScreen) {
-            val clipped = clipCorners && shown.appStyle == null && !shown.design.followsAppTheme
-            finishScreen(image, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f),
-                if (!clipped) 0f else if (shown.design in squareBoards) 3f else 20f)
+            val clipped = (clipCorners || corner != null) && shown.appStyle == null && !shown.design.followsAppTheme
+            val finishCorner = if (clipped) shape else null
+            finishScreen(image, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f), finishCorner)
             // Build 161: the same finish once more on a clear layer, laid over the running texts.
             BoardTickerRecorder.finish(image) {
-                finishScreen(it, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f),
-                    if (!clipped) 0f else if (shown.design in squareBoards) 3f else 20f)
+                finishScreen(it, shown.design, width.coerceIn(40f, 1000f), height.coerceIn(30f, 1600f), finishCorner)
             }
         }
         return image
@@ -290,6 +301,7 @@ object BoardRenderer {
         headerAction: Boolean,
         clipCorners: Boolean,
         density: Float,
+        shape: BoardScreenCorner?,
     ): Bitmap {
         // A model built directly with "Display" (previews, tests) resolves to its theme's display type.
         val model = if (model.design == BoardDesign.APP_THEME) model.resolvedDisplay() else model
@@ -315,16 +327,9 @@ object BoardRenderer {
         val mono = model.design in squareBoards
         val typeface =
             model.typeface ?: if (mono) Typeface.MONOSPACE else Typeface.create("sans-serif", Typeface.NORMAL)
-        val path =
-            Path().apply {
-                addRoundRect(
-                    RectF(0f, 0f, w, h),
-                    if (mono) 3f else 20f,
-                    if (mono) 3f else 20f,
-                    Path.Direction.CW,
-                )
-            }
-        if(clipCorners && model.appStyle==null && !model.design.followsAppTheme) canvas.clipPath(path)
+        // Build 162: the picture's corners are those of the frame it is shown in (rounded, square or cut).
+        val path = screenOutline(w, h, shape ?: BoardScreenCorner(if (mono) 3f else 20f))
+        if((clipCorners || shape!=null) && model.appStyle==null && !model.design.followsAppTheme) canvas.clipPath(path)
         canvas.drawColor(bg)
         // Without a resolved theme (direct renderer use) both following designs still keep their own look.
         val followed=if(model.design.followsAppTheme && model.appStyle==null)model.copy(appStyle=AppTheme.CLASSIC_DARK) else model

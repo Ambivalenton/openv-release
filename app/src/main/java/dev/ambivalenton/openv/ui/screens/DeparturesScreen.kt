@@ -226,7 +226,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         if (departureBlocks.isEmpty()) item(key = "departures-empty-layout") { EmptyPageHint() }
     }
     if (designPicker) BoardDesignPicker(ui.store, { design -> vm.settings { it.copy(board = it.board.copy(design = design)) } },
-        { designPicker = false }, update = vm::settings, footer = { BoardOptionsDisclosure(ui.store, vm) })
+        { designPicker = false }, update = vm::settings, footer = { BoardOptionsFrame(ui.store, vm::settings) })
     if (stopsSheet) BoardStopsSheet(ui.store, vm, onPermission, { stopsSheet = false; fixedStopSheet = false }, chooseFixed = fixedStopSheet)
 }
 

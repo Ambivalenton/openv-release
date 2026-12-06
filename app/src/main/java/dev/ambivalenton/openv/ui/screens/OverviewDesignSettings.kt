@@ -1,6 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.ui.screens
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import dev.ambivalenton.openv.ui.theme.LocalAppSettings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -30,37 +58,174 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
     val entry=overview.entries.firstOrNull()
     return OverviewDesignExample(entry?:if(!overview.ready)OverviewEntry(store.favorites.first(),0)else null,false)
 }
-@Composable internal fun OverviewDesignSettings(store:StoredState,overview:OverviewUiState,onRefresh:()->Unit={},update:((AppSettings)->AppSettings)->Unit){
+/**
+ * Build 162 · the page "Übersicht-Design". The preview sits on a stage of fixed height at the top and does not scroll
+ * with the options: when a choice makes it taller (say "Ausführlich" in the text view), it is zoomed out to fit
+ * instead of pushing the page down, so no option ever moves under the finger. Below the stage the options scroll in
+ * calm sections: the view, how that view looks (folds), which details are shown (the quick choice always, the single
+ * pills fold) and the frame of the sayings. On short screens (landscape, very large type) the stage scrolls along.
+ */
+@Composable internal fun OverviewDesignSettings(store:StoredState,overview:OverviewUiState,onRefresh:()->Unit={},
+    update:((AppSettings)->AppSettings)->Unit,modifier:Modifier=Modifier){
     val app=store.settings;val settings=app.overview
     var picker by rememberSaveable{mutableStateOf(false)}
+    var styleOpen by rememberSaveable{mutableStateOf(true)}
+    var detailsOpen by rememberSaveable{mutableStateOf(false)}
     val example=remember(store.favorites,store.network,store.settings.originMode,store.settings.manualOrigin,overview){overviewDesignExample(store,overview)}
-    Surface(Modifier.fillMaxWidth().testTag("overview-design-preview"),shape=appCorner(24.dp),
-        color=MaterialTheme.colorScheme.background,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
-        Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-                if(app.layout.shows(PageBlock.OVERVIEW_HEADER) && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button){picker=true}){ink->
-                    Box(Modifier.fillMaxWidth().heightIn(min=76.dp),contentAlignment=Alignment.Center){
-                        FittedText(tr("Rahmen ändern"),Modifier.fillMaxWidth(),color=ink,
-                            style=MaterialTheme.typography.headlineSmall.copy(textAlign=TextAlign.Center))
-                    }
+    val onOverview:((OverviewSettings)->OverviewSettings)->Unit={change->update{it.copy(overview=change(it.overview))}}
+    val quotes=app.layout.shows(PageBlock.OVERVIEW_HEADER)&&!app.quietMode&&!app.minimalistMode
+    BoxWithConstraints(modifier.fillMaxSize()){
+        val pinned=maxHeight>=520.dp
+        val stageHeight=(maxHeight*.36f).coerceIn(200.dp,320.dp)
+        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,m.height(stageHeight))}
+        val scroll=rememberScrollState()
+        Column(Modifier.fillMaxSize()){
+            if(pinned)stage(Modifier.padding(start=20.dp,end=20.dp,top=16.dp))
+            Column(Modifier.weight(1f).fillMaxWidth().fadeTopWhenScrolled(scroll,if(pinned)18.dp else 0.dp).verticalScroll(scroll)
+                .testTag("overview-design-options").padding(start=20.dp,end=20.dp,top=if(pinned)14.dp else 16.dp,bottom=20.dp),
+                verticalArrangement=Arrangement.spacedBy(14.dp)){
+                if(!pinned)stage(Modifier)
+                SettingsCard(Modifier.testTag("overview-view-chooser")){
+                    Column(Modifier.padding(14.dp)){OverviewViewChooser(settings,onOverview)}
                 }
-            OverviewDottedDivider(isLoading=false)
-            val entry=example.entry
-            if(entry!=null){
-                when(settings.shownView){
-                    OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
-                    OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},Modifier.testTag("overview-preview-screen"))
-                    OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
+                OverviewFoldSection(when(settings.shownView){
+                    OverviewView.TEXT->tr("Textansicht gestalten")
+                    OverviewView.SCREEN->tr("Bildschirmansicht gestalten")
+                    OverviewView.CARDS->tr("Kartenansicht gestalten")
+                },overviewViewSummary(settings),"overview-section-style",styleOpen,{styleOpen=!styleOpen}){
+                    OverviewViewOptions(settings,onOverview,store)
                 }
-                entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}
-            }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                val details=remember{overviewDetails()}
+                val chosen=details.filter{it.get(settings)}
+                OverviewFoldSection(tr("Angaben in der Übersicht"),
+                    if(chosen.isEmpty())tr("Keine Angaben") else chosen.joinToString(", "){it.label},
+                    "overview-section-details",detailsOpen,{detailsOpen=!detailsOpen},
+                    peek={OverviewDetailChooser(settings,framed=false,expanded=detailsOpen,onChange=onOverview)})
+                if(quotes)OverviewQuoteChoice(settings.quoteDecoration){picker=true}
+            }
         }
     }
-    OverviewPresentationSettings(settings,{change->update{it.copy(overview=change(it.overview))}},store)
-    // Build 161: the details in a frame of their own, as pills instead of a list of check boxes.
-    OverviewDetailChooser(settings){change->update{it.copy(overview=change(it.overview))}}
     if(picker)QuoteDesignPicker(settings.quoteDecoration,{design->update{it.copy(overview=it.overview.copy(quoteDecoration=design))};picker=false},{picker=false})
 }
+
+/** The preview on its stage: the frame of the sayings, the dotted line and the first row in the chosen view. */
+@Composable private fun OverviewPreviewStage(store:StoredState,overview:OverviewUiState,example:OverviewDesignExample,quotes:Boolean,
+    onFrame:()->Unit,onRefresh:()->Unit,modifier:Modifier){
+    val app=store.settings;val settings=app.overview
+    Surface(modifier.fillMaxWidth().testTag("overview-design-preview"),shape=appCorner(24.dp),
+        color=MaterialTheme.colorScheme.background,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
+        Box(Modifier.fillMaxSize().clipToBounds().padding(16.dp).fitHeight()){
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                if(quotes)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button,onClick=onFrame)){ink->
+                    Box(Modifier.fillMaxWidth().heightIn(min=56.dp),contentAlignment=Alignment.Center){
+                        FittedText(tr("Rahmen ändern"),Modifier.fillMaxWidth(),color=ink,
+                            style=MaterialTheme.typography.titleLarge.copy(textAlign=TextAlign.Center))
+                    }
+                }
+                OverviewDottedDivider(isLoading=false)
+                val entry=example.entry
+                if(entry!=null){
+                    when(settings.shownView){
+                        OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
+                        OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},Modifier.testTag("overview-preview-screen"))
+                        OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
+                    }
+                    entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}
+                }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/**
+ * Build 162 · measures the content at its natural height and, when it is taller than the space, zooms it out (from its
+ * top centre) until it fits; a shorter content stands in the middle. Measuring and zooming happen in one layout pass,
+ * so nothing overflows for a frame.
+ */
+internal fun Modifier.fitHeight():Modifier=layout{measurable,constraints->
+    val placeable=measurable.measure(constraints.copy(minHeight=0,maxHeight=Constraints.Infinity))
+    val bounded=constraints.hasBoundedHeight
+    val height=if(bounded)constraints.maxHeight else placeable.height
+    val scale=overviewStageScale(placeable.height,height)
+    layout(placeable.width,height){
+        placeable.placeWithLayer(0,0){
+            scaleX=scale;scaleY=scale;transformOrigin=TransformOrigin(.5f,0f)
+            translationY=((height-placeable.height*scale)/2f).coerceAtLeast(0f)
+        }
+    }
+}
+
+/** How far content of [natural] height is zoomed out to fit [available] (never enlarged, never below a third). */
+internal fun overviewStageScale(natural:Int,available:Int):Float=
+    if(natural<=0||available<=0||natural<=available)1f else (available.toFloat()/natural).coerceAtLeast(.33f)
+
+/** Fades the top edge of a scrolling area once it is scrolled, so content slides softly under what stands above. */
+private fun Modifier.fadeTopWhenScrolled(scroll:androidx.compose.foundation.ScrollState,fade:androidx.compose.ui.unit.Dp):Modifier=
+    if(fade<=0.dp)this else graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
+        drawContent()
+        val edge=fade.toPx()
+        val amount=(scroll.value/edge).coerceIn(0f,1f)
+        if(amount>0f&&size.height>edge)drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha=1f-amount),edge/size.height to Color.Black,
+            1f to Color.Black),blendMode=BlendMode.DstIn)
+    }
+
+/**
+ * Build 162 · a section of the page that folds: title, a one-line summary of what is set and a turning chevron. The
+ * optional [peek] stays visible when folded (the quick choice of the details).
+ */
+@Composable private fun OverviewFoldSection(title:String,summary:String,tag:String,expanded:Boolean,onToggle:()->Unit,
+    peek:(@Composable ColumnScope.()->Unit)?=null,content:(@Composable ColumnScope.()->Unit)?=null){
+    val calm=LocalAppSettings.current.reduceMotion
+    val colors=MaterialTheme.colorScheme
+    SettingsCard(Modifier.testTag(tag)){
+        Column(Modifier.padding(bottom=16.dp)){
+            Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel=tr(if(expanded)"Bereich einklappen" else "Bereich ausklappen"),onClick=onToggle)
+                .semantics{stateDescription=tr(if(expanded)"Ausgeklappt" else "Eingeklappt")}.testTag("$tag-header")
+                .padding(start=16.dp,end=12.dp,top=14.dp,bottom=if(peek!=null||expanded)12.dp else 0.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                    FittedText(title,style=MaterialTheme.typography.titleMedium)
+                    // One line only, so a changed summary never changes the height of the section.
+                    AnimatedContent(summary,transitionSpec={fadeIn(tween(if(calm)0 else 180)) togetherWith fadeOut(tween(if(calm)0 else 120))},
+                        label="$tag-summary"){text->
+                        Text(text,Modifier.fillMaxWidth().testTag("$tag-summary"),style=MaterialTheme.typography.bodySmall,
+                            color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                }
+                val turn by animateFloatAsState(if(expanded)180f else 0f,
+                    if(calm)snap() else spring(dampingRatio=.62f,stiffness=Spring.StiffnessMediumLow),label="$tag-chevron")
+                Surface(Modifier.size(36.dp),shape=CircleShape,color=if(expanded)colors.secondaryContainer else colors.surfaceContainerHighest,
+                    contentColor=if(expanded)colors.onSecondaryContainer else colors.onSurfaceVariant){
+                    Box(contentAlignment=Alignment.Center){AppIcon(R.drawable.ic_expand,null,Modifier.size(20.dp).graphicsLayer{rotationZ=turn})}
+                }
+            }
+            peek?.let{Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=it)}
+            content?.let{inner->
+                CalmVisibility(expanded,enter=fadeIn(tween(180))+expandVertically(spring(dampingRatio=.9f,stiffness=Spring.StiffnessMediumLow),expandFrom=Alignment.Top),
+                    exit=fadeOut(tween(120))+shrinkVertically(spring(stiffness=Spring.StiffnessMedium),shrinkTowards=Alignment.Top),label="$tag-content"){
+                    Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(14.dp),content=inner)
+                }
+            }
+        }
+    }
+}
+
+/** Build 162 · the frame of the sayings as a row of its own: a small sample of the frame, its name, and it opens the choice. */
+@Composable private fun OverviewQuoteChoice(design:QuoteDecoration,onClick:()->Unit){
+    SettingsCard(Modifier.testTag("overview-quote-choice")){
+        Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=onClick).padding(14.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+            QuoteFrame(design,Modifier.width(72.dp)){ink->Box(Modifier.fillMaxWidth().height(28.dp))}
+            Column(Modifier.weight(1f)){
+                FittedText(tr("Rahmen der Sprüche"),style=MaterialTheme.typography.titleMedium)
+                Text(design.title,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+            AppIcon(R.drawable.ic_chevron_right,tr("Rahmen ändern"))
+        }
+    }
+}
+
 /**
  * "Übersicht-Design" on the design page like the other design entries: a framed card with
  * title, the current presentation and a preview of the first overview row; it opens the page.

@@ -31,7 +31,7 @@ class Build121SettingsSearchTest {
         val akku = hits("Akku")
         assertTrue(akku.any { it.page == SettingsPage.MODES })
         assertTrue(hits("Eckradien").any { it.page == SettingsPage.TYPOGRAPHY })
-        assertTrue(hits("Animierte Verkehrsmittel").any { it.page == SettingsPage.NETWORK_PLAN })
+        assertTrue(hits("Fahrzeuge im Netzplan").any { it.page == SettingsPage.NETWORK_PLAN })
     }
 
     @Test fun namesAndSynonymsStayFirst() {

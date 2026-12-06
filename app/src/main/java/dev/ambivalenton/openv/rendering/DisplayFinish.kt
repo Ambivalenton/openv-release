@@ -49,15 +49,36 @@ private val grainTile: Bitmap by lazy {
 }
 
 /**
- * Applies the screen of [design] to [image] (the board drawn at [w] × [h] dp). [corner] is the radius the board's
- * corners were clipped to (0 without clipping).
+ * Build 162 · the corners of the glass a board is shown behind, in dp of the drawn board: rounded with radius [size],
+ * or cut off by [size] along each edge. The black border of a screen follows them, so a square frame gets a square
+ * border and a rounded one a rounded border.
  */
-internal fun finishScreen(image: Bitmap, design: BoardDesign, w: Float, h: Float, corner: Float) {
+data class BoardScreenCorner(val size: Float, val cut: Boolean = false)
+
+/** The outline of a screen with [corner]s, [inset] inside the rectangle [w] × [h] (the corners stay concentric). */
+internal fun screenOutline(w: Float, h: Float, corner: BoardScreenCorner, inset: Float = 0f): Path = Path().apply {
+    val l = inset; val t = inset; val r = w - inset; val b = h - inset
+    val limit = (min(r - l, b - t) / 2f).coerceAtLeast(0f)
+    if (corner.cut) {
+        // A chamfer moved inwards by [inset] is shorter along each edge by inset · (2 − √2).
+        val k = (corner.size - inset * (2f - 1.41421356f)).coerceIn(0f, limit)
+        moveTo(l + k, t); lineTo(r - k, t); lineTo(r, t + k); lineTo(r, b - k); lineTo(r - k, b); lineTo(l + k, b); lineTo(l, b - k); lineTo(l, t + k); close()
+    } else {
+        val radius = (corner.size - inset).coerceIn(0f, limit)
+        addRoundRect(RectF(l, t, r, b), radius, radius, Path.Direction.CW)
+    }
+}
+
+/**
+ * Applies the screen of [design] to [image] (the board drawn at [w] × [h] dp). [corner] is the shape the board's
+ * corners were clipped to (null without clipping).
+ */
+internal fun finishScreen(image: Bitmap, design: BoardDesign, w: Float, h: Float, corner: BoardScreenCorner?) {
     val finish = screenFinish(design) ?: return
     val c = Canvas(image)
     val s = image.width / w
     c.scale(s, s)
-    if (corner > 0f) c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w, h), corner, corner, Path.Direction.CW) })
+    if (corner != null && corner.size > 0f) c.clipPath(screenOutline(w, h, corner))
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     when (finish) {
         ScreenFinish.TFT -> {
@@ -76,7 +97,7 @@ internal fun finishScreen(image: Bitmap, design: BoardDesign, w: Float, h: Float
             c.drawRect(0f, 0f, w, h, p); p.shader = null
             coverGlass(c, p, w, h, .7f)
             // The inactive border of the panel between picture and bezel.
-            innerBorder(c, p, w, h, 2.2f, max(2f, corner), 0xff050608.toInt())
+            innerBorder(c, p, w, h, 2.2f, corner ?: BoardScreenCorner(4.2f), 0xff050608.toInt())
         }
         ScreenFinish.CRT, ScreenFinish.TV -> {
             bloom(image, c, w, h, if (finish == ScreenFinish.TV) 110 else 150)
@@ -97,8 +118,9 @@ internal fun finishScreen(image: Bitmap, design: BoardDesign, w: Float, h: Float
             c.drawRect(0f, 0f, w, h, p); p.shader = null
             p.shader = RadialGradient(w * .3f, h * .2f, max(w, h) * .45f, intArrayOf(0x14ffffff, 0x00ffffff), null, Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, w, h, p); p.shader = null
-            // The tube's picture has rounded corners; the mask around it is black.
-            innerBorder(c, p, w, h, 1.2f, 16f, 0xff020202.toInt())
+            // The mask around the tube's picture is black; build 162: its corners follow the frame (rounded tubes in
+            // round frames, square ones in square or cut frames).
+            innerBorder(c, p, w, h, 1.2f, corner ?: BoardScreenCorner(17.2f), 0xff020202.toInt())
         }
         ScreenFinish.E_INK -> {
             grain(c, p, w, h, s)
@@ -155,13 +177,13 @@ private fun coverGlass(c: Canvas, p: Paint, w: Float, h: Float, strength: Float)
     p.shader = null
 }
 
-/** Fills the ring between the board's edge and a rounded rectangle [inset] inside it. */
-private fun innerBorder(c: Canvas, p: Paint, w: Float, h: Float, inset: Float, radius: Float, color: Int) {
+/** Fills the ring between the board's edge and the screen's outline [inset] inside it (same kind of corners). */
+private fun innerBorder(c: Canvas, p: Paint, w: Float, h: Float, inset: Float, corner: BoardScreenCorner, color: Int) {
     p.color = color
     val ring = Path().apply {
         fillType = Path.FillType.EVEN_ODD
         addRect(-1f, -1f, w + 1f, h + 1f, Path.Direction.CW)
-        addRoundRect(RectF(inset, inset, w - inset, h - inset), radius, radius, Path.Direction.CW)
+        addPath(screenOutline(w, h, corner, inset))
     }
     c.drawPath(ring, p)
 }

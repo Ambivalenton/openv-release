@@ -325,7 +325,9 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
         coarse -> if (double >= single * .85f) 2 else 1
         else -> 2
     }
-    val pitch = when (lines) { 1 -> single; 2 -> double; else -> rh / 31f }.coerceAtLeast(.9f)
+    // Build 162: detail lines need room for a whole character (and a little air) in the same grid.
+    val noteCap = if (m.noteLines > 0 && l.journeyLinkHeight > 0f) l.journeyLinkHeight / m.noteLines / 10.6f else Float.MAX_VALUE
+    val pitch = min(when (lines) { 1 -> single; 2 -> double; else -> rh / 31f }, noteCap).coerceAtLeast(.9f)
     val cellsPerRow = rh / pitch
     drawDotHousing(c, style, w, h, bg, signal)
     val edge = max(2f, l.padding * .45f)
@@ -427,7 +429,20 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
                 }
             }
         }
-        if (row.journey != null && l.journeyLinkHeight > 0f && !m.isDesignPreview) {
+        if (m.noteLines > 0 && l.journeyLinkHeight > 0f && !m.isDesignPreview) {
+            // Build 162: the detail lines of the overview's screen view, written into the same cells.
+            val lineHeight = l.journeyLinkHeight / m.noteLines
+            val cells = lineHeight / pitch
+            val picto = if (rgb) ink else signal
+            fun label(type: LineType) = if (rgb) ledColor(type.argb) else if (disc) ink else signal
+            m.notes.getOrNull(index)?.take(m.noteLines)?.forEachIndexed { k, note ->
+                val noteRow = panel.row(y + rh + lineHeight * k) + ((cells - MatrixFont.CAP) / 2f).toInt().coerceAtLeast(1)
+                val endCols = if (note.end.isEmpty()) 0 else min(panel.notesWidth(note.end), span * 3 / 5)
+                if (endCols > 0) panel.notes(note.end, lastCol - endCols, noteRow, endCols, ink, dim, picto, ::label)
+                panel.notes(note.start, firstCol, noteRow, span - endCols - if (endCols > 0) 5 else 0, ink, dim, picto, ::label)
+                panel.record(c, noteRow - 1, MatrixFont.ROWS + 1)
+            }
+        } else if (row.journey != null && l.journeyLinkHeight > 0f && !m.isDesignPreview) {
             val linkRow = panel.row(y + rh)
             panel.text(tr("Zeitstrahl öffnen"), firstCol, linkRow, span, signal)
         }
@@ -446,6 +461,54 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     drawDotGlass(c, style, w, h, signal)
     BoardTickerRecorder.glass(c) { drawDotGlass(it, style, w, h, signal) }
     return true
+}
+
+/** Columns one detail piece takes in the matrix font (a line label has a lit margin of two on each side). */
+private fun noteCols(note: BoardNote): Int = when (note) {
+    is BoardNote.Words -> MatrixFont.width(note.text.trim())
+    is BoardNote.Picto -> MatrixFont.glyph(note.pictogram.glyph).width
+    is BoardNote.Line -> MatrixFont.width(note.name.trim()) + 4
+    BoardNote.Arrow -> MatrixFont.glyph('→').width
+}
+
+/** Columns a detail line needs: two between the pieces of a group, four between groups. */
+internal fun DotPanel.notesWidth(notes: List<BoardNote>): Int {
+    val groups = notes.noteGroups()
+    return groups.sumOf { g -> g.sumOf(::noteCols) + 2 * (g.size - 1) } + 4 * (groups.size - 1).coerceAtLeast(0)
+}
+
+/**
+ * Build 162 · a detail line in the panel's own cells: pictograms and arrows as dot glyphs, lines as small inverted
+ * labels. Groups that no longer fit are left out; the words of the last one are shortened. Returns the columns used.
+ */
+internal fun DotPanel.notes(notes: List<BoardNote>, col: Int, row: Int, span: Int, ink: Int, dim: Int, picto: Int,
+    label: (LineType) -> Int): Int {
+    var at = col
+    val end = col + span
+    notes.noteGroups().forEachIndexed { index, group ->
+        if (index > 0) at += 4
+        // A group starts only where its pictograms, arrows and labels fit (its words may be shortened).
+        val fixed = group.filter { it !is BoardNote.Words }.sumOf(::noteCols) + 2 * (group.size - 1) +
+            if (group.any { it is BoardNote.Words }) 8 else 0
+        if (at + fixed > end) return at - col
+        group.forEachIndexed { k, note ->
+            if (k > 0) at += 2
+            val room = end - at
+            val need = noteCols(note)
+            if (room < 3 || (note !is BoardNote.Words && need > room)) return at - col
+            when (note) {
+                is BoardNote.Words -> at += text(MatrixFont.fit(note.text, room), at, row, room, ink)
+                is BoardNote.Picto -> at += text(note.pictogram.glyph.toString(), at, row, need, picto)
+                is BoardNote.Line -> {
+                    block(at, row - 1, need, MatrixFont.CAP + 2, label(note.type))
+                    text(note.name.trim(), at, row, need, 0, HardwareText.CENTER)
+                    at += need
+                }
+                BoardNote.Arrow -> at += text("→", at, row, need, dim)
+            }
+        }
+    }
+    return at - col
 }
 
 /** Height of a digit module beside two text lines, in cells (the text's capitals are seven). */

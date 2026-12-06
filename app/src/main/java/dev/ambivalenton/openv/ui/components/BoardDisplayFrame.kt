@@ -3,6 +3,12 @@
 package dev.ambivalenton.openv.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import dev.ambivalenton.openv.rendering.BoardScreenCorner
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +59,25 @@ internal fun boardBezel(page: Color, surface: Color, accent: Color, screen: Colo
 
 /** Width of the housing around the screen. */
 internal val BOARD_BEZEL: Dp = 5.dp
+
+/**
+ * Build 162 · the corners of [shape] as the board renderer draws them, in dp of a board drawn [zoom] times smaller than
+ * it is shown: rounded, cut, or – for the theme's own curves – a slightly larger rounding that stays inside them.
+ */
+@Composable internal fun boardScreenCorner(shape: CornerBasedShape, zoom: Float = 1f): BoardScreenCorner {
+    val density = LocalDensity.current
+    return remember(shape, density, zoom) {
+        val dp = shape.topStart.toPx(Size(2_000f, 2_000f), density) / density.density / zoom.coerceAtLeast(.1f)
+        when (shape) {
+            is CutCornerShape -> BoardScreenCorner(dp, cut = true)
+            is RoundedCornerShape -> BoardScreenCorner(dp)
+            else -> BoardScreenCorner(dp * 1.25f)
+        }
+    }
+}
+
+/** Build 162 · the corners of the glass inside [BoardDisplayFrame] (see [boardScreenCorner]). */
+@Composable internal fun boardFrameCorner(zoom: Float = 1f): BoardScreenCorner = boardScreenCorner(appCorner(24.dp - BOARD_BEZEL), zoom)
 
 /**
  * Build 160 · the display's frame: the theme's corners (round, cut, bevelled), a housing in the theme's colours with

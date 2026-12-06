@@ -16,16 +16,17 @@ val quietTimelineThemes=listOf(TimelineTheme.MONOCHROME,TimelineTheme.MINIMAL,Ti
     val timelineSeed:Long?=null,val timelinePalettes:Map<TimelineTheme,TimelinePaletteOverride> = emptyMap(),
     val timelineLineColors:Map<LineType,Long> = emptyMap(),
     val boardDesign:BoardDesign=BoardDesign.DOT_MATRIX,val boardColors:Map<BoardDesign,BoardColors> = emptyMap(),
+    /** Build 162: no longer read; kept so stored profiles still load. */
     val boardMaterial:Boolean=false,val widget:WidgetStyle=WidgetStyle(),val footprints:FootprintPreferences=FIRST_START_FOOTPRINTS,
 )
 fun AppSettings.appearanceProfile()=AppearanceProfile(appTheme,themeMode,appThemeColors,accentSeed,readability,
     timelineTheme,timelineLabelControl,timelineSeed,timelinePalettes,timelineLineColors,
-    board.design,board.customColors,board.forceMaterialInApp,widget,footprints)
+    board.design,board.customColors,false,widget,footprints)
 internal fun AppSettings.applyProfile(p:AppearanceProfile)=copy(appTheme=p.appTheme,themeMode=p.themeMode,
     appThemeColors=p.appThemeColors,accentSeed=p.accentSeed,readability=p.readability,
     timelineTheme=p.timelineTheme,timelineLabelControl=p.timelineLabelControl,timelineSeed=p.timelineSeed,
     timelinePalettes=p.timelinePalettes,timelineLineColors=p.timelineLineColors,
-    board=board.copy(design=p.boardDesign,customColors=p.boardColors,forceMaterialInApp=p.boardMaterial),widget=p.widget,footprints=p.footprints)
+    board=board.copy(design=p.boardDesign,customColors=p.boardColors,forceMaterialInApp=false,hideSettingsButtons=false),widget=p.widget,footprints=p.footprints)
 fun initialQuietAppearance()=AppearanceProfile(appTheme=AppTheme.CLASSIC_DARK,
     appThemeColors=mapOf(
         AppTheme.CLASSIC_LIGHT to AppThemeColors(0xFFF8F8F6,0xFFFFFFFF,0xFF252525,0xFF555555,0xFF181818),

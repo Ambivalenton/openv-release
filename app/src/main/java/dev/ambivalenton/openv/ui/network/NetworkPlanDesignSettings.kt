@@ -20,6 +20,7 @@ import dev.ambivalenton.openv.R
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.ui.NetworkCountdown
+import dev.ambivalenton.openv.ui.NetworkCountdownChip
 import dev.ambivalenton.openv.ui.components.AppIcon
 import dev.ambivalenton.openv.ui.components.DesignPickerWindow
 import dev.ambivalenton.openv.ui.components.FittedText
@@ -28,8 +29,8 @@ import java.time.ZonedDateTime
 
 /*
  * Design & Darstellung → Netzplan-Design (build 70), built like the bar chart and board designs: a
- * card with a preview of the current design opens a window with the switch for the moving vehicles
- * and the list of designs, each with its own preview of the same small sample plan.
+ * card with a preview of the current design opens a window with the plan's options (build 162: vehicles' speed,
+ * departure capsules, symbol size) and the list of designs, each with its own preview of the same small sample plan.
  */
 
 private fun sampleFavorite(id: String, label: String, icon: FavoriteIcon, shape: IconStyle, accent: Long) =
@@ -63,12 +64,36 @@ internal val networkPreviewStore: StoredState by lazy {
     )
 }
 
-/** The sample plan in [design]; vehicles move only when [animate] (and the motion settings allow it). */
+/**
+ * Build 162 · two departures from "Zuhause" for the previews: the capsules show what "Abfahrtszeiten im Netzplan" does
+ * (one with a forecast and a delay, one from the timetable only).
+ */
+internal fun networkPreviewCountdown(now: ZonedDateTime): NetworkCountdown {
+    val start = now.toInstant().toEpochMilli()
+    fun trip(id: String, line: String, type: LineType, minutes: Int, late: Int?, realtime: Boolean): Trip {
+        val from = Location(tr("Zuhause"), "preview-home"); val to = Location(tr("Schule / Uni"), "preview-school")
+        val planned = start + minutes * 60_000L
+        val shown = planned + (late ?: 0) * 60_000L
+        return Trip(id, listOf(TripSegment("$id-1", from, to, shown, shown + 12 * 60_000L, type, line, plannedStartTime = planned,
+            plannedEndTime = planned + 12 * 60_000L, delay = DelayInfo(departureSeconds = late?.let { it * 60 }), realtimeDeparture = realtime)), "preview", start)
+    }
+    return NetworkCountdown("preview-home", chips = listOf(
+        NetworkCountdownChip("preview-line-1", tr("Schule / Uni"), trip("preview-trip-1", "U35", LineType.SUBWAY, 4, 2, true)),
+        NetworkCountdownChip("preview-line-3", tr("Fitness"), trip("preview-trip-3", "368", LineType.BUS, 11, null, false)),
+    ))
+}
+
+/**
+ * The sample plan in [design]; vehicles move only when [animate] (and the motion settings allow it). Symbol size,
+ * capsules and the vehicles' speed come from the settings in use, so a draft shown around the preview appears at once.
+ */
 @Composable fun NetworkPlanDesignPreview(design: NetworkPlanDesign, vehicles: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
     val now = remember { ZonedDateTime.now() }
+    val settings = dev.ambivalenton.openv.ui.theme.LocalAppSettings.current
+    val countdown = remember(now, settings.networkTimeChips) { if (settings.networkTimeChips) networkPreviewCountdown(now) else NetworkCountdown() }
     // The sheet reaches 6 dp beyond the plan; the padding keeps it inside the card.
     Box(modifier.fillMaxWidth().padding(6.dp).testTag("network-design-preview-${design.name}"), contentAlignment = Alignment.Center) {
-        NetworkPlan(networkPreviewStore, now, editing = false, anchorId = null, countdown = NetworkCountdown(), trayPick = null,
+        NetworkPlan(networkPreviewStore, now, editing = false, anchorId = null, countdown = countdown, trayPick = null,
             actions = NetworkPlanActions(), preview = NetworkPlanPreview(design, vehicles, animate))
     }
 }
@@ -92,27 +117,84 @@ internal val networkPreviewStore: StoredState by lazy {
     }
 }
 
-@Composable fun NetworkPlanDesignSettings(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
+@Composable fun NetworkPlanDesignSettings(settings: AppSettings, options: Boolean = false, update: ((AppSettings) -> AppSettings) -> Unit) {
     var picker by rememberSaveable { mutableStateOf(false) }
+    // Build 162: the options frame stands on the plan's own page and atop its design window, not on the design overview.
+    if (options) NetworkPlanOptionsFrame(settings, update)
     NetworkPlanDesignSelector(settings) { picker = true }
     if (picker) NetworkPlanDesignPicker(settings, update) { picker = false }
 }
 
-/** The design window: the vehicle switch on top, below it the list of designs with previews. */
-@Composable fun NetworkPlanDesignPicker(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onDismiss: () -> Unit) {
-    DesignPickerWindow(tr("Netzplan-Design wählen"), "network-design-picker", onDismiss, false, null) {
-        item(key = "network-vehicles") {
-            Surface(Modifier.fillMaxWidth().testTag("network-vehicles-switch"), shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainer) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    ToggleRow(tr("Animierte Verkehrsmittel anzeigen"),
-                        tr("Kleine Züge und Busse fahren über die Linien. Sie sind Schmuck, keine echten Fahrzeugpositionen."),
-                        settings.networkVehicles) { enabled -> update { it.copy(networkVehicles = enabled) } }
-                }
+/** Words for the vehicles' speed (build 162); the slider itself moves freely. */
+internal fun vehicleSpeedName(speed: Float?): String = when {
+    speed == null -> tr("Aus")
+    speed < .55f -> tr("Gemächlich")
+    speed < .85f -> tr("Ruhig")
+    speed < 1.2f -> tr("Normal")
+    speed < 1.7f -> tr("Zügig")
+    else -> tr("Schnell")
+}
+
+/**
+ * Build 162 · the plan's options in one frame above the designs: the vehicles' speed (a separate dot switches them off,
+ * the track moves freely), the departure capsules, and the size of the favourites' symbols (moved here from the
+ * favourite settings). [onDraft] shows a change in the previews while a slider is still held.
+ */
+@Composable fun NetworkPlanOptionsFrame(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit,
+                                        onDraft: ((AppSettings) -> Unit)? = null) {
+    val sizes = listOf(tr("Klein"), tr("Kompakt"), tr("Normal"), tr("Groß"), tr("Sehr groß"))
+    val sizeIndex = favoriteIconScales.indexOfFirst { kotlin.math.abs(it - settings.shownFavoriteIconScale) < .01f }.takeIf { it >= 0 } ?: 2
+    dev.ambivalenton.openv.ui.components.SettingsCard(Modifier.testTag("network-options")) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                dev.ambivalenton.openv.ui.components.OffDotSlider(
+                    title = tr("Fahrzeuge im Netzplan"),
+                    value = if (settings.networkVehicles) settings.shownVehicleSpeed else null,
+                    range = NETWORK_VEHICLE_SPEEDS,
+                    onChange = { speed -> update { it.copy(networkVehicles = speed != null, networkVehicleSpeed = speed ?: it.networkVehicleSpeed) } },
+                    tag = "network-vehicle-speed",
+                    valueLabel = ::vehicleSpeedName,
+                    offLabel = tr("Aus"), startLabel = tr("Langsam"), endLabel = tr("Schnell"),
+                    onDraft = onDraft?.let { draft -> { speed -> draft(settings.copy(networkVehicles = speed != null,
+                        networkVehicleSpeed = speed ?: settings.networkVehicleSpeed)) } },
+                )
+                Text(tr("Kleine Züge und Busse fahren über die Linien. Sie sind Schmuck, keine echten Fahrzeugpositionen."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+            Box(Modifier.testTag("network-time-chips")) {
+                ToggleRow(tr("Abfahrtszeiten im Netzplan"),
+                    tr("Kapseln mit den nächsten Abfahrten an den Linien des Favoriten in deiner Nähe."),
+                    settings.networkTimeChips) { on -> update { it.copy(networkTimeChips = on) } }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+            dev.ambivalenton.openv.ui.components.OffDotSlider(
+                title = tr("Größe der Favoriten-Symbole"),
+                value = sizeIndex.toFloat(),
+                range = 0f..favoriteIconScales.lastIndex.toFloat(),
+                onChange = { index -> index?.let { i -> update { it.copy(favoriteIconScale = favoriteIconScales[i.toInt().coerceIn(favoriteIconScales.indices)]) } } },
+                tag = "favorite-icon-size",
+                valueLabel = { index -> sizes[(index ?: 2f).toInt().coerceIn(sizes.indices)] },
+                stops = favoriteIconScales.indices.map { it.toFloat() },
+                startLabel = sizes.first(), endLabel = sizes.last(),
+                onDraft = onDraft?.let { draft -> { index -> index?.let { i ->
+                    draft(settings.copy(favoriteIconScale = favoriteIconScales[i.toInt().coerceIn(favoriteIconScales.indices)])) } } },
+            )
         }
+    }
+}
+
+/** The design window: the plan's options on top, below them the list of designs with previews. */
+@Composable fun NetworkPlanDesignPicker(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, onDismiss: () -> Unit) {
+    // What a held slider would change: the previews below show it before it is kept.
+    var draft by remember(settings) { mutableStateOf(settings) }
+    val base = dev.ambivalenton.openv.ui.theme.LocalAppSettings.current
+    val shown = base.copy(networkVehicles = draft.networkVehicles, networkVehicleSpeed = draft.networkVehicleSpeed,
+        networkTimeChips = draft.networkTimeChips, favoriteIconScale = draft.favoriteIconScale)
+    DesignPickerWindow(tr("Netzplan-Design wählen"), "network-design-picker", onDismiss, false, null) {
+        item(key = "network-options") { NetworkPlanOptionsFrame(settings, update) { draft = it } }
         item(key = "network-design-heading") {
-            FittedText(tr("Netzplan-Design"), Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            FittedText(tr("Netzplan-Design"), Modifier.padding(top = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         }
         items(NetworkPlanDesign.entries, key = { it.name }) { design ->
             val selected = settings.networkPlanDesign == design
@@ -122,8 +204,10 @@ internal val networkPreviewStore: StoredState by lazy {
                 border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FittedText(design.title, style = MaterialTheme.typography.titleMedium)
-                    // Only the chosen design moves its vehicles: the switch above shows its effect there.
-                    NetworkPlanDesignPreview(design, settings.networkVehicles, animate = selected)
+                    // Only the chosen design moves its vehicles: the slider above shows its effect there.
+                    CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalAppSettings provides shown) {
+                        NetworkPlanDesignPreview(design, shown.networkVehicles, animate = selected)
+                    }
                     Text(design.description, style = MaterialTheme.typography.bodySmall)
                 }
             }

@@ -93,6 +93,8 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
         onClick={},onLongClickLabel=single.label,onLongClick={compare(single.first)}) else Modifier)) {
         BoxWithConstraints(Modifier.fillMaxWidth().then(if(fillHeight)Modifier.fillMaxHeight() else Modifier)) {
             val boardWidth=maxWidth
+            // Build 162: the screen's black border follows the frame's corners.
+            val corner=boardFrameCorner()
             val standard=304f * fontScale.coerceIn(1f,1.6f)
             val sample=model.layout(boardWidth.value,standard,fontScale)
             val linked=model.rows.count {it.journey!=null && it.journeyQuery!=null}
@@ -108,23 +110,23 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
             Box {
             // Build 159: the picture with the cells it is made of, so a change moves like the display it imitates.
             val frame =
-                remember(model, boardWidth, height, fontScale, pixelDensity) {
+                remember(model, boardWidth, height, fontScale, pixelDensity, corner) {
                     val (picture, cells) = BoardCellRecorder.capture {
-                        BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
+                        BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity, corner = corner)
                     }
                     // Where the rows lie in the picture's pixels, so a change can tell kept rows from new ones.
                     val rows = model.layout(boardWidth.value, height, fontScale)
                     val px = picture.width / boardWidth.value
                     BoardFrame(picture, cells, boardMotion(model),
                         listOf(model.design, model.appStyle, model.colors.background, boardWidth.value, height, fontScale, pixelDensity,
-                            model.typeface, model.themeTypeface, model.appPalette, model.appRoles),
+                            model.typeface, model.themeTypeface, model.appPalette, model.appRoles, corner),
                         model.colors.foreground.toInt(), model.colors.background.toInt(),
                         rowTop = (rows.padding + rows.header) * px, rowPitch = rows.rowHeight * px,
                         rowCount = minOf(model.rows.size, rows.rows))
                 }
             // Build 161: texts too long for their field run through it, the way this display type does it.
             val tickers = rememberBoardTickers(frame, tickerMotion(model.design) != null) {
-                BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity)
+                BoardRenderer.render(model, boardWidth.value, height, fontScale, density = pixelDensity, corner = corner)
             }
             // M09: the picture is decoration; the rows on top of it carry one readable focus each.
             TransitioningBoardImage(frame,

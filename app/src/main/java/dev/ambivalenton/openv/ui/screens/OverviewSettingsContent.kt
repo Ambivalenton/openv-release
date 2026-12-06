@@ -43,12 +43,12 @@ internal fun OverviewSentenceSettings(
     onChange: ((OverviewSettings) -> OverviewSettings) -> Unit,
 ) {
     dev.ambivalenton.openv.ui.components.OverviewPresentationSettings(settings,onChange)
-    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange)
+    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange=onChange)
 }
 
 /** Build 161: the details the overview shows – now pills in a frame ([OverviewDetailChooser]). */
 @Composable internal fun OverviewSentenceFields(settings:OverviewSettings,onChange:((OverviewSettings)->OverviewSettings)->Unit)=
-    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange)
+    dev.ambivalenton.openv.ui.components.OverviewDetailChooser(settings,onChange=onChange)
 
 @Composable
 internal fun OverviewRoutingSettings(settings: OverviewSettings,onChange: ((OverviewSettings)->OverviewSettings)->Unit) {

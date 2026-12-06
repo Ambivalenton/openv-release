@@ -179,6 +179,8 @@ data class BoardSettings(
     val design: BoardDesign = BoardDesign.DOT_MATRIX,
     val customColors: Map<BoardDesign, BoardColors> = emptyMap(),
     val hiddenInApp: Boolean = false,
+    // Build 162: no longer offered or read (the widget has no settings buttons, the board always shows its
+    // design); kept so older settings and backups still load.
     val hideSettingsButtons: Boolean = false,
     val forceMaterialInApp: Boolean = false,
     val products: Set<LineType> = selectableProducts,
@@ -188,8 +190,12 @@ data class BoardSettings(
     val autoRotate:Boolean=false,
     val rotationIntervalSeconds:Int?=null,
 ) {
-    val rotationSeconds:Int get()=(rotationIntervalSeconds ?: if(autoRotate)20 else 0).coerceIn(0,120)
+    /** Build 162: off, or every 10 to 60 seconds in steps of ten; older free values are rounded to the nearest step. */
+    val rotationSeconds:Int get()=boardRotationSeconds(rotationIntervalSeconds ?: if(autoRotate)20 else 0)
 }
+
+/** Build 162 · the board changes stop every 10 to 60 seconds in steps of ten, or not at all (0). */
+fun boardRotationSeconds(raw:Int):Int=if(raw<=0)0 else (((raw+5)/10)*10).coerceIn(10,60)
 
 @Serializable
 enum class BoardStopSort(private val titleKey: String) {

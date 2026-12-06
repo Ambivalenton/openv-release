@@ -101,8 +101,16 @@ internal class SliderSpeechShape(private val body:Shape,private val tipFraction:
             },valueRange=0f..last.toFloat(),steps=last-1,onValueChangeFinished={onSelect(value.roundToInt().coerceIn(options.indices))},
                 modifier=Modifier.testTag("$tag-slider").semantics {contentDescription=title;stateDescription=options[displayed.coerceIn(options.indices)]})
             description?.let {explain->
-                Text(explain(displayed.coerceIn(options.indices)),Modifier.fillMaxWidth().testTag("$tag-description"),
-                    style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                // Build 162: the longest description reserves its height, so a shorter one never pulls the page up.
+                val shown=displayed.coerceIn(options.indices)
+                Box(Modifier.fillMaxWidth()){
+                    options.indices.forEach{index->
+                        if(index==shown)Text(explain(index),Modifier.fillMaxWidth().testTag("$tag-description"),
+                            style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+                        else Text(explain(index),Modifier.fillMaxWidth().graphicsLayer{alpha=0f}.clearAndSetSemantics{},
+                            style=MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
     }

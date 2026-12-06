@@ -4,7 +4,8 @@ package dev.ambivalenton.openv
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import dev.ambivalenton.openv.ui.screens.BoardLocationControls
+import dev.ambivalenton.openv.ui.screens.BoardOptionsFrame
+import dev.ambivalenton.openv.data.model.StoredState
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import dev.ambivalenton.openv.data.model.AppSettings
 import org.junit.Assert.*
@@ -27,7 +28,8 @@ class AppPublicationUiTest {
             .requestedPermissions.orEmpty()
         assertFalse(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION in requested)
         var changed = false
-        compose.setContent { OpenVTheme { BoardLocationControls(AppSettings()) { changed = true } } }
+        // Build 162: the board's location controls are gone; its options frame offers no location change either.
+        compose.setContent { OpenVTheme { BoardOptionsFrame(StoredState(settings = AppSettings())) { changed = true } } }
         compose.onNodeWithText("Standortwechsel automatisch erkennen").assertDoesNotExist()
         compose.runOnIdle { assertFalse(changed) }
     }

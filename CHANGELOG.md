@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.0] (162) · 2026-12-06
+
+- Netzplan mit großen Favoriten: Der Plan hält innen so viel Rand, dass auch die größte Symbolstufe samt Auswahlring und Leuchten im Rahmen bleibt, auch an runden und abgeschrägten Ecken. Ringe und Leuchten werden am Rahmen abgeschnitten, statt darüber hinauszuragen. Die Uhrzeitkapseln legen sich um Symbol und Ring herum und überdecken sie nicht mehr.
+- Anzeigetafel-Design, „Anzeigeoptionen“ neu in einem eigenen Rahmen über den Designs. Darin steht nur noch Folgendes:
+  - die Verkehrsmittel als Kacheln: gewählt farbig gefüllt mit Häkchen, abgewählt nur umrandet und blass, dazu ein Zähler;
+  - ein Schieberegler für den automatischen Wechsel durch die Haltestellen-Liste, mit abgesetztem Punkt „Aus“ und Rastern von 10 bis 60 Sekunden. Ältere Werte werden auf die nächste Stufe gerundet.
+  „Standard Material Design erzwingen“ und „Einstellungsknöpfe im Widget ausblenden“ entfallen. Die Widgets haben seit 1.0.7 keine Einstellungsknöpfe mehr.
+- Netzplan-Design, neuer Rahmen über den Designs:
+  - ein stufenloser Schieberegler für das Tempo der Fahrzeuge (mit Punkt „Aus“ links, die Geschwindigkeit bleibt beim Ausschalten erhalten);
+  - ein Schalter für die Uhrzeitkapseln;
+  - der Regler „Größe der Favoriten-Symbole“, der aus den Favoriten-Einstellungen hierher umzieht.
+  Die Design-Vorschauen darunter zeigen alle drei Einstellungen sofort.
+- Übersicht-Design ohne Springen: Die Vorschau steht fest oben mit gleichbleibender Höhe und passt ihren Inhalt in die Bühne ein, auch beim Wechsel von „Knapp“ zu „Ausführlich“. Darunter scrollen die Optionen für sich, oben weich ausgeblendet. „…ansicht gestalten“ und „Angaben in der Übersicht“ sind aufklappbare Bereiche mit Zusammenfassung; zugeklappt bleibt bei den Angaben die Schnellwahl „Knapp“, „Alltag“, „Ausführlich“ sichtbar.
+- Bildschirmansicht zeigt alle gewählten Angaben: Unter jeder Zeile stehen auf dem Display der Weg (Starthaltestelle, Fußwege, jede Fahrt mit Verkehrsmittel-Symbol und Linie, Wartezeiten, verbunden durch Pfeile) und die Eckdaten (Umstiege oder „direkt“, Dauer, Ankunft, Wetter am Ziel). Gezeichnet wird in der Technik des Displays: Punktsymbole bei LED, Klapppunkten und anderen Punkt-Displays, Blockgrafik bei Videotext und DOS, Kurzwörter in Segmentschrift beim 16-Segment-Display, Symbole und Linienkapseln auf Bildschirmen. Passt alles in eine Zeile, bleibt es bei einer, sonst werden es zwei. Die Höhe richtet sich nach den Einstellungen, nicht nach den gerade geladenen Daten. TalkBack liest dieselben Angaben vor. Die Unterschrift „Deine Verbindungen“ entfällt.
+- Schwarzer Displayrand passend zum Rahmen: Rand, Glas und Raster der Bildschirm-Displays folgen der Ecke des Gehäuses, rund, eckig oder abgeschrägt.
+- Schlagschatten gleichmäßig: Der Schatten unter Tafel, Bildschirmansicht und anderen Flächen bestand aus wenigen vergrößerten Kopien, die bei breiten Flächen seitlich weit ausliefen und sichtbare Stufen bildeten. Jetzt reicht er an allen Kanten gleich weit und hat genug feine Stufen, um weich zu wirken.
+- Kleinigkeiten: Die Beschriftung „Aus“ der neuen Schieberegler überdeckt die erste Stufe nicht mehr. Punkt-Displays kennen das Zeichen „ד.
+
 ## [1.2.3.9] (161) · 2026-12-05
 
 - Tafeln besser lesbar auf jedem Bildschirm: Punkt-Displays (LED, Klapppunkte, Glühlampen, VFD, Plasma, LCD) richten ihr Raster nach der Breite aus, sodass ein Ziel von etwa 16 Zeichen neben Linie, Verspätung und Uhrzeit Platz hat; vorher setzte allein die Zeilenhöhe das Raster, und auf manchen Telefonen passten nur fünf Buchstaben. In mehreren Designs ist die zweite Zeile größer (Ziel und Gleis), etwa bei 16-Segment, Nixie und den Bildschirm-Designs.

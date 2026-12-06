@@ -127,6 +127,20 @@ internal fun nodeScale(favorite: Favorite, now: ZonedDateTime): Float =
  * takes that room); lines run straight into the shape. */
 internal const val NODE_FIELD_FRACTION = .84f
 
+/** Build 162: the widest ring around a favourite – nearby mark and overview pin together, with half their stroke. */
+internal val NODE_RING_REACH = 8.dp + 1.25.dp
+
+/** The sheet's largest corner, read from the theme's shape; shapes that are neither cut nor round count a little larger. */
+internal fun sheetCornerOf(shape: androidx.compose.foundation.shape.CornerBasedShape, side: Float, density: androidx.compose.ui.unit.Density): SheetCorner {
+    val size = androidx.compose.ui.geometry.Size(side, side)
+    val largest = listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).maxOf { it.toPx(size, density) }
+    return when (shape) {
+        is androidx.compose.foundation.shape.CutCornerShape -> SheetCorner(largest, cut = true)
+        is androidx.compose.foundation.shape.RoundedCornerShape -> SheetCorner(largest)
+        else -> SheetCorner(largest * 1.25f)
+    }
+}
+
 private class Squish(val axis: Float) {
     val amount = Animatable(0f)
     val pulse = Animatable(1f)
@@ -290,14 +304,33 @@ fun NetworkPlan(
     BoxWithConstraints(modifier.fillMaxWidth().testTag("network-plan"), contentAlignment = Alignment.TopCenter) {
         val side = minOf(maxWidth, 420.dp)
         val sidePx = with(density) { side.toPx() }
-        val geometry = remember(sidePx, columns, rows) { NetworkGeometry(sidePx, columns, rows) }
-        val pitch = geometry.pitch
-        val widthPx = geometry.width; val heightPx = geometry.height
+        val panel = dev.ambivalenton.openv.ui.theme.appCorner(28.dp)
+        val panelPad = 6.dp
         // Most of a field; dense grids (12 × 12 on a phone) keep about 34 dp as long as it fits.
         // Build 141: the person's symbol size ("Größe der Favoriten-Symbole"); larger never more than a field and a bit.
         val iconScale = settings.shownFavoriteIconScale
-        val nodePx = (max(pitch * NODE_FIELD_FRACTION, kotlin.math.min(pitch * .95f, with(density) { 34.dp.toPx() })) * iconScale)
-            .coerceAtMost(with(density) { (68 * iconScale).dp.toPx() }).let { if (iconScale > 1f) it.coerceAtMost(pitch * 1.08f) else it }
+        val small = with(density) { 34.dp.toPx() }; val large = with(density) { (68 * iconScale).dp.toPx() }
+        fun nodeSize(pitch: Float) = (max(pitch * NODE_FIELD_FRACTION, kotlin.math.min(pitch * .95f, small)) * iconScale)
+            .coerceAtMost(large).let { if (iconScale > 1f) it.coerceAtMost(pitch * 1.08f) else it }
+        // Build 162: large favourites with their rings (nearby mark, overview pin) stay on the sheet. The plan keeps
+        // a margin for the largest of them; a favourite with a time rule may grow when the rule applies.
+        val ruleGrowth = if (placed.keys.any { favorites[it]?.rule != null }) 1.35f else 1f
+        val sheetCorner = remember(panel, sidePx, density) { sheetCornerOf(panel, sidePx, density) }
+        val inset = remember(sidePx, columns, rows, iconScale, ruleGrowth, sheetCorner, density) {
+            with(density) { planInset(sidePx, columns, rows, { nodeSize(it) * ruleGrowth }, NODE_RING_REACH.toPx(), panelPad.toPx(), 2.dp.toPx(), sheetCorner) }
+        }
+        val geometry = remember(sidePx, columns, rows, inset) { NetworkGeometry(sidePx, columns, rows, inset) }
+        val pitch = geometry.pitch
+        val widthPx = geometry.width; val heightPx = geometry.height
+        val nodePx = nodeSize(pitch)
+        /** The sheet's outline in plan coordinates: glows and the birth ring end at its edge. */
+        val sheetPath = remember(panel, widthPx, heightPx, density) {
+            val pad = with(density) { panelPad.toPx() }
+            Path().apply {
+                addOutline(panel.createOutline(androidx.compose.ui.geometry.Size(widthPx + 2 * pad, heightPx + 2 * pad), androidx.compose.ui.unit.LayoutDirection.Ltr, density))
+                translate(Offset(-pad, -pad))
+            }
+        }
         val touch = with(density) { 24.dp.toPx() }
         val baseLineWidth = max(with(density) { 3.dp.toPx() }, pitch * .16f).coerceAtMost(with(density) { 8.dp.toPx() })
         val lineWidth = baseLineWidth * look.weight
@@ -307,6 +340,16 @@ fun NetworkPlan(
         fun linePath(points: List<Offset>): Path = if (look.smooth) smoothPath(points) else roundedPath(points, pitch * look.corner)
         val routesPx = routes.mapValues { (_, path) -> path.map(geometry::center) }
         fun radiusOf(id: String) = nodePx * (scales[id] ?: 1f) / 2f
+        /** Build 162: the favourite with the rings drawn around it (nearby mark, overview pin) – what chips and names keep clear of. */
+        fun reachOf(id: String) = radiusOf(id) + with(density) {
+            val pinned = id in overviewPins
+            when {
+                id == anchorId && pinned -> NODE_RING_REACH.toPx()
+                pinned -> (5.dp + 1.25.dp).toPx()
+                id == anchorId -> (4.dp + 1.dp).toPx()
+                else -> 0f
+            }
+        }
         fun centerOf(id: String) = if (moving == id) movePointer else placed[id]?.let(geometry::center)
         fun hitNode(o: Offset): String? = placed.keys.mapNotNull { id -> centerOf(id)?.let { id to (it - o).getDistance() } }
             .filter { (id, d) -> d <= max(touch, radiusOf(id)) }.minByOrNull { it.second }?.first
@@ -353,13 +396,14 @@ fun NetworkPlan(
         // directions. The frame loop runs only while the plan is shown in live mode, the app is in
         // the foreground and neither "Bewegung reduzieren" nor the power saving mode is on.
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-        // "Animierte Verkehrsmittel anzeigen" (Design & Darstellung → Netzplan-Design) turns them off.
+        // "Fahrzeuge im Netzplan" (Design & Darstellung → Netzplan-Design) turns them off or sets their speed.
         val vehiclesMove = pinnedJourney == null && !editing && !quiet && !settings.powerSaving && drawn.isNotEmpty() && moving == null && ropeFrom == null &&
             android.animation.ValueAnimator.areAnimatorsEnabled() && (preview?.let { it.vehicles && it.animateVehicles } ?: settings.networkVehicles)
         // A preview without motion shows the vehicles standing on their lines.
         val vehiclesStill = !vehiclesMove && preview?.vehicles == true && !editing && drawn.isNotEmpty()
         val vehiclesOn = vehiclesMove
         var vehicleClock by remember { mutableFloatStateOf(0f) }
+        val vehicleSpeed by rememberUpdatedState(settings.shownVehicleSpeed)
         LaunchedEffect(vehiclesOn, lifecycle) {
             if (!vehiclesOn) return@LaunchedEffect
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
@@ -372,7 +416,8 @@ fun NetworkPlan(
                     // Every second frame is enough for the slow vehicles and halves the drawing work.
                     skip = !skip
                     if (skip) continue
-                    vehicleClock += ((frame - last) / 1_000_000_000f).coerceAtMost(.25f); last = frame
+                    // Build 162: the person's speed ("Fahrzeuge im Netzplan"); the clock simply runs faster or slower.
+                    vehicleClock += ((frame - last) / 1_000_000_000f).coerceAtMost(.25f) * vehicleSpeed; last = frame
                 }
             }
         }
@@ -380,9 +425,6 @@ fun NetworkPlan(
         val tracks = remember(routesPx, pitch, look) {
             routesPx.mapValues { (_, pts) -> androidx.compose.ui.graphics.PathMeasure().apply { setPath(linePath(pts), false) } }
         }
-        val panel = dev.ambivalenton.openv.ui.theme.appCorner(28.dp)
-        val panelPad = 6.dp
-
         Box(Modifier.size(with(density) { widthPx.toDp() }, with(density) { heightPx.toDp() })
             // A quiet map sheet behind the plan: it reads as one object, like a printed network map.
             .drawBehind {
@@ -829,7 +871,9 @@ fun NetworkPlan(
                         val accent = favoriteColors(favorite.accentSeed, dark, scheme).accent
                         Canvas(Modifier.matchParentSize().testTag("network-node-birth-$id")) {
                             val r = nodePx / 2f * (1f + 1.7f * ring.value)
-                            drawCircle(accent.copy(alpha = (1f - ring.value) * .75f), r, center, style = Stroke((1f - ring.value) * 5.dp.toPx() + 1.dp.toPx()))
+                            clipPath(sheetPath) {
+                                drawCircle(accent.copy(alpha = (1f - ring.value) * .75f), r, center, style = Stroke((1f - ring.value) * 5.dp.toPx() + 1.dp.toPx()))
+                            }
                         }
                     }
                     NetworkNodeView(
@@ -841,7 +885,7 @@ fun NetworkPlan(
                         semantics = nodeSemantics(store, favorite, editing, anchorId, overrideId, overviewPins, latestActions, placed, geometry, now),
                         mark = if (settings.monochrome) StationMark.FAVORITE else look.station, paper = paper, ink = ink,
                         tile = stationLineColor[id], stationShape = look.stationShape.takeUnless { settings.monochrome },
-                        finish = finish, planInk = planInk,
+                        finish = finish, planInk = planInk, sheet = sheetPath,
                     )
                 }
             }
@@ -859,7 +903,8 @@ fun NetworkPlan(
             // their text (large system font included) and placed so that no chip covers another chip
             // or a node; lines leaving side by side used to stack their times. A dashed rim marks a
             // time without a forecast (timetable only), as the line below the plan used to say.
-            val chipNode = countdown.nodeId?.takeIf { it in placed && !editing }
+            // Build 162: "Abfahrtszeiten im Netzplan" switches the capsules off.
+            val chipNode = countdown.nodeId?.takeIf { it in placed && !editing && settings.networkTimeChips }
             if (chipNode != null) {
                 // Build 161: a chip shows only a time that has been found and still lies ahead – no placeholder while
                 // the times load, no time of a departure that has gone. Lamp, time and delay are measured on their own.
@@ -891,7 +936,7 @@ fun NetworkPlan(
                 val liveVehicle = pinnedJourney?.let { journey -> tracks[journey.edgeId]?.let { track ->
                     pinnedVehiclePlacement(journey,track,nodePx/2,vehicleWidth)?.point?.let {Rect(it,vehicleWidth*1.5f)}
                 } }
-                val nodeRects = placed.keys.mapNotNull { id -> centerOf(id)?.let { Rect(it, radiusOf(id)) } } + listOfNotNull(liveVehicle)
+                val nodeRects = placed.keys.mapNotNull { id -> centerOf(id)?.let { Rect(it, reachOf(id)) } } + listOfNotNull(liveVehicle)
                 val chipGap = with(density) { 2.dp.toPx() }
                 val centers = remember(requests, nodeRects, widthPx, heightPx, pitch) {
                     placeNetworkChips(requests, nodeRects, androidx.compose.ui.geometry.Size(widthPx, heightPx),
@@ -926,7 +971,7 @@ fun NetworkPlan(
                 }
                 val boxes = order.filter { it != moving }.mapNotNull { id ->
                     val size = texts[id] ?: return@mapNotNull null
-                    NetworkLabelBox(id, centerOf(id) ?: return@mapNotNull null, radiusOf(id),
+                    NetworkLabelBox(id, centerOf(id) ?: return@mapNotNull null, reachOf(id),
                         androidx.compose.ui.geometry.Size(size.width + 2 * pad.x + 1f, size.height + 2 * pad.y))
                 }
                 val gap = with(density) { 2.dp.toPx() }
@@ -989,7 +1034,7 @@ private fun NetworkNodeView(
     semantics: SemanticsPropertyReceiver.() -> Unit, overview: Boolean = false,
     mark: StationMark = StationMark.FAVORITE, paper: Color = Color.White, ink: Color = Color.Black, tile: Color? = null,
     stationShape: StationShape? = null,
-    finish: PlanFinish = PlanFinish.PLAIN, planInk: PlanInk? = null,
+    finish: PlanFinish = PlanFinish.PLAIN, planInk: PlanInk? = null, sheet: Path? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -1033,7 +1078,12 @@ private fun NetworkNodeView(
     Box(Modifier.offset { IntOffset((center.x - box / 2).roundToInt(), (center.y - box / 2).roundToInt()) }.size(boxDp)
         .testTag("network-node-${favorite.id}").semantics(mergeDescendants = true, properties = semantics),
         contentAlignment = Alignment.Center) {
+        // Build 162: the glow of a highlighted favourite ends at the sheet's edge.
         if (highlighted) Box(Modifier.size(with(density) { (pitch * 2.1f).toDp() })
+            .then(if (sheet != null) Modifier.drawWithContent {
+                val local = Path().apply { addPath(sheet, Offset(size.width / 2 - center.x, size.height / 2 - center.y)) }
+                clipPath(local) { this@drawWithContent.drawContent() }
+            } else Modifier)
             .background(Brush.radialGradient(listOf(colors.accent.copy(alpha = .35f), Color.Transparent)), CircleShape))
         // Feedback and the "nearby" mark follow the favourite's own shape; no circle around it.
         squish?.ring?.value?.takeIf { it in .001f..0.999f }?.let { ring ->

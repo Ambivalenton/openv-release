@@ -85,40 +85,7 @@ fun FavoriteSettingsContent(
         tr("Unter Suchen erscheinen deine Strecken als Liste statt als Netzplan, beide Richtungen in einem Rahmen. Zum Bearbeiten öffnet der Stift weiterhin den Netzplan."),
         settings.favoriteListView, { on -> onSettings { it.copy(favoriteListView = on) } }, "favorite-list-view") { on, m ->
         dev.ambivalenton.openv.ui.network.RouteListPicture(on, m) }
-    // Build 141: the size of the favourites' symbols, as the last frame.
-    FavoriteIconSizeFrame(store.favorites, settings.shownFavoriteIconScale) { scale -> onSettings { it.copy(favoriteIconScale = scale) } }
-}
-
-/**
- * Build 141 · "Größe der Favoriten-Symbole": five steps from small to very large for the network plan, the route list and
- * the overview cards. The preview (the person's own favourites) grows and shrinks with a spring while the slider moves;
- * the choice is kept when it is let go.
- */
-@Composable
-private fun FavoriteIconSizeFrame(favorites: List<Favorite>, scale: Float, onScale: (Float) -> Unit) {
-    var step by remember(scale) { mutableIntStateOf(favoriteIconScales.indexOfFirst { kotlin.math.abs(it - scale) < .01f }.takeIf { it >= 0 } ?: 2) }
-    val quiet = dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
-    val shown by androidx.compose.animation.core.animateFloatAsState(favoriteIconScales[step],
-        if (quiet) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(dampingRatio = .5f, stiffness = 420f), label = "favorite-icon-size")
-    val names = listOf(tr("Klein"), tr("Kompakt"), tr("Normal"), tr("Groß"), tr("Sehr groß"))
-    val samples = favorites.take(4).ifEmpty {
-        listOf(FavoriteIcon.HOME, FavoriteIcon.WORK, FavoriteIcon.PLACE).map { Favorite(label = tr("Beispiel"), location = Location(tr("Beispiel")), icon = it) }
-    }
-    dev.ambivalenton.openv.ui.components.SettingsCard(Modifier.testTag("favorite-icon-size")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FittedText(tr("Größe der Favoriten-Symbole"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Gilt für den Netzplan, die Streckenliste und die Karten der Übersicht."), style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically) {
-                samples.forEach { dev.ambivalenton.openv.ui.components.FavoriteBadge(it, size = 40.dp * shown, singleShape = true) }
-            }
-            Text(names[step], style = MaterialTheme.typography.labelLarge)
-            Slider(step.toFloat(), { step = it.roundToInt().coerceIn(0, favoriteIconScales.lastIndex) },
-                Modifier.testTag("favorite-icon-size-slider").semantics { stateDescription = names[step] },
-                valueRange = 0f..favoriteIconScales.lastIndex.toFloat(), steps = favoriteIconScales.size - 2,
-                onValueChangeFinished = { onScale(favoriteIconScales[step]) })
-        }
-    }
+    // Build 162: the size of the favourites' symbols moved to Netzplan-Design, next to the plan it changes.
 }
 
 /** Pop-up with every favourite (tap edits) and the button to add one; the list scrolls inside. */

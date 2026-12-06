@@ -80,6 +80,9 @@ class Build74UiTest {
 
     @Test fun holdingAFavouriteSwitchesToEditModeAndTheFavouriteFollowsTheFinger() {
         show(store(NetworkHoldAction.MOVE))
+        // Build 162: the plan keeps a margin for large favourites, so the node's centre is measured, not computed.
+        val plan0 = compose.onNodeWithTag("network-plan").fetchSemanticsNode().boundsInRoot
+        val start = compose.onNodeWithTag("network-node-f").fetchSemanticsNode().boundsInRoot.center - plan0.topLeft
         compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("network-plan").performTouchInput { down(center(GridPoint(2, 9))) }
         compose.mainClock.advanceTimeBy(1_000)
@@ -94,8 +97,9 @@ class Build74UiTest {
         // The lifted favourite is under the finger, not at its old field.
         val plan = compose.onNodeWithTag("network-plan").fetchSemanticsNode().boundsInRoot
         val lifted = compose.onNodeWithTag("network-node-f").fetchSemanticsNode().boundsInRoot.center - plan.topLeft
-        assertEquals(center(GridPoint(6, 9)).x, lifted.x, 4f)
-        assertEquals(center(GridPoint(6, 9)).y, lifted.y, 4f)
+        val expected = start + (center(GridPoint(6, 9)) - center(GridPoint(2, 9)))
+        assertEquals(expected.x, lifted.x, 4f)
+        assertEquals(expected.y, lifted.y, 4f)
         capture("hold-move-dragging")
         compose.onNodeWithTag("network-plan").performTouchInput { up() }
         compose.runOnIdle { assertEquals(listOf("edit", "move:f:6,9"), calls); assertTrue(editing) }

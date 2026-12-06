@@ -3,7 +3,6 @@
 package dev.ambivalenton.openv.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -12,12 +11,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -77,38 +72,60 @@ import dev.ambivalenton.openv.ui.theme.appCorner
  */
 @Composable fun OverviewPresentationSettings(settings: OverviewSettings, onChange: ((OverviewSettings) -> OverviewSettings) -> Unit,
     store: StoredState? = null) {
-    val view = settings.shownView
-    val calm = calmMotion()
     SettingsCard(Modifier.testTag("overview-view-frame")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StepBubbleSetting(tr("Ansicht der Übersicht"), OverviewView.entries.map { it.title }, view.ordinal,
-                { index -> onChange { it.withView(OverviewView.entries[index.coerceIn(OverviewView.entries.indices)]) } }, "overview-view",
-                description = { index -> when (OverviewView.entries[index]) {
-                    OverviewView.TEXT -> tr("Ein Satz je Ziel, wie eine Nachricht.")
-                    OverviewView.SCREEN -> tr("Alle Ziele auf einem echten Anzeigedisplay, wie am Bahnsteig.")
-                    OverviewView.CARDS -> tr("Eine Karte je Ziel mit den wichtigsten Angaben.")
-                } }, framed = false)
+            OverviewViewChooser(settings, onChange)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
-            AnimatedContent(view, Modifier.fillMaxWidth(), transitionSpec = {
-                if (calm) fadeIn(snap()) togetherWith fadeOut(snap())
-                else {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    (slideInHorizontally(spring(dampingRatio = .78f, stiffness = Spring.StiffnessMediumLow)) { if (forward) it / 3 else -it / 3 } +
-                        fadeIn(tween(180))) togetherWith
-                        (slideOutHorizontally(spring(stiffness = Spring.StiffnessMedium)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(120))) using
-                        SizeTransform(clip = false) { _, _ -> spring(dampingRatio = .8f, stiffness = Spring.StiffnessMediumLow) }
-                }
-            }, label = "overview-view-options") { shown ->
-                Column(Modifier.fillMaxWidth().testTag("overview-view-options-${shown.name}"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    when (shown) {
-                        OverviewView.TEXT -> OverviewTextOptions(settings.text) { change -> onChange { it.copy(text = change(it.text)) } }
-                        OverviewView.SCREEN -> OverviewScreenOptions(settings.screen, store) { change -> onChange { it.copy(screen = change(it.screen)) } }
-                        OverviewView.CARDS -> OverviewCardOptions(settings.card) { change -> onChange { it.copy(card = change(it.card)) } }
-                    }
-                }
+            OverviewViewOptions(settings, onChange, store)
+        }
+    }
+}
+
+/** Build 162 · the speech-bubble slider Textansicht · Bildschirmansicht · Kartenansicht on its own (the page puts it in a frame). */
+@Composable fun OverviewViewChooser(settings: OverviewSettings, onChange: ((OverviewSettings) -> OverviewSettings) -> Unit) {
+    StepBubbleSetting(tr("Ansicht der Übersicht"), OverviewView.entries.map { it.title }, settings.shownView.ordinal,
+        { index -> onChange { it.withView(OverviewView.entries[index.coerceIn(OverviewView.entries.indices)]) } }, "overview-view",
+        description = { index -> when (OverviewView.entries[index]) {
+            OverviewView.TEXT -> tr("Ein Satz je Ziel, wie eine Nachricht.")
+            OverviewView.SCREEN -> tr("Alle Ziele auf einem echten Anzeigedisplay, wie am Bahnsteig.")
+            OverviewView.CARDS -> tr("Eine Karte je Ziel mit den wichtigsten Angaben.")
+        } }, framed = false)
+}
+
+/** Build 162 · the options of the chosen view; they slide in from the side the view was chosen on. */
+@Composable fun OverviewViewOptions(settings: OverviewSettings, onChange: ((OverviewSettings) -> OverviewSettings) -> Unit,
+    store: StoredState? = null) {
+    val calm = calmMotion()
+    AnimatedContent(settings.shownView, Modifier.fillMaxWidth(), transitionSpec = {
+        if (calm) fadeIn(snap()) togetherWith fadeOut(snap())
+        else {
+            val forward = targetState.ordinal > initialState.ordinal
+            (slideInHorizontally(spring(dampingRatio = .78f, stiffness = Spring.StiffnessMediumLow)) { if (forward) it / 3 else -it / 3 } +
+                fadeIn(tween(180))) togetherWith
+                (slideOutHorizontally(spring(stiffness = Spring.StiffnessMedium)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(120))) using
+                SizeTransform(clip = false) { _, _ -> spring(dampingRatio = .8f, stiffness = Spring.StiffnessMediumLow) }
+        }
+    }, label = "overview-view-options") { shown ->
+        Column(Modifier.fillMaxWidth().testTag("overview-view-options-${shown.name}"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            when (shown) {
+                OverviewView.TEXT -> OverviewTextOptions(settings.text) { change -> onChange { it.copy(text = change(it.text)) } }
+                OverviewView.SCREEN -> OverviewScreenOptions(settings.screen, store) { change -> onChange { it.copy(screen = change(it.screen)) } }
+                OverviewView.CARDS -> OverviewCardOptions(settings.card) { change -> onChange { it.copy(card = change(it.card)) } }
             }
         }
     }
+}
+
+/** Build 162 · what the chosen view looks like, in a few words (the summary of its folded section). */
+internal fun overviewViewSummary(settings: OverviewSettings): String = when (settings.shownView) {
+    OverviewView.TEXT -> listOf(appFonts.firstOrNull { it.id == settings.text.fontId }?.name ?: tr("App-Schrift"),
+        listOf(tr("Klein"), tr("Normal"), tr("Groß"), tr("Sehr groß"))[settings.text.size.coerceIn(0, 3)],
+        settings.text.highlight.title, if (settings.text.centered) tr("Zentriert") else tr("Linksbündig")).joinToString(" · ")
+    OverviewView.SCREEN -> listOfNotNull(settings.screen.shownDesign.title,
+        listOf(tr("Normal"), tr("Groß"), tr("Sehr groß"))[settings.screen.size.coerceIn(0, 2)],
+        tr("Laufschrift").takeIf { settings.screen.ticker }).joinToString(" · ")
+    OverviewView.CARDS -> listOfNotNull(settings.card.layout.title, tr("Farben der Favoriten").takeIf { settings.card.colored },
+        tr("Symbol des Favoriten").takeIf { settings.card.icon }).joinToString(" · ")
 }
 
 /** A small heading inside the frame. */
@@ -321,14 +338,24 @@ internal fun overviewDetails(): List<OverviewDetail> = listOf(
  * presets set several at once, and a counter tells how many are on. The weather's privacy note stays at its pill.
  */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun OverviewDetailChooser(settings: OverviewSettings, onChange: ((OverviewSettings) -> OverviewSettings) -> Unit) {
+@Composable internal fun OverviewDetailChooser(settings: OverviewSettings, framed: Boolean = true, expanded: Boolean = true,
+    onChange: ((OverviewSettings) -> OverviewSettings) -> Unit) {
     val calm = calmMotion()
     val details = remember { overviewDetails() }
     val on = details.count { it.get(settings) }
-    SettingsCard(Modifier.testTag("overview-details-frame")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Angaben in der Übersicht"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+    val presets = listOf(SentencePreset.COMPACT to tr("Knapp"), SentencePreset.EVERYDAY to tr("Alltag"), SentencePreset.DETAILED to tr("Ausführlich"))
+    val preset = settings.sentencePreset()
+    val chosen = presets.indexOfFirst { it.first == preset }.takeIf { it >= 0 }
+    val frame: @Composable (@Composable () -> Unit) -> Unit = if (framed) { inner -> SettingsCard(Modifier.testTag("overview-details-frame")) { inner() } }
+        else { inner -> Box(Modifier.fillMaxWidth().testTag("overview-details-frame")) { inner() } }
+    frame {
+        Column(Modifier.padding(if (framed) 14.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (framed) tr("Angaben in der Übersicht") else tr("Schnellwahl"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                // Build 162: "Eigene Auswahl" fades in beside the counter instead of pushing the pills down.
+                val own by animateFloatAsState(if (chosen == null) 1f else 0f, if (calm) snap() else tween(160), label = "overview-details-own")
+                if (own > .01f) Text(tr("Eigene Auswahl"), Modifier.graphicsLayer { alpha = own }.testTag("overview-details-own"),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 // The counter rolls like a number wheel.
                 AnimatedContent(on, transitionSpec = {
                     if (calm) fadeIn(snap()) togetherWith fadeOut(snap())
@@ -339,22 +366,28 @@ internal fun overviewDetails(): List<OverviewDetail> = listOf(
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            val presets = listOf(SentencePreset.COMPACT to tr("Knapp"), SentencePreset.EVERYDAY to tr("Alltag"), SentencePreset.DETAILED to tr("Ausführlich"))
-            val preset = settings.sentencePreset()
-            PresetTrack(presets.indexOfFirst { it.first == preset }.takeIf { it >= 0 }, presets.map { it.second }, calm,
+            PresetTrack(chosen, presets.map { it.second }, calm,
                 { "overview-details-preset-${presets[it].first.name}" }) { i -> onChange { it.withSentencePreset(presets[i].first) } }
-            details.groupBy { it.group }.forEach { (group, items) ->
-                Text(group, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items.forEach { detail -> DetailPill(detail, detail.get(settings), calm) { v -> onChange { detail.set(it, v) } } }
+            // Build 162: on the design page the single pills fold away below the quick choice.
+            CalmVisibility(expanded, enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(
+                spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow), expandFrom = Alignment.Top),
+                exit = fadeOut(tween(120)) + androidx.compose.animation.shrinkVertically(spring(stiffness = Spring.StiffnessMedium), shrinkTowards = Alignment.Top),
+                label = "overview-detail-pills") {
+                Column(Modifier.fillMaxWidth().testTag("overview-detail-pills"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    details.groupBy { it.group }.forEach { (group, items) ->
+                        Text(group, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items.forEach { detail -> DetailPill(detail, detail.get(settings), calm) { v -> onChange { detail.set(it, v) } } }
+                        }
+                    }
+                    CalmVisibility(settings.showWeather,
+                        enter = fadeIn() + androidx.compose.animation.expandVertically(),
+                        exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
+                        Text(tr("Zeigt das Wetter am Ziel. Dafür erhält Open-Meteo den Zielort. Ohne Wetterdaten bleibt die Verbindung sichtbar."),
+                            Modifier.testTag("weather-privacy-note"), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-            }
-            CalmVisibility(settings.showWeather,
-                enter = fadeIn() + androidx.compose.animation.expandVertically(),
-                exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
-                Text(tr("Zeigt das Wetter am Ziel. Dafür erhält Open-Meteo den Zielort. Ohne Wetterdaten bleibt die Verbindung sichtbar."),
-                    Modifier.testTag("weather-privacy-note"), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -362,7 +395,7 @@ internal fun overviewDetails(): List<OverviewDetail> = listOf(
 
 /**
  * Build 161 · the three starting points (Knapp · Alltag · Ausführlich) as one track with a pill that springs to the one
- * chosen. When the details no longer match a starting point, the pill lets go and "Eigene Auswahl" says so.
+ * chosen. When the details no longer match a starting point, the pill lets go (build 162: "Eigene Auswahl" stands beside the counter).
  */
 @Composable private fun PresetTrack(selected: Int?, names: List<String>, calm: Boolean, tag: (Int) -> String, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -394,11 +427,6 @@ internal fun overviewDetails(): List<OverviewDetail> = listOf(
                 }
             }
         }
-        CalmVisibility(selected == null, enter = fadeIn() + androidx.compose.animation.expandVertically(),
-            exit = fadeOut() + androidx.compose.animation.shrinkVertically()) {
-            Text(tr("Eigene Auswahl"), Modifier.padding(start = 12.dp).testTag("overview-details-own"),
-                style = MaterialTheme.typography.labelMedium, color = colors.primary)
-        }
     }
 }
 
@@ -423,14 +451,12 @@ internal fun overviewDetails(): List<OverviewDetail> = listOf(
         shape = RoundedCornerShape(50), color = fill, contentColor = ink, border = BorderStroke(1.dp, rim)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AnimatedVisibility(checked, enter = if (calm) fadeIn(snap()) else scaleIn(spring(dampingRatio = .45f, stiffness = Spring.StiffnessMedium)) +
-                expandHorizontally(spring(stiffness = Spring.StiffnessMedium)) + fadeIn(),
-                exit = if (calm) fadeOut(snap()) else scaleOut() + shrinkHorizontally() + fadeOut()) {
-                AppIcon(R.drawable.ic_check, null, Modifier.size(18.dp))
-            }
-            AnimatedVisibility(!checked, enter = if (calm) fadeIn(snap()) else fadeIn() + expandHorizontally(),
-                exit = if (calm) fadeOut(snap()) else fadeOut() + shrinkHorizontally()) {
-                AppIcon(detail.icon, null, Modifier.size(18.dp))
+            // Build 162: symbol and tick swap in one fixed place, so the pill keeps its width and no pill moves.
+            val tick by animateFloatAsState(if (checked) 1f else 0f,
+                if (calm) snap() else spring(dampingRatio = .45f, stiffness = Spring.StiffnessMedium), label = "detail-tick")
+            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                if (tick < .99f) AppIcon(detail.icon, null, Modifier.size(18.dp).graphicsLayer { alpha = 1f - tick; scaleX = 1f - .4f * tick; scaleY = 1f - .4f * tick })
+                if (tick > .01f) AppIcon(R.drawable.ic_check, null, Modifier.size(18.dp).graphicsLayer { alpha = tick.coerceIn(0f, 1f); scaleX = tick; scaleY = tick })
             }
             Text(detail.label, style = MaterialTheme.typography.labelLarge)
         }

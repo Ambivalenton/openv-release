@@ -19,14 +19,17 @@ import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.rendering.*
 import dev.ambivalenton.openv.ui.theme.clipDesignPreview
+import dev.ambivalenton.openv.ui.theme.designPreviewShape
 
 /** Name-only previews are drawn by the actual board renderer, without requesting departures. */
 fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: BoardDesign): BoardPresentation {
     val options=state.settings.board.copy(design=design,forceMaterialInApp=false)
     val base=boardPresentation(state.copy(stopColors=emptyMap(),settings=state.settings.copy(board=options)),scheme)
     val stop=Location("preview")
+    val clock=previewClock()
     return base.copy(title="",caption="",emptyMessage="",isDesignPreview=true,
-        rows=listOf(Departure("design-preview",stop,"",LineType.BUS,design.title,0,0,DelayInfo())))
+        // Build 162: a believable time (the next full ten minutes) instead of the epoch's 01:00.
+        rows=listOf(Departure("design-preview",stop,"",LineType.BUS,design.title,clock,clock,DelayInfo())))
 }
 
 @Composable fun BoardDesignStrip(state: StoredState,design: BoardDesign,modifier: Modifier=Modifier) {
@@ -34,8 +37,9 @@ fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: Boa
     val model=designPreviewPresentation(state,scheme,design)
     BoxWithConstraints(modifier.fillMaxWidth().clipDesignPreview()) {
         val height=64f*scale.coerceIn(1f,1.4f)
-        // The Compose container supplies the complete theme shape; do not bake a second radius into the bitmap.
-        val bitmap=remember(model,maxWidth,scale) {BoardRenderer.render(model,maxWidth.value,height,scale,clipCorners=false)}
+        // The Compose container supplies the theme shape; build 162: the screen's black border follows the same corners.
+        val corner=boardScreenCorner(designPreviewShape())
+        val bitmap=remember(model,maxWidth,scale,corner) {BoardRenderer.render(model,maxWidth.value,height,scale,clipCorners=false,corner=corner)}
         Image(bitmap.asImageBitmap(),design.title,Modifier.fillMaxWidth().height(height.dp),contentScale=ContentScale.FillBounds)
     }
 }
@@ -47,7 +51,13 @@ fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: Boa
     val paletteOrigin=remember {PaletteMorphOrigin()}
     DesignPickerWindow(tr("Anzeigetafel-Design wählen"),"board-design-picker",onDismiss,palette!=null,
         if(update==null||normalizedBoardDesign(state.settings.board.design).followsAppTheme) null else ({palette=state.settings.board.design}),paletteOrigin) {
-            if(footer!=null) item(key="display-options") {footer()}
+            if(footer!=null) {
+                item(key="display-options") {footer()}
+                // Build 162: the options stand in their own frame; the designs follow under their own heading.
+                item(key="board-design-heading") {
+                    FittedText(tr("Anzeigetafel-Design"),Modifier.padding(top=6.dp).semantics {heading()},style=MaterialTheme.typography.titleMedium)
+                }
+            }
             items(if(state.settings.quietMode) quietBoardDesigns else visibleBoardDesigns,key={it.name}) {design ->
                 val selected=normalizedBoardDesign(state.settings.board.design)==design
                 Surface(Modifier.fillMaxWidth().testTag("board-design-${design.name}").selectable(
@@ -63,3 +73,6 @@ fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: Boa
     }
     palette?.let {design->if(update!=null) BoardPaletteDialog(state,design,{palette=null},update,paletteOrigin)}
 }
+
+/** Build 162 · the time the design previews show: the next full ten minutes (changes at most every ten minutes). */
+internal fun previewClock(now: Long = System.currentTimeMillis()): Long = (now / 600_000 + 1) * 600_000

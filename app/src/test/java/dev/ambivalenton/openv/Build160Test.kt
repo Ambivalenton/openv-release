@@ -158,8 +158,10 @@ class Build160BoardTest {
 
     @Test fun theScreenIsShownUnlessTheBoardIsPartOfTheApp() {
         assertTrue(model(BoardDesign.DB).physicalScreen)
+        // Build 162: "Standard Material Design erzwingen" is gone; an older stored choice no longer replaces the design.
         val forced = AppSettings(board = BoardSettings(design = BoardDesign.DB, forceMaterialInApp = true))
-        assertFalse("Material in the app stays part of the app", model(BoardDesign.DB, settings = forced).physicalScreen)
+        assertTrue("an old forced Material is ignored", model(BoardDesign.DB, settings = forced).physicalScreen)
+        assertEquals(BoardDesign.DB, model(BoardDesign.DB, settings = forced).design)
         val contrast = AppSettings(board = BoardSettings(design = BoardDesign.DB), readability = AppReadability(contrast = AppContrast.HIGH))
         assertFalse("high contrast keeps the plain picture", model(BoardDesign.DB, settings = contrast).physicalScreen)
         // The glass changes the picture, never the clipped corners.

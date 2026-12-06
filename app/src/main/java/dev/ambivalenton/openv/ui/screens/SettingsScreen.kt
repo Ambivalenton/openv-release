@@ -85,8 +85,11 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         navigation.anchor = null
                     }
                 }
+                // Build 162: the overview design page keeps its preview on a fixed stage and scrolls only its options.
+                if (destination == SettingsPage.SENTENCES) OverviewDesignSettings(ui.store,overview,onOverviewRefresh,vm::settings,
+                    Modifier.fillMaxSize().padding(bottom = LocalNavigationClearance.current).testTag("settings-page-${destination.name}"))
                 // The floating pill is outside the scroll viewport so it cannot cover a focused control.
-                Column(Modifier.fillMaxSize().padding(bottom = LocalNavigationClearance.current)
+                else Column(Modifier.fillMaxSize().padding(bottom = LocalNavigationClearance.current)
                     .testTag("settings-page-${destination.name}").verticalScroll(pageScroll).padding(20.dp),
                     // Build 147: the design page holds many large frames; more air between them keeps each one apart.
                     verticalArrangement=Arrangement.spacedBy(if(destination==SettingsPage.DESIGN) 30.dp else 14.dp)) {
@@ -130,7 +133,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             AppAppearanceSettings(settings,vm::settings)
                             BoardDesignSelector(ui.store) {boardPicker=true}
                             TimelineDesignSettings(ui.store,vm)
-                            dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,vm::settings)
+                            dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,update=vm::settings)
                             // The overview design gets its framed preview like the others.
                             OverviewDesignSelector(ui.store,overview) {navigation.open(SettingsPage.SENTENCES)}
                             val wallpaperFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
@@ -157,13 +160,11 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         }
                         SettingsPage.APP_LOGO -> AppLogoSettings(onChange=vm::changeAppLogo)
                         SettingsPage.APP_THEME -> AppAppearanceSettings(settings,vm::settings)
-                        SettingsPage.BOARD -> BoardDesignSettings(ui.store,vm,
-                            beforeProducts={TextButton(vm::updateWidgets) {Text(tr("Anzeigetafel aktualisieren"))}},
-                            extraSwitches={BoardLocationControls(settings, vm::settings)})
-                        SettingsPage.SENTENCES -> OverviewDesignSettings(ui.store,overview,onOverviewRefresh,vm::settings)
+                        SettingsPage.BOARD -> BoardDesignSettings(ui.store,vm)
+                        SettingsPage.SENTENCES -> Unit // Drawn above, outside the scrolling column.
                         SettingsPage.TYPOGRAPHY -> ReadabilitySettings(settings,vm::settings)
                         SettingsPage.TIMELINE -> TimelineDesignSettings(ui.store,vm)
-                        SettingsPage.NETWORK_PLAN -> dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,vm::settings)
+                        SettingsPage.NETWORK_PLAN -> dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,options=true,update=vm::settings)
                         SettingsPage.WIDGET -> Unit // Legacy destinations redirect to Design.
                         SettingsPage.FAVORITES -> FavoriteSettingsContent(ui.store,
                             onAdd={editFavorite=null;favoriteEditor=true},onEdit={editFavorite=it;favoriteEditor=true},
@@ -208,7 +209,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     if(glossary) GlossarySheet {glossary=false}
     if(secretDesign) SecretDesignDialog(settings,vm::settings,onRandomOff={dev.ambivalenton.openv.ui.theme.SessionAppearance.clearRandom()}) {secretDesign=false}
     if(boardPicker) BoardDesignPicker(ui.store,{design->vm.settings {it.copy(board=it.board.copy(design=design))}},{boardPicker=false},
-        update=vm::settings,footer={BoardOptionsDisclosure(ui.store,vm)})
+        update=vm::settings,footer={BoardOptionsFrame(ui.store,vm::settings)})
     if(vibecoded) VibecodedEasterEggDialog {vibecoded=false}
     legalDocument?.let {document->LegalDocumentSheet(document) {legalDocument=null}}
     if(favoriteEditor) dev.ambivalenton.openv.ui.dialogs.FavoriteEditDialog(editFavorite,

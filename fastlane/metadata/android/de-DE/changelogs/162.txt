@@ -1,0 +1,5 @@
+• Netzplan: große Favoriten bleiben im Rahmen, Uhrzeitkapseln liegen um sie herum.
+• Tafel und Netzplan: Optionen in einem Rahmen über den Designs, mit neuen Schiebereglern für Wechsel und Fahrzeugtempo.
+• Übersicht-Design springt nicht mehr: feste Vorschau, aufklappbare Bereiche.
+• Bildschirmansicht zeigt alle gewählten Angaben mit Symbolen und Pfeilen.
+• Displayrand passt zur Rahmenecke, Schlagschatten gleichmäßig.
