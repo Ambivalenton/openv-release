@@ -127,7 +127,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                 if(entry!=null){
                     when(settings.shownView){
                         OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
-                        OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},Modifier.testTag("overview-preview-screen"))
+                        OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},modifier=Modifier.testTag("overview-preview-screen"))
                         OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
                     }
                     entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}

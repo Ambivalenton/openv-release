@@ -249,10 +249,16 @@ fun BoardPresentation.fittedHeight(width: Float, fontScale: Float): Float {
     val count = rows.size.coerceAtLeast(1)
     val compact = 2 * 6f + 22f + (if (caption.isBlank()) 0f else 12f) + FIT_ROW_HEIGHT * count + .5f
     if (width >= 220 && compact <= 220 && rows.none { it.journey != null } && noteLines <= 0) return compact
+    // Build 164: a board under 180 dp takes the tighter rows; it is measured in that form, so it ends with its last row
+    // (it was raised to 220 dp before, which left an empty band under one or two rows).
+    val tight = layout(width, 179f, fontScale)
+    val small = tight.padding * 2 + tight.header + tight.footer + tight.rowHeight * count + 1f
+    val singleLine = width >= 220 && rows.none { it.journey != null } && noteLines <= 0 && !journeyRows
+    if (small < 180f && !singleLine && layout(width, small, fontScale).rows >= count) return small
     val probe = layout(width, 2_000f, fontScale)
     var height = probe.padding * 2 + probe.header + probe.footer + probe.rowHeight * count + 1f
-    // A board up to 220 dp would take the compact form; the full rows then keep a little more room.
-    if (width >= 220 && height <= 220) height = 220.5f
+    // A board up to 220 dp would take the single-line form; the full rows then keep a little more room.
+    if (singleLine && height <= 220) height = 220.5f
     while (layout(width, height, fontScale).rows < count && height < 4_000f) height += probe.rowHeight / 2
     return height
 }

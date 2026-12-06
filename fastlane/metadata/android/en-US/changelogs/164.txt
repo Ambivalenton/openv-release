@@ -1,0 +1,4 @@
+• Calm overview: background checks no longer move anything; only new connections change the display. The last state returns at once on start.
+• Screen view without empty space, shorter heading without running text.
+• Network plan vehicles: slower fastest and slowest steps.
+• Departure board designs grouped by kind.

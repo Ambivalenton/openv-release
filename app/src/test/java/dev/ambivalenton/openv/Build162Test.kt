@@ -92,7 +92,8 @@ class Build162RulesTest {
         assertEquals(30f, offDotValueAt(36f + 300f * .42f, 22f, 36f, 336f, 10f..60f, stops, hasOff = true))
         assertEquals(60f, offDotValueAt(900f, 22f, 36f, 336f, 10f..60f, stops, hasOff = true))
         // Without stops the value follows the finger.
-        assertEquals(.3f + .5f * 2.2f, offDotValueAt(186f, 22f, 36f, 336f, NETWORK_VEHICLE_SPEEDS, null, hasOff = true)!!, 1e-4f)
+        assertEquals(NETWORK_VEHICLE_SPEEDS.start + .5f * (NETWORK_VEHICLE_SPEEDS.endInclusive - NETWORK_VEHICLE_SPEEDS.start),
+            offDotValueAt(186f, 22f, 36f, 336f, NETWORK_VEHICLE_SPEEDS, null, hasOff = true)!!, 1e-4f)
         // Without a dot the left end is the smallest value, never "off".
         assertEquals(0f, offDotValueAt(0f, 0f, 8f, 308f, 0f..4f, listOf(0f, 1f, 2f, 3f, 4f), hasOff = false))
     }
@@ -324,8 +325,8 @@ class Build162UiTest {
             } } }
         }
         compose.onNodeWithTag("network-options").assertIsDisplayed()
-        compose.onNodeWithTag("network-vehicle-speed-control").performSemanticsAction(SemanticsActions.SetProgress) { it(1.8f) }
-        compose.runOnIdle { assertTrue(settings.networkVehicles); assertEquals(1.8f, settings.networkVehicleSpeed, 1e-4f) }
+        compose.onNodeWithTag("network-vehicle-speed-control").performSemanticsAction(SemanticsActions.SetProgress) { it(1.4f) }
+        compose.runOnIdle { assertTrue(settings.networkVehicles); assertEquals(1.4f, settings.networkVehicleSpeed, 1e-4f) }
         compose.onNodeWithTag("network-time-chips").performScrollTo().performClick()
         compose.runOnIdle { assertFalse(settings.networkTimeChips) }
         compose.onNodeWithTag("favorite-icon-size-control").performScrollTo()
@@ -334,7 +335,7 @@ class Build162UiTest {
         // Off keeps the chosen pace for later.
         compose.onNodeWithTag("network-vehicle-speed-control").performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
-        compose.runOnIdle { assertFalse(settings.networkVehicles); assertEquals(1.8f, settings.networkVehicleSpeed, 1e-4f) }
+        compose.runOnIdle { assertFalse(settings.networkVehicles); assertEquals(1.4f, settings.networkVehicleSpeed, 1e-4f) }
     }
 
     @Test fun theOverviewPageStaysStillWhileItsPreviewChanges() {

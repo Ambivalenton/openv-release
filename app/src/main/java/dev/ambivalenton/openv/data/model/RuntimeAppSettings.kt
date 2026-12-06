@@ -109,7 +109,8 @@ data class AppSettings(
 )
 
 /** Build 162 · the range of the vehicles' speed in the network plan (slow … fast). */
-val NETWORK_VEHICLE_SPEEDS = .3f..2.5f
+/** Build 164: the fastest step is slower and the slowest step slower still than in build 162 (.3–2.5). */
+val NETWORK_VEHICLE_SPEEDS = .12f..1.6f
 /** The vehicles' speed in use, kept within its range. */
 val AppSettings.shownVehicleSpeed get() = networkVehicleSpeed.takeIf { it.isFinite() }?.coerceIn(NETWORK_VEHICLE_SPEEDS) ?: 1f
 

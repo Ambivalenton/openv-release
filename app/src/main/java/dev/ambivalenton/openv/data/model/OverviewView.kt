@@ -91,11 +91,12 @@ val OVERVIEW_SCREEN_SIZES = listOf(1f, 1.15f, 1.3f)
 
 /**
  * Build 161 · the display types the screen view offers: real displays that show lines of text. Split-flap modules,
- * nixie tubes, roller blinds and paper show only fixed or short contents and are left out.
+ * nixie tubes, roller blinds and paper show only fixed or short contents and are left out. Build 164: in the order of the
+ * board designs' groups.
  */
-val OVERVIEW_SCREENS = listOf(BoardDesign.DOT_MATRIX, BoardDesign.RGB_LED, BoardDesign.LAMP_MATRIX, BoardDesign.FLIP_DOT,
+val OVERVIEW_SCREENS = inBoardDesignOrder(listOf(BoardDesign.DOT_MATRIX, BoardDesign.RGB_LED, BoardDesign.LAMP_MATRIX, BoardDesign.FLIP_DOT,
     BoardDesign.VFD, BoardDesign.PLASMA, BoardDesign.RETRO_LCD, BoardDesign.SIXTEEN_SEGMENT, BoardDesign.TELETEXT,
-    BoardDesign.DOS, BoardDesign.MATERIAL)
+    BoardDesign.DOS, BoardDesign.MATERIAL))
 
 /** Build 161 · settings of the card view. */
 @Serializable

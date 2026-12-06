@@ -1,0 +1,4 @@
+• Übersicht ruhig: Hintergrund-Prüfungen bewegen nichts mehr, nur neue Verbindungen ändern die Anzeige. Beim Start kommt der letzte Stand sofort.
+• Bildschirmansicht ohne leeren Raum, kürzere Überschrift ohne Laufschrift.
+• Fahrzeuge im Netzplan: langsamere schnellste und langsamste Stufe.
+• Anzeigetafel-Designs nach Bauart gruppiert.

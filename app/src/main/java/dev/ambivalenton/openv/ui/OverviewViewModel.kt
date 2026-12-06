@@ -42,8 +42,8 @@ data class OverviewEntry(
 
 /** Build 158: a saved overview is shown again at the start only if the device is still this close to it. */
 const val OVERVIEW_RESTORE_METERS = 300.0
-/** ... and its last known position is at most this old. */
-const val OVERVIEW_RESTORE_FIX_MILLIS = 15 * 60_000L
+/** ... and its last known position is at most this old (build 164: an hour; the rows stay dimmed until confirmed). */
+const val OVERVIEW_RESTORE_FIX_MILLIS = 60 * 60_000L
 /** A stand-in from a live answer of this process counts as confirmed while it is this young. */
 const val OVERVIEW_CONFIRMED_MILLIS = 5 * 60_000L
 

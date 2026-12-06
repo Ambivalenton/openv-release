@@ -4,7 +4,7 @@ package dev.ambivalenton.openv.data.model
 import kotlinx.serialization.Serializable
 
 val quietAppThemes=listOf(AppTheme.CLASSIC_LIGHT,AppTheme.CLASSIC_DARK,AppTheme.AMOLED_BLACK)
-val quietBoardDesigns=listOf(BoardDesign.APP_INTEGRATED,BoardDesign.APP_THEME,BoardDesign.RETRO_LCD,BoardDesign.E_PAPER,BoardDesign.PLAIN,BoardDesign.MATERIAL)
+val quietBoardDesigns=inBoardDesignOrder(listOf(BoardDesign.APP_INTEGRATED,BoardDesign.APP_THEME,BoardDesign.RETRO_LCD,BoardDesign.E_PAPER,BoardDesign.PLAIN,BoardDesign.MATERIAL))
 val quietTimelineThemes=listOf(TimelineTheme.MONOCHROME,TimelineTheme.MINIMAL,TimelineTheme.ORIGINAL,TimelineTheme.APP_THEME)
 
 /** Appearance only: switching modes never changes routes, location consent, favourites or alerts. */

@@ -128,10 +128,10 @@ internal fun networkPreviewCountdown(now: ZonedDateTime): NetworkCountdown {
 /** Words for the vehicles' speed (build 162); the slider itself moves freely. */
 internal fun vehicleSpeedName(speed: Float?): String = when {
     speed == null -> tr("Aus")
-    speed < .55f -> tr("Gemächlich")
-    speed < .85f -> tr("Ruhig")
-    speed < 1.2f -> tr("Normal")
-    speed < 1.7f -> tr("Zügig")
+    speed < .3f -> tr("Gemächlich")
+    speed < .7f -> tr("Ruhig")
+    speed < 1.15f -> tr("Normal")
+    speed < 1.4f -> tr("Zügig")
     else -> tr("Schnell")
 }
 

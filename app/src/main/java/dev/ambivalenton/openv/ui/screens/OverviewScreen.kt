@@ -146,8 +146,11 @@ fun OverviewScreen(
         if(canRecord && !headerRecorded) editorialContentForText(header)?.let {entry->headerRecorded=true;onTextShown(entry,header)}
     }
     if(chronicle) EditorialHistorySheet(textHistory,editorialContentForText(header)?.kind) {chronicle=false}
-    val introVisible = remember { MutableTransitionState(showHeader || ui.loading) }
-    introVisible.targetState = showHeader || ui.loading
+    // Build 164: a check in the background, while connections are on screen, shows nothing (no loading line that pushes
+    // the rows down and pulls them up again); only an overview with nothing to show yet says that it is searching.
+    val searching = overviewSearching(ui)
+    val introVisible = remember { MutableTransitionState(showHeader || searching) }
+    introVisible.targetState = showHeader || searching
     val uri = LocalUriHandler.current
     val rowKeys=overviewRowKeys(ui.entries)
     // Build 141: the sentence each favourite showed last, so its capsules sweep in only when it changed.
@@ -229,7 +232,7 @@ fun OverviewScreen(
                                     onOpenHistory={chronicle=true},
                                 )
                             }
-                        OverviewDottedDivider(isLoading = ui.loading)
+                        OverviewDottedDivider(isLoading = searching)
                     }
                 }
             }
@@ -238,7 +241,7 @@ fun OverviewScreen(
         // Build 161: "Bildschirmansicht" – all connections as rows of one display.
         if (settings.shownView == OverviewView.SCREEN && store != null) {
             item(key = "overview-screen") {
-                OverviewScreenBoard(store, ui.entries, settings.screen, onOpenConnection,
+                OverviewScreenBoard(store, ui.entries, settings.screen, onOpenConnection, searching = searching || !ui.ready,
                     Modifier.then(if (firstReadyIndex >= 0) Modifier.tutorialTarget("overview-connection") else Modifier))
             }
             return
@@ -377,7 +380,7 @@ fun OverviewScreen(
                 else ErrorPanel(error, onRefresh)
             }
         }
-        if (pinnedState?.session != null && ui.loading) item(key="overview-loading") {
+        if (pinnedState?.session != null && searching) item(key="overview-loading") {
             OverviewDottedDivider(Modifier.testTag("overview-loading"),isLoading=true)
         }
         if (showJourneys) journeysBlock()

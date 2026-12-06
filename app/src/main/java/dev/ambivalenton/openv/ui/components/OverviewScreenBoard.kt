@@ -162,6 +162,24 @@ internal fun overviewScreenNotes(entry: OverviewEntry, settings: OverviewSetting
     return OverviewScreenNotes(noteLines, spoken.filter { it.isNotBlank() }.joinToString(", "))
 }
 
+/**
+ * Build 164 · the overview has nothing to show yet and is looking for it. A check in the background while connections
+ * are on screen is not "searching": it changes the screen only when its answer differs (pure, unit-tested).
+ */
+internal fun overviewSearching(ui: dev.ambivalenton.openv.ui.OverviewUiState): Boolean = ui.loading && ui.entries.none { it.trip != null }
+
+/**
+ * Build 164 · the display's heading: the start without the parts the person knows anyway (the place named again after a
+ * comma, the address after the stop), so it fits the line and needs no running text (pure, unit-tested).
+ */
+internal fun overviewScreenTitle(start: dev.ambivalenton.openv.data.model.Location): String {
+    val name = start.name.trim()
+    val city = start.city?.trim()?.takeIf { it.isNotBlank() }
+    val parts = name.split(", ").map { it.trim() }.filter { it.isNotBlank() }
+    val kept = parts.filterNot { city != null && it.equals(city, ignoreCase = true) }.ifEmpty { parts }
+    return kept.firstOrNull() ?: name
+}
+
 /** Build 161 · the entries that have a row on the display, in the order of [overviewScreenRows]. */
 internal fun overviewScreenEntries(entries: List<OverviewEntry>): List<OverviewEntry> =
     entries.filter { it.trip?.segments?.isNotEmpty() == true }
@@ -175,7 +193,7 @@ internal fun overviewScreenEntries(entries: List<OverviewEntry>): List<OverviewE
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun OverviewScreenBoard(state: StoredState, entries: List<OverviewEntry>, style: OverviewScreenStyle, onOpen: (OverviewEntry) -> Unit,
-    modifier: Modifier = Modifier) {
+    searching: Boolean = entries.any { it.loading && it.trip == null }, modifier: Modifier = Modifier) {
     val clock = rememberWallClock()
     val context = LocalContext.current
     val board = state.settings.board.copy(design = style.shownDesign)
@@ -188,8 +206,7 @@ internal fun OverviewScreenBoard(state: StoredState, entries: List<OverviewEntry
     val rows = remember(shown, details) { overviewScreenRows(shown, details) }
     // Build 162: every chosen detail of the text view is on the display, in detail lines under each row.
     val notes = remember(shown, details) { shown.map { overviewScreenNotes(it, details) } }
-    val title = shown.firstNotNullOfOrNull { it.trip?.segments?.firstOrNull()?.origin?.name } ?: tr("Übersicht")
-    val searching = entries.any { it.loading && it.trip == null }
+    val title = shown.firstNotNullOfOrNull { it.trip?.segments?.firstOrNull()?.origin }?.let(::overviewScreenTitle) ?: tr("Übersicht")
     // A destination still being looked up gets no row (and no time) yet. Build 162: no caption under the rows
     // (the former caption said nothing), so the display ends with its last row.
     val model = base.copy(title = title, rows = rows, fitRows = true, caption = "",

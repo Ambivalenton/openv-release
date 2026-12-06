@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.2] (164) · 2026-12-06
+
+- Übersicht ruhig beim Wechseln und Starten: Prüft die App im Hintergrund nach, während Verbindungen angezeigt werden, erscheint keine Ladelinie mehr. Bisher schob die gepunktete Linie bei jedem Tab-Wechsel und jeder minütlichen Prüfung das Display nach unten und zog es danach wieder hoch. Sie zeigt sich nur noch, wenn die Übersicht noch nichts anzeigen kann. Die Bildschirmansicht meldet dann „Verbindungen werden gesucht …“ statt „Keine Verbindung gefunden“.
+- Schneller Start: Der zuletzt gezeigte Stand kommt bis zu drei Stunden lang sofort wieder (vorher 30 Minuten). Abgefahrene Verbindungen ersetzt die nächste gespeicherte. Der zuletzt bekannte Standort darf dafür bis zu einer Stunde alt sein (vorher 15 Minuten). Bis eine aktuelle Antwort sie bestätigt, bleiben die Zeilen wie bisher gedämpft.
+- Bildschirmansicht ohne leeren Raum: Das Display ist genau so hoch wie seine Zeilen und Angaben. Vorher wurde es auf mindestens 220 dp aufgefüllt. Die Überschrift nennt nur die Haltestelle ohne nachgestellte Adresse oder doppelten Ortsnamen, damit sie ohne Laufschrift in die Zeile passt.
+- Fahrzeuge im Netzplan: Die schnellste Stufe ist langsamer (1,6-fach statt 2,5-fach), die langsamste noch langsamer (0,12-fach statt 0,3-fach). Ein schnellerer gespeicherter Wert wird auf die neue Höchststufe begrenzt.
+- Anzeigetafel-Designs geordnet: Die Auswahl steht in Gruppen mit Überschrift, nämlich „Passend zur App“, „Leuchtpunkte“, „Segmente und Röhren“, „Mechanisch“, „Bildschirme“ und „Papier“. Die Bildschirme der Übersicht folgen derselben Reihenfolge.
+
 ## [1.2.4.1] (163) · 2026-12-06
 
 - Übersicht lädt beim Tab-Wechsel nicht mehr sichtbar neu: Die Zeilen bleiben stehen, während die App im Hintergrund nachfragt. Ist eine Verbindung inzwischen abgefahren, rückt sofort die nächste aus der zuletzt geladenen Antwort nach, noch bevor der Standort bestimmt oder etwas angefragt ist. Vorher verschwanden solche Zeilen, und die Bildschirmansicht zeigte kurz „Keine Verbindung gefunden“ und baute sich danach neu auf. Die Anzeige ändert sich nur, wenn die Nachfrage etwas Neues bringt, etwa eine Verspätung.

@@ -58,7 +58,14 @@ fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: Boa
                     FittedText(tr("Anzeigetafel-Design"),Modifier.padding(top=6.dp).semantics {heading()},style=MaterialTheme.typography.titleMedium)
                 }
             }
-            items(if(state.settings.quietMode) quietBoardDesigns else visibleBoardDesigns,key={it.name}) {design ->
+            // Build 164: the designs stand in groups by kind of display, each under a small heading.
+            val offered=(if(state.settings.quietMode) quietBoardDesigns else visibleBoardDesigns).toSet()
+            boardDesignGroups.forEach { group -> val designs=group.designs.filter {it in offered}
+            if(designs.isNotEmpty()) item(key="board-group-${group.titleKey}") {
+                Text(tr(group.titleKey),Modifier.padding(start=4.dp,top=10.dp).semantics {heading()},
+                    style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            }
+            items(designs,key={it.name}) {design ->
                 val selected=normalizedBoardDesign(state.settings.board.design)==design
                 Surface(Modifier.fillMaxWidth().testTag("board-design-${design.name}").selectable(
                     selected=selected,role=Role.RadioButton,onClick={onSelect(design)}),
@@ -69,6 +76,7 @@ fun designPreviewPresentation(state: StoredState,scheme: ColorScheme,design: Boa
                         if(design.description.isNotBlank()) Text(design.description,Modifier.padding(8.dp),style=MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
             }
     }
     palette?.let {design->if(update!=null) BoardPaletteDialog(state,design,{palette=null},update,paletteOrigin)}

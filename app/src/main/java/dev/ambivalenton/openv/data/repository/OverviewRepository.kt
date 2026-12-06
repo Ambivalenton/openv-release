@@ -26,11 +26,6 @@ import kotlinx.serialization.json.Json
 
 /** Live answers count as current for a minute (unchanged since build 1.0). */
 const val OVERVIEW_LIVE_MILLIS = 60_000L
-/**
- * Build 158: how long the connections of an earlier answer may stand in while the overview asks again
- * (the same limit as a saved search). They are never a reason to skip a request.
- */
-const val OVERVIEW_STANDIN_MILLIS = JOURNEY_CACHE_TTL
 /** A GPS start within this distance counts as the same start for a stand-in (as for a saved search). */
 const val OVERVIEW_STANDIN_ORIGIN_METERS = JOURNEY_CACHE_ORIGIN_METERS
 /**
@@ -134,16 +129,17 @@ class OverviewRepository(
                 saved?.entries.orEmpty().filter { time - it.capturedAt in 0 until OVERVIEW_AHEAD_MILLIS }
                     .sortedBy { it.capturedAt }
                     .forEach { entry -> if (entry.key !in cache) cache[entry.key] = entry.copy(restored = true) }
-                if (snapshot == null) snapshot = saved?.snapshot?.takeIf { time - it.savedAt in 0 until OVERVIEW_STANDIN_MILLIS }
+                if (snapshot == null) snapshot = saved?.snapshot?.takeIf { time - it.savedAt in 0 until OVERVIEW_AHEAD_MILLIS }
             }
             restored = true
         }
     }
 
-    /** The last shown overview if it is younger than [OVERVIEW_STANDIN_MILLIS]. */
+    /** The last shown overview if it is younger than [OVERVIEW_AHEAD_MILLIS] (build 164: its departed rows are followed by
+     * the next connections of the kept answers, so it stays useful as long as they are). */
     suspend fun savedOverview(): OverviewSnapshot? {
         restore()
-        return mutex.withLock { snapshot?.takeIf { now() - it.savedAt in 0 until OVERVIEW_STANDIN_MILLIS } }
+        return mutex.withLock { snapshot?.takeIf { now() - it.savedAt in 0 until OVERVIEW_AHEAD_MILLIS } }
     }
 
     suspend fun saveOverview(value: OverviewSnapshot?) {
@@ -250,7 +246,7 @@ class OverviewRepository(
                         val upcoming = entry.trips.filter { it.endTime >= time }.sortedBy { it.startTime }.take(OVERVIEW_SAVED_TRIPS)
                         if (upcoming.isEmpty()) null else entry.copy(trips = upcoming)
                     },
-                snapshot?.takeIf { time - it.savedAt in 0 until OVERVIEW_STANDIN_MILLIS },
+                snapshot?.takeIf { time - it.savedAt in 0 until OVERVIEW_AHEAD_MILLIS },
             )
         }
         io.withLock {
