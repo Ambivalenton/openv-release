@@ -178,6 +178,68 @@ internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, va
 
     fun set(col: Int, row: Int, color: Int) { if (col in 0 until cols && row in 0 until rows) cells[row * cols + col] = color }
 
+    /** Build 163: per row, the first and last cell inside the screen's corners (null: the whole grid). */
+    private var spans: IntArray? = null
+
+    /**
+     * Build 163 · the grid follows the corners of the glass it sits behind: cells beyond a rounded or cut corner,
+     * moved inwards as far as the grid lies inside the screen, are left out, as on a panel built for that housing.
+     */
+    fun followCorners(w: Float, h: Float, corner: BoardScreenCorner?) {
+        spans = null
+        if (corner == null || corner.size <= 0f || cols <= 0 || rows <= 0) return
+        val inset = min(left, top).coerceAtLeast(0f)
+        val l = left; val t = top; val r = left + cols * pitch; val b = top + rows * pitch
+        val size = if (corner.cut) corner.size - inset * (2f - 1.41421356f) else corner.size - inset
+        if (size <= pitch * .5f) return
+        val found = IntArray(rows * 2)
+        var trimmed = false
+        for (row in 0 until rows) {
+            var first = -1; var last = -1
+            for (col in 0 until cols) {
+                if (!cornerCell(col, row, l, t, r, b, size, corner.cut)) continue
+                if (first < 0) first = col
+                last = col
+            }
+            if (first != 0 || last != cols - 1) trimmed = true
+            found[row * 2] = first; found[row * 2 + 1] = last
+        }
+        if (trimmed) spans = found
+    }
+
+    private fun cornerCell(col: Int, row: Int, l: Float, t: Float, r: Float, b: Float, size: Float, cut: Boolean): Boolean {
+        val cx = left + (col + .5f) * pitch; val cy = top + (row + .5f) * pitch
+        val dx = min(cx - l, r - cx); val dy = min(cy - t, b - cy)
+        return if (cut) dx + dy >= size + pitch * .42f
+        else dx >= size || dy >= size || hypot(size - dx, size - dy) <= size - pitch * .3f
+    }
+
+    /** Whether the cell at [col], [row] is part of the grid's shape (a lit cell always shows). */
+    fun shows(col: Int, row: Int): Boolean {
+        val found = spans ?: return true
+        return col in found[row * 2]..found[row * 2 + 1] || cells[row * cols + col] != 0
+    }
+
+    /** The cells drawn under [spans]; a lit cell outside them stays (no text is ever cut off). */
+    private fun cornerClip(): Path? {
+        val found = spans ?: return null
+        val path = Path()
+        var row = 0
+        while (row < rows) {
+            val first = found[row * 2]; val last = found[row * 2 + 1]
+            var end = row + 1
+            while (end < rows && found[end * 2] == first && found[end * 2 + 1] == last) end++
+            if (first >= 0) path.addRect(x(first), y(row), x(last + 1), y(end), Path.Direction.CW)
+            row = end
+        }
+        for (i in cells.indices) {
+            if (cells[i] == 0) continue
+            val col = i % cols; val r = i / cols
+            if (col < found[r * 2] || col > found[r * 2 + 1]) path.addRect(x(col), y(r), x(col + 1), y(r + 1), Path.Direction.CW)
+        }
+        return path
+    }
+
     /** Columns [value] needs in the matrix font. */
     fun width(value: String) = MatrixFont.width(value.trim())
 
@@ -219,6 +281,7 @@ internal class DotPanel(val style: DotStyle, val left: Float, val top: Float, va
             }
         }
         c.save()
+        cornerClip()?.let { c.clipPath(it) }
         skip.forEach { @Suppress("DEPRECATION") c.clipRect(it, Region.Op.DIFFERENCE) }
         if (unlit) c.drawRect(left, top, left + cols * pitch, top + rows * pitch, p)
         p.shader = null
@@ -294,7 +357,8 @@ private fun drawDotGlass(c: Canvas, style: DotStyle, w: Float, h: Float, signal:
  * platform and delay on the second (coarse lamp panels show one line). Seven-segment and LCD boards add digit modules
  * for the times.
  */
-internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Float, l: BoardLayout, headerAction: Boolean): Boolean {
+internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Float, l: BoardLayout, headerAction: Boolean,
+    corner: BoardScreenCorner? = null): Boolean {
     val style = dotStyle(m.design) ?: return false
     val bg = m.colors.background.toInt(); val ink = m.colors.foreground.toInt(); val signal = m.colors.accent.toInt()
     val rgb = m.design == BoardDesign.RGB_LED
@@ -335,6 +399,7 @@ internal fun drawDotPanelBoard(c: Canvas, m: BoardPresentation, w: Float, h: Flo
     val gridRows = floor((h - 2 * edge) / pitch).toInt().coerceAtLeast(4)
     val panel = DotPanel(style, (w - cols * pitch) / 2f, (h - gridRows * pitch) / 2f, cols, gridRows, pitch,
         if (rgb) ink else signal, bg)
+    panel.followCorners(w, h, corner)
     // Flip discs have one colour only; a monochrome LED or lamp dims its secondary text.
     fun dimmed(color: Int) = if (disc) color else ColorUtils.blendARGB(color, bg, if (lcd) .45f else .42f)
     val dim = dimmed(ink)

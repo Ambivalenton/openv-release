@@ -230,7 +230,10 @@ class OverviewViewModel(
         previousInput = input
         // Build 158: the first load after a start shows the last overview at once (dimmed) while it asks again.
         val restored = if (firstLoad && keptRows.isEmpty()) restoredRows(input) else null
-        val previous = (restored?.second ?: keptRows).associateBy { it.favorite.id }
+        // Build 163: a row whose connection has left is followed at once by the next one of an earlier answer, before
+        // the position is measured or anything is asked; the overview never empties while it checks again.
+        val carriedFloor = overviewDepartureTime(now(), input.routing.overview.bufferMinutes)
+        val previous = carriedOverviewRows(restored?.second ?: keptRows, input.routing, carriedFloor).associateBy { it.favorite.id }
         variants.keys.retainAll(input.favorites.map { it.id }.toSet())
         if (input.favorites.isEmpty()) {
             if(force && (input.routing.originMode!=OriginMode.MANUAL || input.routing.manualOrigin?.isDevicePosition==true) && positions.hasPermission())try {
@@ -242,21 +245,11 @@ class OverviewViewModel(
         }
         mutable.value =
             OverviewUiState(
-                entries =
-                    input.favorites.mapNotNull {previous[it.id]}
-                        .filter { row ->
-                            row.trip?.startTime?.let {
-                                it >=
-                                    overviewDepartureTime(
-                                        now(),
-                                        input.routing.overview.bufferMinutes,
-                                    )
-                            } == true
-                        }
-                        .map { it.copy(loading = true, error = null) },
+                entries = input.favorites.mapNotNull { previous[it.id] }.map { it.copy(loading = true, error = null) },
                 ready = true,
                 loading = true,
-                anchorId = restored?.first,
+                hiddenNearby = mutable.value.hiddenNearby.takeIf { restored == null } ?: 0,
+                anchorId = restored?.first ?: mutable.value.anchorId,
             )
         try {
             // One measurement for the entire batch. The shared provider reuses a fix for 60 s.
@@ -442,6 +435,31 @@ class OverviewViewModel(
             throw e
         } catch (e: Exception) {
             mutable.update { it.copy(loading = false, ready = true, error = errorText(e), missingStart = e is MissingStartException) }
+        }
+    }
+
+    /**
+     * Build 163 · the rows still on screen when a load begins: a connection that has not left stays; one that has left
+     * is replaced by the next connection of an earlier answer for the same request (network rows: the fastest of their
+     * ways), without a request. A row with nothing left keeps its place without a connection until its answer arrives.
+     */
+    private suspend fun carriedOverviewRows(rows: List<OverviewEntry>, routing: AppSettings, floor: Long): List<OverviewEntry> = rows.map { row ->
+        val trip = row.trip
+        if (trip != null && trip.startTime >= floor) return@map row
+        val ways = row.network?.candidates?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(row.query?.let { RouteCandidate(emptyList(), it) })
+        val found = ways.mapNotNull { way ->
+            val query = way.query.copy(time = floor)
+            connections.standIn(query, routing)?.let { standIn -> way.copy(query = query) to standIn }
+        }
+        val chosen = pickFastest(found.map { it.first to it.second.trip }, row.network?.shownKey)
+            ?.let { (way, _) -> found.first { it.first == way } }
+        if (chosen == null) row.copy(trip = null, weather = null)
+        else {
+            val (way, standIn) = chosen
+            row.copy(trip = standIn.trip, query = way.query, weather = null,
+                confirmed = !standIn.restored && now() - standIn.capturedAt in 0 until OVERVIEW_CONFIRMED_MILLIS,
+                network = row.network?.copy(shownKey = way.key))
         }
     }
 

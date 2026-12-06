@@ -329,7 +329,8 @@ object BoardRenderer {
             model.typeface ?: if (mono) Typeface.MONOSPACE else Typeface.create("sans-serif", Typeface.NORMAL)
         // Build 162: the picture's corners are those of the frame it is shown in (rounded, square or cut).
         val path = screenOutline(w, h, shape ?: BoardScreenCorner(if (mono) 3f else 20f))
-        if((clipCorners || shape!=null) && model.appStyle==null && !model.design.followsAppTheme) canvas.clipPath(path)
+        val clipped=(clipCorners || shape!=null) && model.appStyle==null && !model.design.followsAppTheme
+        if(clipped) canvas.clipPath(path)
         canvas.drawColor(bg)
         // Without a resolved theme (direct renderer use) both following designs still keep their own look.
         val followed=if(model.design.followsAppTheme && model.appStyle==null)model.copy(appStyle=AppTheme.CLASSIC_DARK) else model
@@ -339,7 +340,8 @@ object BoardRenderer {
             drawLanguageBoardDesign(canvas,followed,w,h,layout,adaptiveScale,headerAction,followedTheme)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(model.design==BoardDesign.APP_INTEGRATED && drawAppThemeBoard(canvas,followed,w,h,layout,adaptiveScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         // Build 160: the six hardware types (VFD, 16 segments, plasma, full-colour LED, colour e-paper, lamp matrix).
-        if(drawHardwareBoard(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
+        // Build 163: dot grids follow the screen's corners.
+        if(drawHardwareBoard(canvas,model,w,h,layout,fontScale,headerAction,if(clipped)shape ?: BoardScreenCorner(if (mono) 3f else 20f) else null)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawTeletextBoard(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawEraBoardDesign(canvas,model,w,h,layout,adaptiveScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}
         if(drawCreativeBoardDesign(canvas,model,w,h,layout,fontScale,headerAction)){drawBoardJourneyLinks(canvas,model,w,layout,adaptiveScale);return image}

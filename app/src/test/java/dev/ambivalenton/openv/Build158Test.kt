@@ -77,8 +77,8 @@ class Build158Test {
         assertEquals("b", repo.standIn(query(clock, moved), settings)?.trip?.id)
         assertNull(repo.standIn(query(clock, here.copy(latitude = 51.51)), settings))
         assertNull(repo.standIn(query(clock, here.copy(id = "de:05913:1", kind = LocationKind.STOP)), settings))
-        // Older than half an hour: no stand-in.
-        clock = now + OVERVIEW_STANDIN_MILLIS
+        // Build 163: an answer stands in up to three hours (while its connections are ahead); older: no stand-in.
+        clock = now + OVERVIEW_AHEAD_MILLIS
         assertNull(repo.standIn(query(clock), settings))
     }
 
@@ -128,7 +128,11 @@ class Build158Test {
         val text = file.readText()
         assertFalse(text.contains("\"soon\""))
         assertTrue(text.contains("\"next\""))
+        // Build 163: an answer is kept up to three hours while its connections are ahead.
         clock = now + 31 * 60_000
+        repo.flush()
+        assertTrue(file.readText().contains("\"next\""))
+        clock = now + OVERVIEW_AHEAD_MILLIS
         repo.flush()
         assertFalse(file.readText().contains("\"next\""))
         // A broken file is ignored, not a crash.

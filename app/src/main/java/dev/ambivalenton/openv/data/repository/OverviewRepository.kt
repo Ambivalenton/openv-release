@@ -33,6 +33,13 @@ const val OVERVIEW_LIVE_MILLIS = 60_000L
 const val OVERVIEW_STANDIN_MILLIS = JOURNEY_CACHE_TTL
 /** A GPS start within this distance counts as the same start for a stand-in (as for a saved search). */
 const val OVERVIEW_STANDIN_ORIGIN_METERS = JOURNEY_CACHE_ORIGIN_METERS
+/**
+ * Build 163: the upcoming connections of an earlier answer stand in for up to three hours, so a row whose connection
+ * has left shows the next one at once. They are never a reason to skip a request.
+ */
+const val OVERVIEW_AHEAD_MILLIS = 3 * 60 * 60_000L
+/** Build 163: an answer with fewer upcoming connections than this is continued once with its next page. */
+const val OVERVIEW_AHEAD_TRIPS = 3
 private const val OVERVIEW_SAVED_KEYS = 24
 private const val OVERVIEW_SAVED_TRIPS = 8
 private const val OVERVIEW_FILE_LIMIT = 2L * 1024 * 1024
@@ -124,7 +131,7 @@ class OverviewRepository(
             }
             val time = now()
             mutex.withLock {
-                saved?.entries.orEmpty().filter { time - it.capturedAt in 0 until OVERVIEW_STANDIN_MILLIS }
+                saved?.entries.orEmpty().filter { time - it.capturedAt in 0 until OVERVIEW_AHEAD_MILLIS }
                     .sortedBy { it.capturedAt }
                     .forEach { entry -> if (entry.key !in cache) cache[entry.key] = entry.copy(restored = true) }
                 if (snapshot == null) snapshot = saved?.snapshot?.takeIf { time - it.savedAt in 0 until OVERVIEW_STANDIN_MILLIS }
@@ -152,7 +159,8 @@ class OverviewRepository(
     }
 
     /**
-     * Build 158: the best connection of an earlier answer for the same request (stale-while-revalidate).
+     * Build 158: the best connection of an earlier answer for the same request (stale-while-revalidate; since build
+     * 163 from answers up to [OVERVIEW_AHEAD_MILLIS] old).
      * No request is made. The time floor of [query] and [accept] apply as for a live answer; a start
      * measured by the device may have moved up to [OVERVIEW_STANDIN_ORIGIN_METERS].
      */
@@ -162,7 +170,7 @@ class OverviewRepository(
         val wanted = key(query, settings)
         val time = now()
         val candidates = mutex.withLock {
-            cache.values.filter { time - it.capturedAt in 0 until OVERVIEW_STANDIN_MILLIS && sameRequest(it.key, wanted) }
+            cache.values.filter { time - it.capturedAt in 0 until OVERVIEW_AHEAD_MILLIS && sameRequest(it.key, wanted) }
                 .sortedByDescending { it.capturedAt }
         }
         val preferences = settings.overview.routingPreferences
@@ -211,7 +219,9 @@ class OverviewRepository(
                 }
                 page.shown.take(256).forEach { candidates[it.id] = it }
                 val best = SmartRouteSelector.select(candidates.values.toList().filter(accept), query.withWalking(settings), preferences)
-                if (best != null && !preferences.enabled) return@withPermit result()
+                // Build 163: a short answer is continued once, so later connections can follow without another request.
+                val ahead = candidates.values.count { it.startTime >= query.time && !it.cancelled }
+                if (best != null && !preferences.enabled && ahead >= OVERVIEW_AHEAD_TRIPS) return@withPermit result()
                 val next = page.nextCursor
                 if (next.isNullOrBlank() || next in visited) return@withPermit result()
                 cursor = next
@@ -234,7 +244,7 @@ class OverviewRepository(
         val time = now()
         val content = mutex.withLock {
             OverviewFile(
-                cache.values.filter { time - it.capturedAt in 0 until OVERVIEW_STANDIN_MILLIS }
+                cache.values.filter { time - it.capturedAt in 0 until OVERVIEW_AHEAD_MILLIS }
                     .sortedByDescending { it.capturedAt }.take(OVERVIEW_SAVED_KEYS)
                     .mapNotNull { entry ->
                         val upcoming = entry.trips.filter { it.endTime >= time }.sortedBy { it.startTime }.take(OVERVIEW_SAVED_TRIPS)

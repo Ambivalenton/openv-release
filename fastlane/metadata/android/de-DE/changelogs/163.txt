@@ -1,0 +1,3 @@
+• Übersicht lädt beim Tab-Wechsel nicht mehr sichtbar neu: Zeilen bleiben stehen, abgefahrene Verbindungen ersetzt sofort die nächste gespeicherte. Die Anzeige ändert sich nur bei Neuem, etwa Verspätungen.
+• Geladene Verbindungen dienen bis zu drei Stunden im Voraus.
+• Punkt-Displays folgen den runden oder abgeschrägten Ecken des Rahmens.

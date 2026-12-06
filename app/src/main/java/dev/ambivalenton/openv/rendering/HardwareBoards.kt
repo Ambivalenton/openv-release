@@ -163,8 +163,8 @@ private fun drawHardwareGlass(c: Canvas, design: BoardDesign, w: Float, h: Float
 
 /** Draws [m] when its design is one of [hardwareBoardDesigns]; false otherwise. */
 internal fun drawHardwareBoard(c: Canvas, m: BoardPresentation, w: Float, h: Float, l: BoardLayout, fontScale: Float,
-    headerAction: Boolean): Boolean {
-    if (dotStyle(m.design) != null) return drawDotPanelBoard(c, m, w, h, l, headerAction)
+    headerAction: Boolean, corner: BoardScreenCorner? = null): Boolean {
+    if (dotStyle(m.design) != null) return drawDotPanelBoard(c, m, w, h, l, headerAction, corner)
     val technology = hardwareTechnology(m.design) ?: return false
     val bg = m.colors.background.toInt(); val ink = m.colors.foreground.toInt(); val signal = m.colors.accent.toInt()
     val pad = l.padding

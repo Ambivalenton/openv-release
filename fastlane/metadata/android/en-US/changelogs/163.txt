@@ -1,0 +1,3 @@
+• The overview no longer visibly reloads when switching tabs: rows stay, and a departed connection is replaced at once by the next saved one. The display only changes when something is new, such as a delay.
+• Loaded connections serve up to three hours ahead.
+• Dot displays follow the rounded or cut corners of their frame.

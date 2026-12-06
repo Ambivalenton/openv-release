@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.1] (163) · 2026-12-06
+
+- Übersicht lädt beim Tab-Wechsel nicht mehr sichtbar neu: Die Zeilen bleiben stehen, während die App im Hintergrund nachfragt. Ist eine Verbindung inzwischen abgefahren, rückt sofort die nächste aus der zuletzt geladenen Antwort nach, noch bevor der Standort bestimmt oder etwas angefragt ist. Vorher verschwanden solche Zeilen, und die Bildschirmansicht zeigte kurz „Keine Verbindung gefunden“ und baute sich danach neu auf. Die Anzeige ändert sich nur, wenn die Nachfrage etwas Neues bringt, etwa eine Verspätung.
+- Mehr Verbindungen im Voraus: Geladene Antworten dienen bis zu drei Stunden als Ersatz, solange ihre Verbindungen noch bevorstehen (vorher 30 Minuten). Enthält eine Antwort weniger als drei kommende Verbindungen, holt die App einmal die nächste Seite dazu. Gespeicherte Verbindungen ersetzen nie die Nachfrage; geprüft wird wie bisher nur, solange die Übersicht sichtbar ist, höchstens einmal pro Minute.
+- Punkt-Displays passen sich an die Rahmenecke an: Das Raster aus LED-, Klapp-, Glühlampen-, VFD-, Plasma- und LCD-Punkten lässt an abgeschrägten Ecken die Punkte jenseits der Schräge weg und folgt an runden Ecken dem Bogen, für jedes App-Theme. Ein leuchtender Punkt wird dabei nie abgeschnitten.
+
 ## [1.2.4.0] (162) · 2026-12-06
 
 - Netzplan mit großen Favoriten: Der Plan hält innen so viel Rand, dass auch die größte Symbolstufe samt Auswahlring und Leuchten im Rahmen bleibt, auch an runden und abgeschrägten Ecken. Ringe und Leuchten werden am Rahmen abgeschnitten, statt darüber hinauszuragen. Die Uhrzeitkapseln legen sich um Symbol und Ring herum und überdecken sie nicht mehr.
