@@ -52,7 +52,6 @@ import dev.ambivalenton.openv.ui.network.placeNetworkChips
 import dev.ambivalenton.openv.ui.network.planInset
 import dev.ambivalenton.openv.ui.screens.BoardOptionsFrame
 import dev.ambivalenton.openv.ui.screens.OverviewDesignSettings
-import dev.ambivalenton.openv.ui.screens.overviewStageScale
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -237,12 +236,6 @@ class Build162RulesTest {
         assertEquals(2 * NOTE_LINE_HEIGHT, boardLayout(320f, 600f, 1f, notes = 2).journeyLinkHeight, 1e-3f)
     }
 
-    @Test fun theStageZoomsOutTallContentButNeverEnlargesIt() {
-        assertEquals(1f, overviewStageScale(180, 240), 0f)
-        assertEquals(.5f, overviewStageScale(480, 240), 1e-4f)
-        assertEquals(.33f, overviewStageScale(2_000, 240), 1e-4f)
-        assertEquals(1f, overviewStageScale(0, 240), 0f)
-    }
 
     @Test fun aShadowReachesEquallyFarBeyondEveryEdgeWithoutRings() {
         // The overview's flat display at 3× density: 360 × 80 dp, lifted by 7 dp.

@@ -209,6 +209,7 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
 - **Start:** `savedOverview` gilt `OVERVIEW_AHEAD_MILLIS` (3 h). `restoredRows` ersetzt abgefahrene Zeilen aus den gespeicherten Antworten und verlangt einen zuletzt bekannten Standort von höchstens `OVERVIEW_RESTORE_FIX_MILLIS` (60 min) und 300 m Abstand.
 - **Displayhöhe:** `fittedHeight` misst Tafeln mit Detailzeilen oder Zeitstrahl-Verweisen in der engen Form unter 180 dp, wenn sie dort passen. Die 220-dp-Untergrenze gilt nur noch, wo sonst die einzeilige Kompaktform greifen würde. `overviewScreenTitle` kürzt die Überschrift auf den Haltestellennamen.
 - **Designgruppen:** `boardDesignGroups` ordnet jedes Tafel-Design genau einer Bauart zu. `supportedBoardDesigns`, `quietBoardDesigns` und `OVERVIEW_SCREENS` folgen dieser Reihenfolge (`inBoardDesignOrder`). `BoardDesignPicker` setzt je Gruppe eine Überschrift.
+- **Vorschau im Übersicht-Design:** `OverviewScreen` meldet die Größe seiner Seite (`OverviewViewport`). `OverviewPreviewStage` legt die Vorschau in genau dieser Größe aus (vorher: Fenster abzüglich 170 dp) und verkleinert sie als Ganzes (`miniature`, `overviewMiniatureScale`). Überstehendes wird unten abgeschnitten. Die Vorschau schwebt über der scrollenden Einstellungsliste.
 - **Fahrzeugtempo:** `NETWORK_VEHICLE_SPEEDS` = 0,12–1,6. Ältere Werte werden beim Lesen begrenzt (`shownVehicleSpeed`).
 
 ## Ruhige Übersicht, Punktraster an der Ecke (ab 1.2.4.1)

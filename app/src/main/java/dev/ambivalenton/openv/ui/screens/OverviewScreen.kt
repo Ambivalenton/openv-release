@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -160,6 +161,7 @@ fun OverviewScreen(
     // (shared bounds, a soft spring), everything else gives way; ending the companion brings the
     // overview back the same way. In quiet mode the change is immediate.
     val calm = dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion
+    val pageDensity = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
     val shared = this
     androidx.compose.animation.AnimatedContent(takeover && pinnedState?.session != null && !pinnedAsBubble, label = "overview-takeover",
@@ -184,7 +186,10 @@ fun OverviewScreen(
     } else
     JourneyPullRefresh(ui.loading,onRefresh,enabled=isActive) {
     LazyColumn(
-        Modifier.fillMaxSize().testTag("overview-content"),
+        Modifier.fillMaxSize().testTag("overview-content").onSizeChanged { size ->
+            // Build 164: the design preview shows the page in exactly these proportions.
+            with(pageDensity) { OverviewViewport.size = androidx.compose.ui.unit.DpSize(size.width.toDp(), size.height.toDp()) }
+        },
         contentPadding = PaddingValues(start=24.dp,end=24.dp,top=20.dp,bottom=20.dp+dev.ambivalenton.openv.ui.components.LocalNavigationClearance.current),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
@@ -451,3 +456,7 @@ internal fun OverviewStartCard(message: String, onUseLocation: () -> Unit, onCho
     }
 }
 
+/** Build 164 · the size of the overview's page as it was last laid out; the design preview shows that page in miniature. */
+internal object OverviewViewport {
+    var size by mutableStateOf<androidx.compose.ui.unit.DpSize?>(null)
+}

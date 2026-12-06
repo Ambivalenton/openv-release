@@ -2,3 +2,4 @@
 • Bildschirmansicht ohne leeren Raum, kürzere Überschrift ohne Laufschrift.
 • Fahrzeuge im Netzplan: langsamere schnellste und langsamste Stufe.
 • Anzeigetafel-Designs nach Bauart gruppiert.
+• Übersicht-Design: Vorschau als schwebender Mini-Bildschirm in echten Abmessungen.

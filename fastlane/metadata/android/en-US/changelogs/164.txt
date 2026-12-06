@@ -2,3 +2,4 @@
 • Screen view without empty space, shorter heading without running text.
 • Network plan vehicles: slower fastest and slowest steps.
 • Departure board designs grouped by kind.
+• Overview design: preview as a floating mini screen in true proportions.

@@ -16,11 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -76,13 +71,13 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
     val quotes=app.layout.shows(PageBlock.OVERVIEW_HEADER)&&!app.quietMode&&!app.minimalistMode
     BoxWithConstraints(modifier.fillMaxSize()){
         val pinned=maxHeight>=520.dp
-        val stageHeight=(maxHeight*.36f).coerceIn(200.dp,320.dp)
-        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,m.height(stageHeight))}
+        // Build 164: the preview is the overview page in miniature, in its real proportions; it floats above the options.
+        val stageHeight=if(pinned)(maxHeight*.4f).coerceIn(220.dp,360.dp) else 260.dp
+        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,stageHeight,m)}
         val scroll=rememberScrollState()
-        Column(Modifier.fillMaxSize()){
-            if(pinned)stage(Modifier.padding(start=20.dp,end=20.dp,top=16.dp))
-            Column(Modifier.weight(1f).fillMaxWidth().fadeTopWhenScrolled(scroll,if(pinned)18.dp else 0.dp).verticalScroll(scroll)
-                .testTag("overview-design-options").padding(start=20.dp,end=20.dp,top=if(pinned)14.dp else 16.dp,bottom=20.dp),
+        Box(Modifier.fillMaxSize()){
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)
+                .testTag("overview-design-options").padding(start=20.dp,end=20.dp,top=if(pinned)stageHeight+30.dp else 16.dp,bottom=20.dp),
                 verticalArrangement=Arrangement.spacedBy(14.dp)){
                 if(!pinned)stage(Modifier)
                 SettingsCard(Modifier.testTag("overview-view-chooser")){
@@ -103,72 +98,72 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                     peek={OverviewDetailChooser(settings,framed=false,expanded=detailsOpen,onChange=onOverview)})
                 if(quotes)OverviewQuoteChoice(settings.quoteDecoration){picker=true}
             }
+            if(pinned)stage(Modifier.align(Alignment.TopCenter).padding(top=16.dp))
         }
     }
     if(picker)QuoteDesignPicker(settings.quoteDecoration,{design->update{it.copy(overview=it.overview.copy(quoteDecoration=design))};picker=false},{picker=false})
 }
 
-/** The preview on its stage: the frame of the sayings, the dotted line and the first row in the chosen view. */
+/**
+ * Build 164 · the overview page in miniature: drawn at the size of the real page ([OverviewViewport], measured on the
+ * overview; before that the window less its bars) and shrunk as a whole, so text wraps exactly as on the page. What
+ * does not fit the page is cut off at its lower edge, as on the device. The miniature floats with a shadow.
+ */
 @Composable private fun OverviewPreviewStage(store:StoredState,overview:OverviewUiState,example:OverviewDesignExample,quotes:Boolean,
-    onFrame:()->Unit,onRefresh:()->Unit,modifier:Modifier){
+    onFrame:()->Unit,onRefresh:()->Unit,height:androidx.compose.ui.unit.Dp,modifier:Modifier){
     val app=store.settings;val settings=app.overview
-    Surface(modifier.fillMaxWidth().testTag("overview-design-preview"),shape=appCorner(24.dp),
-        color=MaterialTheme.colorScheme.background,border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
-        Box(Modifier.fillMaxSize().clipToBounds().padding(16.dp).fitHeight()){
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                if(quotes)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button,onClick=onFrame)){ink->
-                    Box(Modifier.fillMaxWidth().heightIn(min=56.dp),contentAlignment=Alignment.Center){
-                        FittedText(tr("Rahmen ändern"),Modifier.fillMaxWidth(),color=ink,
-                            style=MaterialTheme.typography.titleLarge.copy(textAlign=TextAlign.Center))
+    val window=androidx.compose.ui.platform.LocalConfiguration.current
+    val page=OverviewViewport.size?.takeIf{it.width>0.dp&&it.height>0.dp}
+        ?:androidx.compose.ui.unit.DpSize(window.screenWidthDp.dp,(window.screenHeightDp-OVERVIEW_PAGE_BARS_DP).coerceAtLeast(200).dp)
+    BoxWithConstraints(modifier.fillMaxWidth().height(height),contentAlignment=Alignment.TopCenter){
+        val scale=overviewMiniatureScale(page.width.value,page.height.value,maxWidth.value,maxHeight.value)
+        val shape=appCorner(18.dp)
+        Surface(Modifier.size(page.width*scale,page.height*scale).testTag("overview-design-preview"),shape=shape,
+            color=MaterialTheme.colorScheme.background,shadowElevation=12.dp,tonalElevation=2.dp,
+            border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
+            Box(Modifier.fillMaxSize().clipToBounds()){
+                Column(Modifier.miniature(page.width,page.height,scale).padding(start=24.dp,end=24.dp,top=20.dp),
+                    verticalArrangement=Arrangement.spacedBy(24.dp)){
+                    if(quotes)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button,onClick=onFrame)){ink->
+                        Box(Modifier.fillMaxWidth().heightIn(min=56.dp),contentAlignment=Alignment.Center){
+                            FittedText(tr("Rahmen ändern"),Modifier.fillMaxWidth(),color=ink,
+                                style=MaterialTheme.typography.titleLarge.copy(textAlign=TextAlign.Center))
+                        }
                     }
+                    OverviewDottedDivider(isLoading=false)
+                    val entry=example.entry
+                    if(entry!=null){
+                        when(settings.shownView){
+                            OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
+                            OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},modifier=Modifier.testTag("overview-preview-screen"))
+                            OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
+                        }
+                        entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}
+                    }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                OverviewDottedDivider(isLoading=false)
-                val entry=example.entry
-                if(entry!=null){
-                    when(settings.shownView){
-                        OverviewView.CARDS->OverviewConnectionCard(entry,settings,{},Modifier.testTag("overview-preview-card"))
-                        OverviewView.SCREEN->OverviewScreenBoard(store,overviewPreviewEntries(store,overview,entry),settings.screen,{},modifier=Modifier.testTag("overview-preview-screen"))
-                        OverviewView.TEXT->OverviewPreviewParagraph(entry,settings,app)
-                    }
-                    entry.error?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium);TextButton(onRefresh){Text(tr("Erneut versuchen"))}}
-                }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
+/** Build 164 · the room of the status bar, the title bar and the navigation under it (dp), until the page was measured. */
+private const val OVERVIEW_PAGE_BARS_DP = 170
+
 /**
- * Build 162 · measures the content at its natural height and, when it is taller than the space, zooms it out (from its
- * top centre) until it fits; a shorter content stands in the middle. Measuring and zooming happen in one layout pass,
- * so nothing overflows for a frame.
+ * Build 164 · lays the content out at the full page size ([width] × [height]) and shows it shrunk by [scale] from its top
+ * left corner; it takes only the shrunk room. Content taller than the page is cut by the caller's clip.
  */
-internal fun Modifier.fitHeight():Modifier=layout{measurable,constraints->
-    val placeable=measurable.measure(constraints.copy(minHeight=0,maxHeight=Constraints.Infinity))
-    val bounded=constraints.hasBoundedHeight
-    val height=if(bounded)constraints.maxHeight else placeable.height
-    val scale=overviewStageScale(placeable.height,height)
-    layout(placeable.width,height){
-        placeable.placeWithLayer(0,0){
-            scaleX=scale;scaleY=scale;transformOrigin=TransformOrigin(.5f,0f)
-            translationY=((height-placeable.height*scale)/2f).coerceAtLeast(0f)
-        }
+private fun Modifier.miniature(width:androidx.compose.ui.unit.Dp,height:androidx.compose.ui.unit.Dp,scale:Float):Modifier=layout{measurable,_->
+    val placeable=measurable.measure(Constraints(minWidth=width.roundToPx(),maxWidth=width.roundToPx(),minHeight=0,maxHeight=Constraints.Infinity))
+    layout((width.toPx()*scale).toInt(),(height.toPx()*scale).toInt()){
+        placeable.placeWithLayer(0,0){scaleX=scale;scaleY=scale;transformOrigin=TransformOrigin(0f,0f)}
     }
 }
 
-/** How far content of [natural] height is zoomed out to fit [available] (never enlarged, never below a third). */
-internal fun overviewStageScale(natural:Int,available:Int):Float=
-    if(natural<=0||available<=0||natural<=available)1f else (available.toFloat()/natural).coerceAtLeast(.33f)
-
-/** Fades the top edge of a scrolling area once it is scrolled, so content slides softly under what stands above. */
-private fun Modifier.fadeTopWhenScrolled(scroll:androidx.compose.foundation.ScrollState,fade:androidx.compose.ui.unit.Dp):Modifier=
-    if(fade<=0.dp)this else graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
-        drawContent()
-        val edge=fade.toPx()
-        val amount=(scroll.value/edge).coerceIn(0f,1f)
-        if(amount>0f&&size.height>edge)drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha=1f-amount),edge/size.height to Color.Black,
-            1f to Color.Black),blendMode=BlendMode.DstIn)
-    }
+/** Build 164 · how far a page of [pageWidth] × [pageHeight] is shrunk to stand whole in [width] × [height] (never enlarged; pure). */
+internal fun overviewMiniatureScale(pageWidth:Float,pageHeight:Float,width:Float,height:Float):Float =
+    if(pageWidth<=0f||pageHeight<=0f||width<=0f||height<=0f)1f else minOf(1f,width/pageWidth,height/pageHeight)
 
 /**
  * Build 162 · a section of the page that folds: title, a one-line summary of what is set and a turning chevron. The

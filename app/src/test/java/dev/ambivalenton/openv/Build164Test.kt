@@ -95,4 +95,15 @@ class Build164Test {
         assertEquals(11, OVERVIEW_SCREENS.size)
         assertEquals(BoardDesign.MATERIAL, OVERVIEW_SCREENS.first())
     }
+
+    @Test fun thePreviewIsThePageShrunkWholeInItsProportions() {
+        // A 392 × 700 dp page on a 330 dp tall stage: shrunk by height, its proportions kept.
+        val scale = dev.ambivalenton.openv.ui.screens.overviewMiniatureScale(392f, 700f, 350f, 330f)
+        assertEquals(330f / 700f, scale, 1e-5f)
+        assertEquals(392f / 700f, (392f * scale) / (700f * scale), 1e-5f)
+        // A wide page on a narrow stage is limited by the width; a small page is never enlarged.
+        assertEquals(.5f, dev.ambivalenton.openv.ui.screens.overviewMiniatureScale(800f, 400f, 400f, 330f), 1e-5f)
+        assertEquals(1f, dev.ambivalenton.openv.ui.screens.overviewMiniatureScale(100f, 100f, 400f, 330f), 0f)
+        assertEquals(1f, dev.ambivalenton.openv.ui.screens.overviewMiniatureScale(0f, 100f, 400f, 330f), 0f)
+    }
 }

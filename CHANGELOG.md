@@ -10,6 +10,7 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 - Schneller Start: Der zuletzt gezeigte Stand kommt bis zu drei Stunden lang sofort wieder (vorher 30 Minuten). Abgefahrene Verbindungen ersetzt die nächste gespeicherte. Der zuletzt bekannte Standort darf dafür bis zu einer Stunde alt sein (vorher 15 Minuten). Bis eine aktuelle Antwort sie bestätigt, bleiben die Zeilen wie bisher gedämpft.
 - Bildschirmansicht ohne leeren Raum: Das Display ist genau so hoch wie seine Zeilen und Angaben. Vorher wurde es auf mindestens 220 dp aufgefüllt. Die Überschrift nennt nur die Haltestelle ohne nachgestellte Adresse oder doppelten Ortsnamen, damit sie ohne Laufschrift in die Zeile passt.
 - Fahrzeuge im Netzplan: Die schnellste Stufe ist langsamer (1,6-fach statt 2,5-fach), die langsamste noch langsamer (0,12-fach statt 0,3-fach). Ein schnellerer gespeicherter Wert wird auf die neue Höchststufe begrenzt.
+- Vorschau im Übersicht-Design als Mini-Bildschirm: Die Vorschau zeigt die Übersichtsseite in ihren echten Abmessungen, verkleinert als Ganzes. Text bricht also genau so um wie auf der Seite. Was nicht auf die Seite passt, wird wie auf dem Gerät am unteren Rand abgeschnitten. Die Vorschau schwebt mit Schatten über den Einstellungen, die darunter durchlaufen.
 - Anzeigetafel-Designs geordnet: Die Auswahl steht in Gruppen mit Überschrift, nämlich „Passend zur App“, „Leuchtpunkte“, „Segmente und Röhren“, „Mechanisch“, „Bildschirme“ und „Papier“. Die Bildschirme der Übersicht folgen derselben Reihenfolge.
 
 ## [1.2.4.1] (163) · 2026-12-06
