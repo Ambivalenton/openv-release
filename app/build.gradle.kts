@@ -173,6 +173,9 @@ tasks.withType<Test>().configureEach {
     // Build 170: a hanging test fails the step after 35 minutes (a full run takes about 6) instead of using up the
     // whole CI job; on CI every started and failed test is logged, so the log names the one that hangs.
     timeout.set(Duration.ofMinutes(35))
+    // Build 171: Robolectric keeps memory across more than a thousand tests in one JVM; Gradle's default of 512 MB ran
+    // out on CI just before the end of the run.
+    maxHeapSize = "2g"
     if (System.getenv("CI") == "true") {
         testLogging {
             events("started", "failed")
