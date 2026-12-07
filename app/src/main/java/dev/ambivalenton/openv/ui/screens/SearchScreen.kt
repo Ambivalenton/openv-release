@@ -757,7 +757,7 @@ fun SearchScreen(
         item(key = "favorites-heading") {
             // The open bar spans the whole width and covers the heading.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                FittedText(tr("Favoriten"), Modifier.padding(end = 56.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Favoriten"), Modifier.padding(end = 56.dp))
                 // The pencil morphs into a small toolbar (gear, plus, check) and back.
                 // The gear opens the favourite settings, the plus "Favorit hinzufügen" directly.
                 if (editing || ui.store.favorites.isNotEmpty())
@@ -843,7 +843,11 @@ fun SearchScreen(
         // An information line, so the minimalist mode leaves it out.
         if ((overrideNode != null || snapped != null) && !settings.minimalistMode && !planner)
             item(key = "start-hint") {
-                Row(Modifier.fillMaxWidth()
+                // Build 168: the line lies on a plate like the headings, never bare on the background.
+                dev.ambivalenton.openv.ui.components.AppCard(Modifier.fillMaxWidth(), shape = dev.ambivalenton.openv.ui.theme.appCorner(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp)
                     .testTag("network-start-hint"), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (overrideNode != null) tr("Die ganze App rechnet ab %1\$s.", overrideNode.label)
                         else tr("Du bist in der Nähe von %1\$s. Die App rechnet ab dort.", snapped!!.label),
@@ -851,11 +855,12 @@ fun SearchScreen(
                     if (overrideNode != null) TextButton({ vm.toggleLocationOverride(overrideNode.id) }, Modifier.testTag("override-clear")) { Text(tr("Aufheben")) }
                     else TextButton({ vm.useExactLocation(); exactTick++ }, Modifier.testTag("exact-location")) { Text(tr("Genauer Standort")) }
                 }
+                }
             }
         }
         fun savedBlock() {
         if(saved.isNotEmpty()) {
-            item(key="saved-journeys-heading"){FittedText(tr("Vorgemerkt"),Modifier,style=MaterialTheme.typography.titleLarge)}
+            item(key="saved-journeys-heading"){dev.ambivalenton.openv.ui.components.SectionHeading(tr("Vorgemerkt"))}
             items(saved,key={"saved-${it.id}"}) {entry->Box{SavedJourneyCard(entry,{onSavedPreview(entry)},{vm.removeSavedJourney(entry.id)},onPin={onSavedPin(entry)})}}
         }
         }
@@ -863,7 +868,7 @@ fun SearchScreen(
         if(!settings.minimalistMode && cached.isNotEmpty()) {
             item(key="recent-searches-heading") {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    FittedText(tr("Zuletzt gesucht"),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                    dev.ambivalenton.openv.ui.components.SectionHeading(tr("Zuletzt gesucht"),Modifier.weight(1f))
                     // M07: deleting names its scope first.
                     AnimatedIconButton({clearing=ClearScope.CACHE},R.drawable.ic_delete,tr("Zwischengespeicherte Fahrten löschen"),IconTapMotion.WIGGLE)
                 }
@@ -888,8 +893,7 @@ fun SearchScreen(
         if (!settings.minimalistMode && (history.isNotEmpty() || recoveries.isNotEmpty())) {
             item(key = "frequent-heading") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    FittedText(tr("Häufig gesucht"), style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).padding(top = 4.dp))
+                    dev.ambivalenton.openv.ui.components.SectionHeading(tr("Häufig gesucht"), Modifier.weight(1f).padding(top = 4.dp))
                     AnimatedIconButton({clearing=ClearScope.HISTORY}, R.drawable.ic_delete, tr("Suchverlauf löschen"),
                         IconTapMotion.WIGGLE, tint = MaterialTheme.colorScheme.error)
                 }

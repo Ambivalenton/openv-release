@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 - Übersicht-Design: Der Hinweis „Vorschau · Zum Vergrößern antippen“ steht jetzt als kleine Karte direkt links neben der Vorschau und zeigt mit einer Spitze auf sie. Vorher stand er am linken Rand, und die Optionen liefen beim Scrollen unter ihm hindurch, sodass sich die Texte überlagerten. Sobald die Seite scrollt oder die Vorschau größer in die Mitte fährt, federt der Hinweis mit leichter Neigung nach links aus dem Bildschirm. Ist die Seite wieder ganz oben und die Vorschau in ihrer Ecke, federt er zurück. Auch ein Tippen auf den Hinweis vergrößert die Vorschau.
 - Planer-Streckenkarte: Kein Text mehr, während die Verbindung gesucht wird, und kein „Luftlinie“-Hinweis. Die Suche läuft still im Hintergrund. Findet sie eine Verbindung, erscheint deren Abfahrts- und Ankunftszeit. Sonst bleibt die Karte ohne Feld.
+- Überschriften, die frei auf dem Hintergrund stehen („Favoriten“, „Vorgemerkt“, „Zuletzt gesucht“, „Häufig gesucht“, „Anzeigetafel“, „Haltestellen in deiner Nähe“), liegen jetzt auf einer kleinen Platte im Stil der Karten darunter. Ebenso der Standorthinweis unter dem Netzplan und die Erklärung der leeren Übersicht. So bleiben sie auf jedem Hintergrund, Foto oder Muster lesbar.
 
 ## [1.2.4.5] (167) · 2026-12-07
 

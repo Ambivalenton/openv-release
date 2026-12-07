@@ -117,11 +117,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     ) {
         fun boardBlock() {
             item(key = "shared-board") {
-                FittedText(
-                    tr("Anzeigetafel"),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Anzeigetafel"), Modifier.padding(bottom = 10.dp))
                 SharedDepartureBoard(
                     ui.store,
                     { stopsSheet = true },
@@ -144,11 +140,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         item(key = "nearby-heading") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // M08: a search of its own around the location, independent of the board's list.
-                FittedText(
-                    tr("Haltestellen in deiner Nähe"),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Haltestellen in deiner Nähe"), Modifier.weight(1f))
                 AssistChip(
                     { radiusFilter = !radiusFilter },
                     label = { Text(radiusLabel(settings.departureRadiusMeters)) },

@@ -1,2 +1,3 @@
 • Overview design: the preview hint sits right beside the preview and springs out of view when scrolling or enlarging.
 • Planner map: no searching message any more, only the times of the connection found.
+• Headings such as "Favourites" sit on a plate and stay readable on any background.

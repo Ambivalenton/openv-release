@@ -414,8 +414,12 @@ fun OverviewScreen(
                 (state.place?.let { tr("Zu dieser Zeit gilt „%1\$s“ als dein Standort. Deine Zeitregeln blenden die übrigen Ziele gerade aus.", it) }
                     ?: tr("Deine Zeitregeln blenden gerade alle Ziele aus."))
         }
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-        Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Build 168: the explanation lies in a box like the overview's sentences, never bare on the background.
+        OverviewStoryBox {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(6.dp))
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         ThemedButton(onSearch, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("overview-empty-search")) { Text(tr("Verbindung suchen")) }
         if (state.kind == OverviewEmptyKind.NO_FAVORITES)
             ThemedTonalButton(onAddFavorite, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("overview-empty-add")) { Text(tr("Häufiges Ziel speichern")) }
