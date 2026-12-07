@@ -10,8 +10,6 @@ internal object TimetableProfile {
     val name get() = TimetableServices.active.name
     val pagingRequests get() = TimetableServices.active.pagingRequests
     const val sourceNotice = true
-    /** M11: whether this edition lets the person choose the timetable service (settings search shows it only then). */
-    const val serviceChoice = false
 
     fun identity(settings: AppSettings) = "${TimetableServices.active.engine.name}\u0000\u0000${settings.efaEndpoint}"
 
@@ -28,9 +26,6 @@ internal object TimetableProfile {
 
     /** H06: the service name used in short coverage messages. */
     fun shortName(engine: Engine): String? = TimetableServices.of(engine).shortName
-
-    /** H06: the app has one timetable service per build (see TimetableService); no switch is offered. */
-    fun alternativeEngine(origin: Location?, destination: Location?, current: Engine): Engine? = null
 
     fun coverage(engine: Engine) = TimetableServices.of(engine).coverage
 }

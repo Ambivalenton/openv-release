@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.R
-import dev.ambivalenton.openv.data.model.TimetableProfile
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.ui.components.AppIcon
 import java.text.Normalizer
@@ -25,11 +24,10 @@ import java.util.Locale
 
 /**
  * M11: one findable setting: its name, the page that holds it, the words people use for it (German
- * and English) and, where a page is long, the frame to scroll to. [available] hides options the
- * running edition does not have.
+ * and English) and, where a page is long, the frame to scroll to.
  */
 data class SettingsSearchEntry(val titleKey: String, val page: SettingsPage, val words: List<String>,
-    val anchor: String? = null, val available: Boolean = true, val noteKey: String? = null,
+    val anchor: String? = null, val noteKey: String? = null,
     /** Build 121: for a hit in a page's own texts, the passage around the word (already translated). */
     val excerpt: String? = null)
 
@@ -40,14 +38,17 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("Sichern & Übertragen", SettingsPage.MODES,
         listOf("backup", "sicherung", "sichern", "export", "import", "übertragen", "wiederherstellen", "neues handy", "restore", "transfer"), anchor = "backup"),
     SettingsSearchEntry("Suchverlauf löschen", SettingsPage.SERVICES,
-        listOf("cache", "verlauf", "history", "zwischenspeicher", "löschen", "gespeicherte fahrten", "delete", "clear")),
+        listOf("verlauf", "history", "häufig gesucht", "löschen", "delete", "clear")),
+    SettingsSearchEntry("Zwischengespeicherte Fahrten löschen", SettingsPage.SERVICES,
+        listOf("cache", "zwischenspeicher", "zuletzt gesucht", "gespeicherte fahrten", "löschen", "delete", "clear")),
     SettingsSearchEntry("Fahrpläne merken", SettingsPage.SERVICES,
         listOf("offline", "ohne internet", "merken", "gemerkt", "fahrplan", "sollzeiten", "lokal", "remember", "timetable", "no internet", "local")),
     SettingsSearchEntry("Server, Ortssuche & Karten", SettingsPage.SERVICES,
         listOf("wlan", "wifi", "wi-fi", "internet", "mobile daten", "datenverbrauch", "server", "karten", "map", "online", "netz", "network"),
         noteKey = "Öpen-V nutzt jede Internetverbindung; eine eigene WLAN-Einstellung gibt es nicht."),
-    SettingsSearchEntry("Fahrplandienst wählen", SettingsPage.SERVICES,
-        listOf("fahrplandienst", "anbieter", "provider", "datenquelle", "region", "service", "transit service"), available = TimetableProfile.serviceChoice),
+    // Build 169: one fixed service per build – the search leads to its reach, not to a choice.
+    SettingsSearchEntry("Fahrplandaten & Reichweite", SettingsPage.SERVICES,
+        listOf("fahrplandienst", "anbieter", "provider", "datenquelle", "quelle", "vrr", "region", "reichweite", "abdeckung", "service", "transit service", "coverage")),
     SettingsSearchEntry("Gehtempo", SettingsPage.WALKING,
         listOf("gehtempo", "gehgeschwindigkeit", "laufen", "gehen", "fußweg", "fußwege", "walking", "walking speed", "speed", "tempo", "langsam", "schnell")),
     SettingsSearchEntry("Verkehrsmittel", SettingsPage.SEARCH,
@@ -60,7 +61,7 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         listOf("design", "theme", "farbe", "farben", "dunkel", "hell", "nacht", "tag", "dark", "light", "color", "colour")),
     SettingsSearchEntry("Tag & Nacht", SettingsPage.DESIGN, listOf("tag", "nacht", "sonnenaufgang", "sonnenuntergang", "automatisch", "day", "night", "sunrise", "sunset"), anchor = "day-night"),
     SettingsSearchEntry("Hintergrund", SettingsPage.DESIGN, listOf("hintergrund", "hintergrundbild", "bild", "foto", "farbe", "verlauf", "wallpaper", "background", "picture", "photo", "image", "gradient", "schleier"), anchor = "wallpaper"),
-    SettingsSearchEntry("Größe der Favoriten-Symbole", SettingsPage.FAVORITES, listOf("symbol", "symbole", "icon", "icons", "größe", "groß", "klein", "size", "favoriten")),
+    SettingsSearchEntry("Größe der Favoriten-Symbole", SettingsPage.NETWORK_PLAN, listOf("symbol", "symbole", "icon", "icons", "größe", "groß", "klein", "size", "favoriten")),
     SettingsSearchEntry("Anzeigetafel-Design", SettingsPage.BOARD, listOf("anzeigetafel", "tafel", "abfahrten", "board", "departures", "widget")),
     SettingsSearchEntry("Balkendiagramm-Design", SettingsPage.TIMELINE, listOf("balken", "balkendiagramm", "diagramm", "zeitstrahl", "timeline", "chart")),
     SettingsSearchEntry("Netzplan-Design", SettingsPage.NETWORK_PLAN, listOf("netzplan", "linien", "fahrzeuge", "vehicles", "network plan")),
@@ -79,7 +80,7 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         listOf("ruhemodus", "stromsparen", "stromsparmodus", "akku", "energie", "schwarz", "weiß", "minimalismus", "quiet", "battery", "power")),
     SettingsSearchEntry("Info & Hilfe", SettingsPage.INFO,
         listOf("hilfe", "anleitung", "begriffe", "glossar", "datenschutz", "lizenz", "lizenzen", "impressum", "help", "privacy", "licence", "license")),
-).filter { it.available }
+)
 
 /** Lower case without accents and with ß as ss, so "Größe" and "grosse" meet. */
 internal fun searchKey(text: String): String = Normalizer.normalize(text.lowercase(Locale.ROOT).replace("ß", "ss"), Normalizer.Form.NFD)

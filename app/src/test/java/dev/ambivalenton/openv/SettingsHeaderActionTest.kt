@@ -61,7 +61,7 @@ class SettingsHeaderActionTest {
             assertEquals(SettingsPage.MODES_MORE, navigation.page)
             assertEquals("settings-header-action", navigation.anchor)
         }
-        compose.onNode(hasClickAction() and hasText("Nichts")).performClick()
+        compose.onNode(hasClickAction() and hasText("Keine")).performClick()
         compose.runOnIdle {
             val read = Json.decodeFromString<AppSettings>(Json.encodeToString(settings))
             assertEquals(SettingsHeaderAction.NONE, read.settingsHeaderAction)

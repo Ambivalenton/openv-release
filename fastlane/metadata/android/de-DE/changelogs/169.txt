@@ -1,0 +1,3 @@
+• Dienste & Daten: keine Scheinauswahl beim Fahrplandienst mehr, dafür Quelle und Reichweite.
+• Suchverlauf und zwischengespeicherte Fahrten getrennt löschen, jeweils mit Rückfrage.
+• Einstellungssuche führt überall zur richtigen Stelle; persönliche Themes lassen die Tafel-Haltestellen in Ruhe.

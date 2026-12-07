@@ -32,38 +32,35 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     TYPOGRAPHY("Schrift & Lesbarkeit","Schriftgröße, Lesbarkeit und Formen"),
     TIMELINE("Balkendiagramm-Design","Formen, Linien und Farben deiner Verbindungen"),
     NETWORK_PLAN("Netzplan-Design","Linien, Stationen und Fahrzeuge im Favoriten-Netzplan"),
-    WIDGET("Favoriten-Widget","Favoriten auf dem Startbildschirm"),
     FAVORITES("Favoriten","Orte, Symbole und Zeitregeln"),
     TRAVEL("Fahrt & Navigation","Suche, Suchtreffer und Fußwege"),
     SEARCH("Verbindungssuche","Verbindungswahl, Puffer und Abfahrtsumkreis"),
     SEARCH_PRIORITY("Reihenfolge der Suchtreffer","Favoriten, bereits gesuchte Orte, Haltestellen und Adressen"),
-    WALKING_TIMELINE("Fußwege im Balkendiagramm","Anzeige und Gehgeschwindigkeit"),
     WALKING("Fußwege & Navigation","Gehtempo, Gehzeiten und Navigation"),
     SERVICES("Dienste & Daten","Fahrplan, Ortssuche, Karten und Suchverlauf"),
     INFO("Info & Hilfe","Anleitungen, Begriffe und rechtliche Informationen"),
-    LEGAL("Rechtliches","Datenschutz, Herausgeber und Lizenzen"),
-    HELP("Hilfe","Einführung und Reichweite"),
     APP_LOGO("App-Logo","Dein Symbol auf dem Startbildschirm");
 
     val parent: SettingsPage? get()=when(this) {
         ROOT -> null
         APP_THEME,BOARD,SENTENCES,TYPOGRAPHY,TIMELINE,NETWORK_PLAN,APP_LOGO -> DESIGN
         MODES_MORE -> MODES
-        WIDGET -> null
         // "Startpunkt" is gone: the start field in Suchen offers the manual start and the GPS switch.
-        SEARCH,SEARCH_PRIORITY,WALKING_TIMELINE,WALKING -> TRAVEL
+        SEARCH,SEARCH_PRIORITY,WALKING -> TRAVEL
         // Services and data are found under info & help.
-        LEGAL,HELP,SERVICES -> INFO
+        SERVICES -> INFO
         else -> ROOT
     }
     val kind: SettingsTileKind get()=if(this==SEARCH_PRIORITY) SettingsTileKind.INLINE else SettingsTileKind.PAGE
-    val children: List<SettingsPage> get()=entries.filter {it.parent==this && it!=WALKING_TIMELINE}
+    val children: List<SettingsPage> get()=entries.filter {it.parent==this}
 }
 
 @Stable class SettingsNavigationState(initial: SettingsPage=SettingsPage.ROOT) {
-    var page by mutableStateOf(if(initial==SettingsPage.WALKING_TIMELINE)SettingsPage.WALKING else if(initial==SettingsPage.WIDGET)SettingsPage.DESIGN else if(initial in setOf(SettingsPage.LEGAL,SettingsPage.HELP)) SettingsPage.INFO else initial)
+    // Build 169: the redirect-only pages (widget, walking in the chart, legal, help) are gone; a saved name of one of
+    // them restores the root (see the saver below).
+    var page by mutableStateOf(initial)
         private set
-    fun open(destination: SettingsPage) {page=if(destination==SettingsPage.WALKING_TIMELINE)SettingsPage.WALKING else if(destination==SettingsPage.WIDGET)SettingsPage.DESIGN else if(destination in setOf(SettingsPage.LEGAL,SettingsPage.HELP)) SettingsPage.INFO else destination}
+    fun open(destination: SettingsPage) {page=destination}
     /** M11: the frame a search hit points to; the page consumes it once it has scrolled there. */
     var anchor by mutableStateOf<String?>(null)
     fun openAt(destination: SettingsPage, target: String?) {open(destination);anchor=target}
@@ -81,7 +78,7 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
 
 @Composable internal fun SettingsMenu(page:SettingsPage,onOpen:(SettingsPage)->Unit,
     excluded:Set<SettingsPage> = emptySet(),onSecretHold:((SettingsPage)->Unit)?=null,inlineContent:@Composable (SettingsPage)->Unit={}) {
-    page.children.filterNot {it in excluded || it==SettingsPage.WALKING_TIMELINE}.forEachIndexed {index,child->
+    page.children.filterNot {it in excluded}.forEachIndexed {index,child->
         // 2.8: three seconds on "Design & Darstellung" open the hidden window; a tap still opens the page.
         val secret=if(child==SettingsPage.DESIGN && onSecretHold!=null) Modifier.secretHold {onSecretHold(child)} else Modifier
         Box(secret) {

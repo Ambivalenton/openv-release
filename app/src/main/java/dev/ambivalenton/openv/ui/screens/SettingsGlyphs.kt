@@ -90,7 +90,7 @@ internal val LocalCurrentAppLogo=staticCompositionLocalOf<dev.ambivalenton.openv
                     SettingsPage.TRAVEL->routeGlyph(ink,t,p)
                     SettingsPage.SEARCH->searchGlyph(ink,t,p)
                     SettingsPage.SEARCH_PRIORITY->orderGlyph(ink,t,p)
-                    SettingsPage.WALKING,SettingsPage.WALKING_TIMELINE->walkGlyph(ink,t,p,footprint)
+                    SettingsPage.WALKING->walkGlyph(ink,t,p,footprint)
                     SettingsPage.SERVICES->servicesGlyph(ink,t,p)
                     else->infoGlyph(ink,t,p)
                 }

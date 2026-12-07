@@ -53,7 +53,6 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     var themeFeedback by remember{mutableStateOf<String?>(null)}
     val themeScope=rememberCoroutineScope()
     val tutorials=dev.ambivalenton.openv.ui.tutorial.LocalTutorialState.current
-    var provider by rememberSaveable {mutableStateOf(false)}
     var boardPicker by rememberSaveable {mutableStateOf(false)}
     var services by rememberSaveable {mutableStateOf(false)}
     var favoriteEditor by rememberSaveable {mutableStateOf(false)}
@@ -121,7 +120,6 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         SettingsPage.BUILDER -> AppBuilderSettings(settings,vm::settings)
                         SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
                             when(child) {
-                                SettingsPage.WALKING_TIMELINE->TimelineWalkingSettings(settings,vm::settings)
                                 SettingsPage.WALKING->TimelineWalkingSettings(settings,vm::settings)
                                 SettingsPage.SEARCH_PRIORITY->SearchPrioritySettings(settings,vm::settings)
                                 else->Unit
@@ -168,31 +166,27 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         SettingsPage.TYPOGRAPHY -> ReadabilitySettings(settings,vm::settings)
                         SettingsPage.TIMELINE -> TimelineDesignSettings(ui.store,vm)
                         SettingsPage.NETWORK_PLAN -> dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,options=true,update=vm::settings)
-                        SettingsPage.WIDGET -> Unit // Legacy destinations redirect to Design.
                         SettingsPage.FAVORITES -> FavoriteSettingsContent(ui.store,
                             onAdd={editFavorite=null;favoriteEditor=true},onEdit={editFavorite=it;favoriteEditor=true},
                             onSettings=vm::settings,onGridSize=vm::setGridSize)
                         // 2.4: framed groups; the transport-mode filter moved here from the search screen.
                         SettingsPage.SEARCH -> ConnectionSearchSettings(settings,vm::settings,ui.store.dismissedNotices.size,vm::restoreAllNotices)
-                        SettingsPage.WALKING_TIMELINE -> TimelineWalkingSettings(settings,vm::settings)
                         SettingsPage.WALKING -> TimelineWalkingSettings(settings,vm::settings)
                         SettingsPage.SEARCH_PRIORITY -> SearchPrioritySettings(settings,vm::settings)
-                        SettingsPage.SERVICES -> {
-                            ProviderNotice(settings.engine)
-                            TextButton({provider=true}) {Text(tr("Fahrplandienst wählen"))}
-                            TextButton({services=true}) {Text(tr("Server, Ortssuche & Karten"))}
-                            TextButton(vm::clearHistory) {Text(tr("Suchverlauf löschen"))}
-                            // Build 131: the remembered timetable – on/off, what it holds, delete.
-                            LearnedTimetableSettings(settings.learnTimetable, vm::setLearnTimetable, vm::clearLearnedTimetable, vm::learnedCounts)
-                            // Build 117: own punctuality reports (reliability estimate), local only.
-                            if(!ui.store.reliability.isEmpty)TextButton(vm::clearPunctuality,Modifier.testTag("clear-punctuality")) {
-                                Text(tr("Eigene Pünktlichkeitsangaben löschen (%1\$s)",ui.store.reliability.reports))}
+                        // Build 169: one fixed timetable service – its reach instead of a choice; each local delete names its scope.
+                        SettingsPage.SERVICES -> ServicesSettings(settings.engine,ui.store.history.size,ui.cachedSearches.size,
+                            settings.learnTimetable,vm::setLearnTimetable,vm::clearLearnedTimetable,vm::learnedCounts,
+                            if(ui.store.reliability.isEmpty)0 else ui.store.reliability.reports,vm::clearPunctuality,{services=true}) {scope->
+                            when(scope) {
+                                LocalDataScope.HISTORY->vm.clearHistory(alsoCache=false)
+                                LocalDataScope.CACHE->vm.clearJourneyCache()
+                            }
                         }
-                        SettingsPage.INFO,SettingsPage.LEGAL,SettingsPage.HELP -> {
+                        SettingsPage.INFO -> {
                             InfoHelpContent(onDocument={legalDocument=it},onGlossary={glossary=true},
                                 onTutorials={tutorials?.restart();vm.resetTutorials()},
                                 onSetup=vm::restartOnboarding,onEasterEgg={vibecoded=true})
-                            SettingsMenu(SettingsPage.INFO,navigation::open,setOf(SettingsPage.LEGAL,SettingsPage.HELP))
+                            SettingsMenu(SettingsPage.INFO,navigation::open)
                         }
                     }
                 }
@@ -225,7 +219,6 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
         otherFavorites=ui.store.favorites.filter {it.id!=editFavorite?.id},
         partnerFor={id->ui.store.connectionPartnerFor(id)},onConnect={a,b->vm.connectNodes(a,b)!=null})
     if(services) ServiceSettingsSheet(settings,{change->vm.settings(change);services=false},{services=false})
-    if(provider) ProviderPicker(settings,{change->vm.settings(change);provider=false},{provider=false})
 }
 
 @Composable

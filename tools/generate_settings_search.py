@@ -33,7 +33,7 @@ PAGES = {
     'NETWORK_PLAN': ['NetworkPlanDesignSettings'],
     'FAVORITES': ['FavoriteSettingsContent'],
     'SEARCH': ['ConnectionSearchSettings'],
-    'SERVICES': ['ProviderNotice'],
+    'SERVICES': ['ServicesSettings'],
     'INFO': ['InfoHelpContent'],
 }
 # How deep calls are followed from a page's root, and on how many pages a text may appear at most.

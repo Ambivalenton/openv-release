@@ -1578,7 +1578,7 @@ class AppViewModel(
     fun restoreAllNotices() = mutate(refreshWidgets = false) { locations.restoreNotices(null) }
 
     /** M07: the search history, and only on request also the saved journeys of the cache. */
-    fun clearHistory(alsoCache: Boolean = true) = mutate {
+    fun clearHistory(alsoCache: Boolean) = mutate {
         if (alsoCache) { clearJourneyCache(); learned?.clear() }
         preferences.clearHistory()
         messages.send(if (alsoCache) tr("Suchverlauf und zwischengespeicherte Fahrten gelöscht") else tr("Suchverlauf gelöscht"))

@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.7] (169) · 2026-12-07
+
+- Altlasten bereinigt. „Fahrplandienst wählen“ unter Dienste & Daten bot nur einen einzigen Dienst an. Die Schaltfläche ist weg, ebenso der Fehler-Knopf „Zu … wechseln“. Stattdessen zeigt der Rahmen „Fahrplandaten & Reichweite“, woher die Fahrten kommen und wie weit sie reichen.
+- Löschen sagt jetzt vorher, was passiert. „Suchverlauf löschen“ entfernte bisher ohne Rückfrage auch die zwischengespeicherten Fahrten und den gemerkten Fahrplan. Unter „Lokale Daten“ lassen sich Suchverlauf und zwischengespeicherte Fahrten jetzt getrennt löschen. Beide fragen nach und nennen, was erhalten bleibt; der gemerkte Fahrplan hat weiter einen eigenen Knopf. Ist nichts gespeichert, steht das auf dem Knopf.
+- Einstellungssuche: „Größe der Favoriten-Symbole“ führt zum Netzplan-Design, wo die Einstellung steht. „Fahrplandienst“, „Anbieter“ oder „VRR“ führen zu „Fahrplandaten & Reichweite“, „Cache“ oder „Zuletzt gesucht“ zum neuen Löschknopf.
+- Persönliche Themes speichern von der Anzeigetafel nur noch Design und Farben. Ändert man danach Haltestellen oder Verkehrsmittel der Tafel, bleibt das Theme als aktiv markiert.
+- Schnellaktion oben in den Einstellungen: Die Auswahl heißt „Keine“ und „Tag & Nacht“ statt „Nichts“ und „Tag/Nacht Button“.
+- Aufgeräumt: alte, nicht mehr erreichbare Einstellungsseiten und 162 nicht mehr verwendete Übersetzungen.
+
 ## [1.2.4.6] (168) · 2026-12-07
 
 - Übersicht-Design: Der Hinweis „Vorschau · Zum Vergrößern antippen“ steht jetzt als kleine Karte direkt links neben der Vorschau und zeigt mit einer Spitze auf sie. Vorher stand er am linken Rand, und die Optionen liefen beim Scrollen unter ihm hindurch, sodass sich die Texte überlagerten. Sobald die Seite scrollt oder die Vorschau größer in die Mitte fährt, federt der Hinweis mit leichter Neigung nach links aus dem Bildschirm. Ist die Seite wieder ganz oben und die Vorschau in ihrer Ecke, federt er zurück. Auch ein Tippen auf den Hinweis vergrößert die Vorschau.

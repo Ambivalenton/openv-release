@@ -17,7 +17,7 @@ import dev.ambivalenton.openv.ui.AppUiState
 import kotlinx.coroutines.delay
 
 /** H05: the next step a failure message offers. Every screen maps the same cause to the same step. */
-enum class FailureStep { RETRY, RELOAD, CHOOSE_START, CHANGE_TIME, CHECK_PRODUCTS, COVERAGE, SWITCH_PROVIDER }
+enum class FailureStep { RETRY, RELOAD, CHOOSE_START, CHANGE_TIME, CHECK_PRODUCTS, COVERAGE }
 
 /** Where a failure is shown; it only changes the wording of the retry action. */
 enum class FailureContext { PLACE_SEARCH, RESULTS, DEPARTURES }
@@ -26,10 +26,10 @@ enum class FailureContext { PLACE_SEARCH, RESULTS, DEPARTURES }
 data class FailureCopy(val title: String, val body: String?, val primary: FailureStep?, val secondary: FailureStep? = null)
 
 /**
- * H05/H06: one mapping from cause to message and step. [provider] is the short name of the active
- * service; [alternative] names another service whose region fits (only when a build offers several).
+ * H05/H06: one mapping from cause to message and step. [provider] is the short name of the active service. Build 169:
+ * each build has exactly one timetable service, so no step offers to switch it.
  */
-fun failureCopy(failure: TransitFailure, context: FailureContext, now: Long, provider: String? = null, alternative: String? = null): FailureCopy {
+fun failureCopy(failure: TransitFailure, context: FailureContext, now: Long, provider: String? = null): FailureCopy {
     val retry = if (context == FailureContext.DEPARTURES) FailureStep.RELOAD else FailureStep.RETRY
     return when (failure.kind) {
         FailureKind.OFFLINE -> FailureCopy(tr("Keine Internetverbindung"),
@@ -49,8 +49,7 @@ fun failureCopy(failure: TransitFailure, context: FailureContext, now: Long, pro
         FailureKind.NO_COVERAGE -> FailureCopy(
             provider?.let { tr("Haltestelle gefunden. Für diese Strecke fehlen Antworten von %1\$s.", it) }
                 ?: tr("Haltestelle gefunden. Für diese Strecke fehlen Antworten des Fahrplandienstes."),
-            tr("Fahrten hängen vom Fahrplandienst ab."), FailureStep.COVERAGE,
-            FailureStep.SWITCH_PROVIDER.takeIf { alternative != null })
+            tr("Fahrten hängen vom Fahrplandienst ab."), FailureStep.COVERAGE)
         FailureKind.NO_CONNECTION -> FailureCopy(tr("Für diese Zeit sind keine passenden Fahrten verfügbar"),
             tr("Fahrten hängen vom Fahrplandienst ab."), FailureStep.CHANGE_TIME, FailureStep.CHECK_PRODUCTS)
         FailureKind.OTHER -> FailureCopy(failure.detail?.takeIf { it.isNotBlank() } ?: tr("Etwas ist schiefgegangen."),
@@ -58,15 +57,14 @@ fun failureCopy(failure: TransitFailure, context: FailureContext, now: Long, pro
     }
 }
 
-/** Label of a step; [alternative] names the service for [FailureStep.SWITCH_PROVIDER]. */
-fun failureStepLabel(step: FailureStep, alternative: String? = null): String = when (step) {
+/** Label of a step. */
+fun failureStepLabel(step: FailureStep): String = when (step) {
     FailureStep.RETRY -> tr("Erneut suchen")
     FailureStep.RELOAD -> tr("Erneut laden")
     FailureStep.CHOOSE_START -> tr("Start wählen")
     FailureStep.CHANGE_TIME -> tr("Zeit ändern")
     FailureStep.CHECK_PRODUCTS -> tr("Verkehrsmittel prüfen")
     FailureStep.COVERAGE -> tr("Abdeckung ansehen")
-    FailureStep.SWITCH_PROVIDER -> alternative?.let { tr("Zu %1\$s wechseln", it) } ?: tr("Fahrplandienst wechseln")
 }
 
 /** Retry steps wait for a pause the service asked for (HTTP 429/503 with Retry-After). */
@@ -79,7 +77,7 @@ private fun waits(step: FailureStep) = step == FailureStep.RETRY || step == Fail
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FailurePanel(failure: TransitFailure, context: FailureContext, onStep: (FailureStep) -> Unit, modifier: Modifier = Modifier,
-    provider: String? = null, alternative: String? = null,
+    provider: String? = null,
     /** Build 122: the search that is kept for "Erneut suchen" (start → destination · time). */
     kept: String? = null) {
     var now by remember(failure) { mutableLongStateOf(System.currentTimeMillis()) }
@@ -87,7 +85,7 @@ fun FailurePanel(failure: TransitFailure, context: FailureContext, onStep: (Fail
         while (failure.waitSeconds(System.currentTimeMillis()) != null) { delay(1_000); now = System.currentTimeMillis() }
         now = System.currentTimeMillis()
     }
-    val copy = failureCopy(failure, context, now, provider, alternative)
+    val copy = failureCopy(failure, context, now, provider)
     val paused = failure.waitSeconds(now) != null
     Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer,
         shape = dev.ambivalenton.openv.ui.theme.appCorner(20.dp),
@@ -100,7 +98,7 @@ fun FailurePanel(failure: TransitFailure, context: FailureContext, onStep: (Fail
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOfNotNull(copy.primary, copy.secondary).forEach { step ->
                     TextButton({ onStep(step) }, Modifier.heightIn(min = 48.dp).testTag("failure-step-${step.name.lowercase()}"),
-                        enabled = !(paused && waits(step))) { Text(failureStepLabel(step, alternative)) }
+                        enabled = !(paused && waits(step))) { Text(failureStepLabel(step)) }
                 }
             }
         }

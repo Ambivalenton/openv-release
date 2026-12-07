@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class SettingsHeaderAction(val titleKey: String) {
-    NONE("Nichts"),
-    DAY_NIGHT("Tag/Nacht Button"),
+    NONE("Keine"),
+    DAY_NIGHT("Tag & Nacht"),
     PLANNER("Planermodus"),
     QUIET("Ruhemodus"),
     POWER_SAVING("Stromsparmodus");

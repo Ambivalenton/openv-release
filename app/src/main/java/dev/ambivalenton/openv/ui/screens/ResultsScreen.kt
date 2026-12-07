@@ -190,7 +190,6 @@ fun ResultsScreen(
                         // H05: cause and matching step; bars that are already shown stay above.
                         if (failure != null) FailurePanel(failure, FailureContext.RESULTS, onFailureStep,
                             provider = dev.ambivalenton.openv.data.model.TimetableProfile.shortName(ui.store.settings.engine),
-                            alternative = coverageAlternative(ui),
                             kept = ui.query?.takeIf { failure.kind != FailureKind.NO_CONNECTION && failure.kind != FailureKind.NO_COVERAGE }
                                 ?.let { q -> "${q.origin.name} → ${q.destination.name} · ${dev.ambivalenton.openv.data.model.clockTime(q.time)}" })
                         else ErrorPanel(error, onRetry)
@@ -458,10 +457,3 @@ private fun PagingErrorRail(retry: PagingRetry, onRetry: () -> Unit) {
     }
 }
 
-/** H06: another built-in service whose region fits this search (only when a build offers several), as its short name. */
-internal fun coverageAlternative(ui: AppUiState): String? {
-    val query = ui.query ?: return null
-    val engine = dev.ambivalenton.openv.data.model.TimetableProfile.alternativeEngine(query.origin, query.destination, ui.store.settings.engine)
-        ?: return null
-    return dev.ambivalenton.openv.data.model.TimetableProfile.shortName(engine)
-}

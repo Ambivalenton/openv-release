@@ -24,14 +24,26 @@ const val MAX_PERSONAL_THEMES=30
 fun personalThemeName(value:String)=Normalizer.normalize(value.trim(),Normalizer.Form.NFC)
 fun personalThemeNameKey(value:String)=personalThemeName(value).lowercase(Locale.ROOT)
 fun validPersonalThemeName(value:String)=value.length in 1..48&&value.none{it.isISOControl()}&&value==personalThemeName(value)
+/**
+ * Build 169 · the board's look only: design and own colours. Which stops it lists, their order, the transport modes and
+ * the rotation are functions of the board and stay as they are when a theme is applied.
+ */
+fun BoardSettings.lookOnly()=BoardSettings(design=design,customColors=customColors)
+
 fun AppSettings.personalDesign(logo:AppLogo)=PersonalDesign(appearanceProfile(),fontId,
     overview.copy(bufferMinutes=0f,routingPreferences=OverviewRoutingPreferences()),
-    board.copy(selectedStop=null),timelineShowWalking,logo.currentReplacement(),networkPlanDesign,
+    board.lookOnly(),timelineShowWalking,logo.currentReplacement(),networkPlanDesign,
     // Build 153: a theme keeps the day and the night background, each on its own.
     dayNight.copy(lastAutoNight=null,dayWallpaper=wallpaperFor(false),nightWallpaper=wallpaperFor(true)))
 
-/** 2.10: whether [design] is the design shown now (older themes without day/night or backgrounds compare without them). */
-fun PersonalDesign.matches(current:PersonalDesign)=when {
+/**
+ * 2.10: whether [design] is the design shown now (older themes without day/night or backgrounds compare without them).
+ * Build 169: the board compares by its look only, also for themes saved with the whole board before.
+ */
+fun PersonalDesign.matches(current:PersonalDesign):Boolean=
+    copy(board=board.lookOnly()).matchesLook(current.copy(board=current.board.lookOnly()))
+
+private fun PersonalDesign.matchesLook(current:PersonalDesign)=when {
     dayNight==null -> current.copy(dayNight=null)==this
     dayNight.dayWallpaper==null && dayNight.nightWallpaper==null ->
         current.copy(dayNight=current.dayNight?.copy(dayWallpaper=null,nightWallpaper=null))==this
@@ -50,7 +62,7 @@ fun AppSettings.withPersonalDesign(d:PersonalDesign):AppSettings {
         timelineTheme=p.timelineTheme,timelineLabelControl=p.timelineLabelControl,timelineSeed=p.timelineSeed,
         timelinePalettes=p.timelinePalettes,timelineLineColors=p.timelineLineColors,timelineShowWalking=d.timelineShowWalking,
         overview=d.overview.copy(bufferMinutes=overview.bufferMinutes,routingPreferences=overview.routingPreferences),
-        board=d.board.copy(selectedStop=board.selectedStop),networkPlanDesign=d.networkPlan ?: networkPlanDesign,
+        board=board.copy(design=d.board.design,customColors=d.board.customColors),networkPlanDesign=d.networkPlan ?: networkPlanDesign,
         // Build 153: the theme's own day and night backgrounds; themes saved before keep the current ones.
         dayNight=d.dayNight?.copy(lastAutoNight=dayNight.lastAutoNight,
             dayWallpaper=d.dayNight.dayWallpaper ?: dayNight.dayWallpaper,

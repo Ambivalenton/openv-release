@@ -130,7 +130,8 @@ class Build92UiTest {
         // Services & data under info & help, without export and import.
         compose.onNodeWithTag("settings-INFO").performScrollTo().performClick()
         compose.onNodeWithTag("settings-SERVICES").performScrollTo().performClick()
-        compose.onNodeWithText("Fahrplandienst wählen").assertExists()
+        compose.onNodeWithTag("services-coverage").assertExists()
+        compose.onNodeWithText("Fahrplandienst wählen").assertDoesNotExist()
         compose.onNodeWithTag("backup-export").assertDoesNotExist()
         compose.onNodeWithTag("settings-back").performClick()
         compose.onNodeWithTag("settings-SERVICES").assertExists()

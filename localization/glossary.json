@@ -276,8 +276,8 @@
     "de": "Suchverlauf",
     "en": "Search history",
     "category": "Daten & Standort",
-    "description_de": "Frühere Suchwege und kurzzeitig gespeicherte Ergebnisse auf deinem Gerät. Unter Info & Hilfe → Dienste & Daten kannst du den Verlauf löschen; dabei werden auch zugehörige Reise-Zwischenspeicher geleert.",
-    "description_en": "Previous searches and briefly cached results on your device. Delete the history under Info & help → Services & data to clear related journey caches too."
+    "description_de": "Frühere Suchwege und die bereits gesuchten Orte auf deinem Gerät. Unter Info & Hilfe → Dienste & Daten löschst du den Verlauf und die zwischengespeicherten Fahrten getrennt; vorher steht jeweils da, was erhalten bleibt.",
+    "description_en": "Previous searches and places you searched for, on your device. Under Info & help → Services & data you delete the history and the cached journeys separately; each says first what is kept."
   },
   {
     "id": "backup",

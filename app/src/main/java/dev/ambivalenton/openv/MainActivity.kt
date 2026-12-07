@@ -1283,7 +1283,6 @@ private fun OpenVNavigation(
                                 FailureStep.CHANGE_TIME->openHome(HomeTab.SEARCH)
                                 FailureStep.CHECK_PRODUCTS->{settingsNavigation.open(SettingsPage.SEARCH);nav.navigate("settings") {launchSingleTop=true}}
                                 FailureStep.COVERAGE->coverageDocument=true
-                                FailureStep.SWITCH_PROVIDER->{settingsNavigation.open(SettingsPage.SERVICES);nav.navigate("settings") {launchSingleTop=true}}
                             }},
                             onChangeDestination={openHome(HomeTab.SEARCH);focusDestinationRequest++},
                             onRestore={r->vm.restoreResults(r.destination,r.origin,r.time,r.mode,r.current,r.cacheId,r.selectedTripId)},
