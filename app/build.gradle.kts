@@ -4,6 +4,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.Duration
 
 plugins {
     id("com.android.application")
@@ -169,6 +170,15 @@ tasks.withType<Test>().configureEach {
     inputs.files(syncRobolectricRuntime).withPropertyName("robolectricRuntime").withPathSensitivity(PathSensitivity.NAME_ONLY)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
+    // Build 170: a hanging test fails the step after 35 minutes (a full run takes about 6) instead of using up the
+    // whole CI job; on CI every started and failed test is logged, so the log names the one that hangs.
+    timeout.set(Duration.ofMinutes(35))
+    if (System.getenv("CI") == "true") {
+        testLogging {
+            events("started", "failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
 }
 
 // Verify actual class definitions in R8's executable output. Mapping files may omit unchanged
