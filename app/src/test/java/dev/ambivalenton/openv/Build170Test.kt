@@ -83,7 +83,7 @@ class Build170SettingsTest {
         // Build 171: three groups – the app (modes, then design) on top, the journeys, then data and help.
         assertEquals(listOf(SettingsPage.MODES, SettingsPage.DESIGN, SettingsPage.FAVORITES, SettingsPage.TRAVEL, SettingsPage.JOURNEY,
             SettingsPage.DEPARTURES, SettingsPage.SERVICES, SettingsPage.INFO), root)
-        assertEquals(listOf("Deine App", "Deine Wege", "Daten & Hilfe"), root.mapNotNull { it.groupKey })
+        assertEquals(listOf("Deine App", "Deine Wege", "Deine Daten & Hilfe"), root.mapNotNull { it.groupKey })
         assertEquals(listOf(SettingsPage.BUILDER, SettingsPage.MODES_MORE), SettingsPage.MODES.children)
         assertEquals(listOf(SettingsPage.SEARCH, SettingsPage.SEARCH_PRIORITY, SettingsPage.WALKING), SettingsPage.TRAVEL.children)
         // Every page is reachable from the root, none sits deeper than two levels.

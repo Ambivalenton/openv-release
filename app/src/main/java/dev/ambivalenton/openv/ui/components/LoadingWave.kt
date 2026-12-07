@@ -26,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -42,9 +46,9 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /*
- * Build 171 · the loading wave replaces the loading dots. It is one closed, organic element – an organic ribbon
- * (OrganicRibbon.kt) with rounded ends, fullest in the middle and slimmer towards both ends, where the wave also
- * comes to rest. At rest it is a quiet divider at 60 % of the width with a gentle ripple; while loading it springs
+ * Build 171 · the loading wave replaces the loading dots. Since 172 it is one even line with rounded ends (no longer a
+ * ribbon that swells in the middle, which read like a worm): its crests keep their height along the way, drift a
+ * little apart and together, and settle only at both ends. At rest it is a quiet divider at 60 % of the width with a gentle ripple; while loading it springs
  * out to the full width, flows calmly, and a lit swell travels along it in the accent colour. When something goes
  * wrong ([trouble]: a failed or retried request), it grows wider and its waves draw closer together, tinted towards
  * the error colour – still calm, never flickering. With reduced motion it stands still and shows loading only by
@@ -82,39 +86,49 @@ fun LoadingWave(modifier: Modifier = Modifier, isLoading: Boolean = false, troub
     }
     val path = remember { Path() }
     Box(modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxWidth().height(12.dp).testTag("loading-wave").semantics {
+        // Build 172: its own layer – the wave's frames redraw only the wave, never the chart or list around it.
+        Canvas(Modifier.fillMaxWidth().height(12.dp).graphicsLayer().testTag("loading-wave").semantics {
             if (isLoading) { contentDescription = description; progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }
         }) {
             val a = activity.coerceIn(0f, 1f)
             val tb = troubled.coerceIn(0f, 1f)
             val shownLoading = if (quiet && isLoading) 1f else a
+            val stroke = (1.6f + .35f * shownLoading + .7f * tb).dp.toPx()
             val rest = size.width * .6f
-            val span = rest + (size.width - 4.dp.toPx() - rest) * a
+            val span = rest + (size.width - stroke - 2.dp.toPx() - rest) * a
             val left = (size.width - span) / 2f
             val right = left + span
             val cy = size.height / 2f
             // Wider and closer waves when something went wrong.
-            val halfBase = (1f + .3f * shownLoading).dp.toPx() + .85f.dp.toPx() * tb
-            val amplitude = ((.9f + .8f * shownLoading) * (1f + .85f * tb)).dp.toPx()
-            val lambda = ((26f + 6f * a) * (1f - .45f * tb)).dp.toPx()
+            val amplitude = ((.9f + 1.5f * shownLoading) * (1f + .45f * tb)).dp.toPx().coerceAtMost(cy - stroke / 2f)
+            val lambda = ((24f + 6f * a) * (1f - .4f * tb)).dp.toPx()
             val phase = clock.phase.floatValue
-            // The lit swell travels from beyond the left end to beyond the right one.
+            val fade = (span * .07f).coerceAtLeast(1f)
+            val k = 2f * PI.toFloat() / lambda
+            // The lit stretch travels from beyond the left end to beyond the right one.
             val swellAt = left + (-.25f + 1.5f * clock.swell.floatValue) * span
             val swellWidth = span * .16f
             fun lift(x: Float) = if (quiet) 0f else a * exp(-((x - swellAt) / swellWidth).pow(2))
-            fun u(x: Float) = ((x - left) / span).coerceIn(0f, 1f)
             fun y(x: Float): Float {
-                // Level at both ends: the element closes in itself.
-                val envelope = sin(PI.toFloat() * u(x)).coerceAtLeast(0f).pow(.85f)
-                val wave = sin((x - left) / lambda * 2f * PI.toFloat() - phase) + .22f * sin((x - left) / lambda * 3.7f * PI.toFloat() - phase * 1.3f + 1.1f)
-                return cy + envelope * (amplitude + 1.4f.dp.toPx() * lift(x)) * wave / 1.22f
+                val d = x - left
+                // A real wave: one even line whose crests keep their height along the way and only settle at both ends.
+                // Its irregularity is slow – the crests drift a little apart and together and rise a little
+                // higher or lower – never a body that swells and thins like a worm.
+                val ends = smoothstep(0f, fade, d) * smoothstep(span, span - fade, d)
+                val drift = .09f * lambda * sin(d / (2.3f * lambda) * 2f * PI.toFloat() + phase * .21f)
+                val height = 1f + .2f * sin(d / (3.4f * lambda) * 2f * PI.toFloat() - phase * .37f + .8f)
+                val wave = sin((d + drift) * k - phase)
+                return cy + ends * height * (amplitude + .7f.dp.toPx() * lift(x)) * wave / 1.2f
             }
-            fun half(x: Float) = (halfBase * (.5f + .5f * sin(PI.toFloat() * u(x)).coerceAtLeast(0f).pow(.6f)) + .8f.dp.toPx() * lift(x))
-                .coerceAtMost(cy - 1f)
-            val body = organicRibbon(path, left, right, 1.5f.dp.toPx(), ::y, ::half)
-            drawPath(body, if (quiet && isLoading) lerp(base, light, .55f) else base)
-            if (!quiet && a > .01f) drawPath(body, Brush.horizontalGradient(0f to Color.Transparent, .5f to light.copy(alpha = .9f * a),
-                1f to Color.Transparent, startX = swellAt - swellWidth * 1.6f, endX = swellAt + swellWidth * 1.6f))
+            path.reset()
+            val step = 2.dp.toPx()
+            val n = kotlin.math.ceil(span / step).toInt().coerceAtLeast(2)
+            path.moveTo(left, y(left))
+            for (i in 1..n) { val x = left + span * i / n; path.lineTo(x, y(x)) }
+            val line = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            drawPath(path, if (quiet && isLoading) lerp(base, light, .55f) else base, style = line)
+            if (!quiet && a > .01f) drawPath(path, Brush.horizontalGradient(0f to Color.Transparent, .5f to light.copy(alpha = .9f * a),
+                1f to Color.Transparent, startX = swellAt - swellWidth * 1.6f, endX = swellAt + swellWidth * 1.6f), style = line)
         }
     }
 }

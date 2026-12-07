@@ -23,7 +23,7 @@ import dev.ambivalenton.openv.ui.components.secretHold
  * Build 170/171 · the settings in eight areas, three groups on the root page (see docs/architecture.md):
  * "Deine App" – how the app is operated and how it looks (modes first, then design) – "Deine Wege" – what the
  * app finds and how it accompanies you (favourites, search & walking, on the way, departures) – and
- * "Daten & Hilfe" – which data it keeps, help. Every setting has exactly one home; a page holds what changes the
+ * "Deine Daten & Hilfe" – which data it keeps, help. Every setting has exactly one home; a page holds what changes the
  * same part of the app. The order of the entries is the order on the pages; enum names are only saved
  * navigation state, an unknown one restores the root.
  */
@@ -66,11 +66,11 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     }
     val kind: SettingsTileKind get()=if(this==SEARCH_PRIORITY) SettingsTileKind.INLINE else SettingsTileKind.PAGE
     val children: List<SettingsPage> get()=entries.filter {it.parent==this}
-    /** Build 171: the heading of the root group a page starts ("Deine App", "Deine Wege", "Daten & Hilfe"), if any. */
+    /** Build 171: the heading of the root group a page starts ("Deine App", "Deine Wege", "Deine Daten & Hilfe"), if any. */
     val groupKey: String? get()=when(this) {
         MODES -> "Deine App"
         FAVORITES -> "Deine Wege"
-        SERVICES -> "Daten & Hilfe"
+        SERVICES -> "Deine Daten & Hilfe"
         else -> null
     }
 }

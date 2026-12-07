@@ -130,7 +130,8 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
     val spreading = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(content) {
         if (content != null && stage.averaged?.first !== content)
-            stage.averaged = content to withContext(Dispatchers.Default) { averageOf(content) }
+            // Build 172: a picture that cannot be read leaves the headings on the design's own background colour.
+            withContext(Dispatchers.Default) { runCatching { averageOf(content) }.getOrNull() }?.let { stage.averaged = content to it }
     }
     LaunchedEffect(targetKey, veil, grain, loading, quiet, content) {
         if (loading) return@LaunchedEffect

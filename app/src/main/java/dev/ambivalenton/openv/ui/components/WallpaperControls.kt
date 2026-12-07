@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.ambivalenton.openv.R
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.localization.tr
@@ -92,7 +93,11 @@ import kotlin.math.roundToInt
  * A veil in the design's ground colour keeps text readable. The new background spreads like a liquid from the place
  * that was tapped (Wallpaper.kt).
  */
-private enum class BackgroundTab(val titleKey: String) { DESIGN("Design"), COLORS("Generator"), MOTIF("Motiv"), PHOTO("Foto") }
+/** Build 172: each choice has its own symbol above its name, so a longer name like "Generator" never gets cut off. */
+private enum class BackgroundTab(val titleKey: String, val icon: Int) {
+    DESIGN("Design", R.drawable.ic_bg_design), COLORS("Generator", R.drawable.ic_bg_generator),
+    MOTIF("Motiv", R.drawable.ic_bg_motif), PHOTO("Foto", R.drawable.ic_bg_photo)
+}
 
 private fun WallpaperSettings.tab() = when (kind) {
     WallpaperKind.DESIGN -> BackgroundTab.DESIGN
@@ -319,8 +324,19 @@ internal fun themeHarmonies(scheme: ColorScheme): ThemeHarmonies {
         launch { lead.animateTo(target, spring(dampingRatio = .58f, stiffness = 620f)) }
         launch { trail.animateTo(target, spring(dampingRatio = .72f, stiffness = 230f)) }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(scheme.surfaceContainerHighest).testTag("wallpaper-switch")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(60.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(30.dp)).background(scheme.surfaceContainerHighest).testTag("wallpaper-switch")) {
         val cellPx = constraints.maxWidth.toFloat() / count
+        // Build 172: one size for every name – the largest at which the longest still fits its cell, so with large
+        // system type "Generator" is not set smaller than "Foto".
+        val labelStyle = MaterialTheme.typography.labelMedium
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val names = BackgroundTab.entries.map { tr(it.titleKey) }
+        val room = cellPx - with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+        val labelSize = remember(names, room, labelStyle) {
+            var size = labelStyle.fontSize.value
+            while (size > 8f && names.any { measurer.measure(it, labelStyle.copy(fontSize = size.sp), maxLines = 1).size.width > room }) size -= .5f
+            size.sp
+        }
         val inset = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.toPx() }
         Canvas(Modifier.matchParentSize()) {
             val from = minOf(lead.value, trail.value); val to = maxOf(lead.value, trail.value)
@@ -330,7 +346,7 @@ internal fun themeHarmonies(scheme: ColorScheme): ThemeHarmonies {
             val left = from * cellPx + inset; val right = (to + 1f) * cellPx - inset
             val top = inset + squeeze; val bottom = size.height - inset - squeeze
             drawRoundRect(scheme.primary, Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top),
-                androidx.compose.ui.geometry.CornerRadius((bottom - top) / 2f))
+                androidx.compose.ui.geometry.CornerRadius(minOf((bottom - top) / 2f, 25.dp.toPx())))
         }
         Row(Modifier.fillMaxSize().pointerInput(count, cellPx) {
             var last = -1
@@ -363,9 +379,13 @@ internal fun themeHarmonies(scheme: ColorScheme): ThemeHarmonies {
                         val from = minOf(lead.value, trail.value); val to = maxOf(lead.value, trail.value) + 1f
                         (minOf(to, tab.ordinal + 1f) - maxOf(from, tab.ordinal.toFloat())).coerceIn(0f, 1f)
                     }
-                    Text(tr(tab.titleKey), style = MaterialTheme.typography.labelLarge,
-                        color = androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, scheme.onPrimary, cover),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val ink = androidx.compose.ui.graphics.lerp(scheme.onSurfaceVariant, scheme.onPrimary, cover)
+                    Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // The chosen symbol grows a little as the capsule arrives.
+                        Icon(androidx.compose.ui.res.painterResource(tab.icon), null, Modifier.size(20.dp).graphicsLayer { val g = 1f + .1f * cover; scaleX = g; scaleY = g }, tint = ink)
+                        Text(tr(tab.titleKey), color = ink, style = labelStyle.copy(fontSize = labelSize), textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                    }
                 }
             }
         }

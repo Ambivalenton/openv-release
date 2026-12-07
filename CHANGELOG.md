@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.0] (172) · 2026-12-07
+
+- Die Ladewelle ist jetzt eine gleichmäßig dünne, wirklich wellenförmige Linie. Vorher schwoll sie in der Mitte an und wirkte wie ein Wurm. Leichte Unregelmäßigkeiten bleiben: Die Wellenkämme rücken etwas auseinander und zusammen und sind unterschiedlich hoch. An den Enden läuft sie ruhig aus. Sie zeichnet sich in einer eigenen Ebene neu, sodass Diagramm und Listen um sie herum dabei nicht mitgezeichnet werden.
+- Hintergrund: Die vier Reiter Design, Generator, Motiv und Foto haben eigene Symbole über dem Namen. Alle Namen stehen in derselben Größe vollständig da, auch bei großer Systemschrift. Die Auswahl gleitet weiterhin per Tippen oder Ziehen hin und her, das gewählte Symbol wächst dabei leicht.
+- Einstellungen: Die untere Gruppe heißt „Deine Daten & Hilfe“.
+- Durchschnittsfarbe eines Fotos für die Überschriften: Ein Foto, das sich nicht auslesen lässt, wird nun abgefangen. Die Überschriften richten sich dann nach der Hintergrundfarbe des Designs.
+
 ## [1.2.4.9] (171) · 2026-12-07
 
 - Einstellungen in drei Gruppen: Oben „Deine App“ mit Bedienung & Modi und Design & Darstellung, in der Mitte „Deine Wege“, unten „Daten & Hilfe“ mit Daten & Sicherung sowie Info & Hilfe.

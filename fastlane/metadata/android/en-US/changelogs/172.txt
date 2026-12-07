@@ -1,0 +1,4 @@
+• The loading wave is an even, slightly irregular wave instead of a swelling band.
+• Background: tabs with their own symbols, every name fully readable.
+• Settings: the bottom group is called "Your data & help".
+• Photos that cannot be read are handled when choosing the heading colour.

@@ -63,10 +63,14 @@ internal fun averageOf(colors: List<Color>): Color = if (colors.isEmpty()) Color
 
 /** The mean colour of a picture, read from a small copy (call off the main thread). */
 internal fun averageOf(image: ImageBitmap): Color {
-    val source = image.asAndroidBitmap()
+    // Build 172: a picture decoded straight to the graphics memory (HARDWARE) cannot be read pixel by pixel; a small
+    // readable copy is made first.
+    val bitmap = image.asAndroidBitmap()
+    val source = if (bitmap.config == android.graphics.Bitmap.Config.HARDWARE) bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bitmap
     val small = source.scale(16, 16)
     val pixels = IntArray(16 * 16); small.getPixels(pixels, 0, 16, 0, 0, 16, 16)
     if (small !== source) small.recycle()
+    if (source !== bitmap) source.recycle()
     var r = 0L; var g = 0L; var b = 0L
     for (p in pixels) { r += p shr 16 and 0xFF; g += p shr 8 and 0xFF; b += p and 0xFF }
     val n = pixels.size * 255f

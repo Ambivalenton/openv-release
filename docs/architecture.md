@@ -208,6 +208,8 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
 - **Überschriften:** `SectionHeading` hat keine Platte mehr. Zwei `FittedText`-Lagen (Kontur als Strich, darüber die Füllung) bilden für TalkBack einen Text. `headingInk(scheme, backdrop)` wählt die Füllung aus Primär-, Sekundär- und Tertiärfarbe samt ihren hellen und dunklen Varianten, die gegen den Hintergrund mindestens `HEADING_ACCENT_CONTRAST` (4,5 : 1) erreicht. Die Kontur ist die Gegenfarbe. Grundlage ist der Durchschnitt des Hintergrunds (`WallpaperStage.average()`, bei Bildern deren Mittelwert).
 - **Wellen:** `organicRibbon` (OrganicRibbon.kt) zeichnet ein geschlossenes Band mit runden Enden, dessen Stärke über `smoothstep` an- und abschwillt. Die Reisewelle (`JourneyWave`) und die Ladeanzeige (`LoadingWave`, ersetzt die Punktlinie) nutzen es. `LoadingWave(trouble = true)` wird breiter und kürzer gewellt. Fortschrittssemantik gibt es nur während des Ladens, mit „Bewegung reduzieren“ steht die Welle still.
 - **Tafelwechsel:** `nextRotationSlot` geht auch mit „In der Nähe“ durch `rotationPlaces`. Der Slot `null` steht dabei für die nächstgelegene Haltestelle. `prepareBoardRotation` lädt über `DepartureBoardRepository.preload` die nächsten zwei Haltestellen (`upcomingRotationStops`), höchstens `BOARD_PRELOAD_TIMEOUT_MILLIS` lang. Die Tafel wechselt, wenn sowohl der Timer als auch das Vorladen fertig sind. `refresh` übernimmt eine frische Vorabantwort (`aheadAnswer`) ohne neuen Abruf. Ein erzwungenes Aktualisieren fragt immer neu. Solange die Liste noch leer lädt, hält `SharedDepartureBoard` die alte Tafel bis zu `LIST_SETTLE_MILLIS`, damit die Zeilen überblenden statt neu aufzubauen.
+- **Ladewelle ab 1.2.5.0:** `LoadingWave` ist eine gleich starke Linie (`Stroke`, runde Enden) statt eines Bands, das in der Mitte anschwillt. Langsame Drift und Höhenänderung machen sie unregelmäßig. Ihr Canvas hat eine eigene `graphicsLayer`, damit ihre Bilder nur sie selbst neu zeichnen.
+- **Hintergrund-Reiter ab 1.2.5.0:** `BackgroundTab` trägt ein Symbol (`ic_bg_*`). Alle Namen nutzen dieselbe Schriftgröße, nämlich die größte, bei der der längste Name in seine Zelle passt.
 - **Generator:**
   - `suggestedField(scheme)` setzt fünf Startpunkte aus `themeHarmonies`: ähnliche Farbtöne liegen 15–45° neben der Grundfarbe, gegensätzliche mindestens 135° entfernt.
   - `FieldStyle` hat neu `textureStrength`, `lightness` und `vignette`, mit Standardwerten, damit alte Felder gleich bleiben.
@@ -225,7 +227,7 @@ Ziel: Jede Einstellung hat genau einen Ort, und eine Seite enthält, was denselb
 | | Suche & Fußwege (`TRAVEL`) | Verbindungssuche (`SEARCH`: Verkehrsmittel, Präferenzen, Vorlauf), Reihenfolge der Suchtreffer (inline), Fußwege & Navigation (`WALKING`) |
 | | Unterwegs (`JOURNEY`) | Alternativen, schwebende Reisekarte, Fahrplanhinweise (`JourneySettings`) |
 | | Abfahrten & Tafel (`DEPARTURES`) | Umkreis, Quelle der Tafel, Verkehrsmittel und Haltestellenwechsel (`DeparturesSettings`) |
-| Daten & Hilfe | Daten & Sicherung (`SERVICES`) | Sichern & Übertragen, lokale Daten, Fahrplandaten & Reichweite, Server |
+| Deine Daten & Hilfe | Daten & Sicherung (`SERVICES`) | Sichern & Übertragen, lokale Daten, Fahrplandaten & Reichweite, Server |
 | | Info & Hilfe (`INFO`) | Anleitungen, Begriffe, Rechtliches |
 
 Begründung:
