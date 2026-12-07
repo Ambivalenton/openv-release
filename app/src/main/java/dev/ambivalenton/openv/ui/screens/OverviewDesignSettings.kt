@@ -78,9 +78,11 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
         // Build 164: the preview is the overview page in miniature, in its real proportions; it floats above the options.
         // Build 167: pinned at the top right and smaller; a tap lets it spring into the middle, larger, for two seconds.
         val stageHeight=if(pinned)((maxHeight*.4f).coerceIn(220.dp,360.dp)*.58f) else 260.dp
-        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,stageHeight,m,
-            zoom=zoom.takeIf{pinned})}
         val scroll=rememberScrollState()
+        // Build 168: the caption beside the preview leaves as soon as the options scroll or the preview grows.
+        val scrolled by remember(scroll){derivedStateOf{scroll.value>0}}
+        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,stageHeight,m,
+            zoom=zoom.takeIf{pinned},captionAway=scrolled||zoom.open)}
         Box(Modifier.fillMaxSize().onGloballyPositioned{zoom.page=it.boundsInRoot()}){
             Column(Modifier.fillMaxSize().verticalScroll(scroll)
                 .testTag("overview-design-options").padding(start=20.dp,end=20.dp,top=if(pinned)stageHeight+30.dp else 16.dp,bottom=20.dp),
@@ -121,7 +123,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
  * does not fit the page is cut off at its lower edge, as on the device. The miniature floats with a shadow.
  */
 @Composable private fun OverviewPreviewStage(store:StoredState,overview:OverviewUiState,example:OverviewDesignExample,quotes:Boolean,
-    onFrame:()->Unit,onRefresh:()->Unit,height:androidx.compose.ui.unit.Dp,modifier:Modifier,zoom:PreviewZoom?=null){
+    onFrame:()->Unit,onRefresh:()->Unit,height:androidx.compose.ui.unit.Dp,modifier:Modifier,zoom:PreviewZoom?=null,captionAway:Boolean=false){
     val app=store.settings;val settings=app.overview
     val window=androidx.compose.ui.platform.LocalConfiguration.current
     val page=OverviewViewport.size?.takeIf{it.width>0.dp&&it.height>0.dp}
@@ -129,10 +131,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
     BoxWithConstraints(modifier.fillMaxWidth().height(height),contentAlignment=if(zoom!=null)Alignment.TopEnd else Alignment.TopCenter){
         val scale=overviewMiniatureScale(page.width.value,page.height.value,maxWidth.value,maxHeight.value)
         val shape=appCorner(if(zoom!=null)14.dp else 18.dp)
-        if(zoom!=null)Column(Modifier.align(Alignment.TopStart).padding(top=4.dp,end=page.width*scale+16.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
-            Text(tr("Vorschau"),style=MaterialTheme.typography.titleSmall)
-            Text(tr("Zum Vergrößern antippen"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        if(zoom!=null)PreviewCaption(captionAway,{zoom.show()},Modifier.align(Alignment.TopEnd).padding(top=12.dp,end=page.width*scale+10.dp))
         Surface(Modifier.size(page.width*scale,page.height*scale).then(zoom?.let{Modifier.previewZoom(it)}?:Modifier)
             .testTag("overview-design-preview"),shape=shape,
             color=MaterialTheme.colorScheme.background,shadowElevation=12.dp,tonalElevation=2.dp,

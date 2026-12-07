@@ -2033,8 +2033,6 @@ internal val englishStrings: Map<String, String> = buildMap {
     put("Los geht’s", "Let’s go")
     put("Loslassen zum Löschen", "Release to delete")
     put("Luftige Flächen, schräge Drachenkanten und Himmelsblau", "Airy planes, slanted kite edges and sky blue")
-    put("Luftlinie", "As the crow flies")
-    put("Luftlinie · die Strecke wird gesucht …", "As the crow flies · finding the route …")
     put("Luftpostnacht", "Airmail night")
     put("Längere Fußwege sind dir recht. Einen unnötig langen Fußweg schlägt die App trotzdem nicht vor.", "Longer walks are fine with you. The app still never suggests a needlessly long walk.")
     put("Löschen", "Delete")

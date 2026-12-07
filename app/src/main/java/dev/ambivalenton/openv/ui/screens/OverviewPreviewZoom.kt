@@ -4,6 +4,23 @@ package dev.ambivalenton.openv.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import dev.ambivalenton.openv.localization.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -91,3 +108,46 @@ internal fun Modifier.previewZoom(zoom: PreviewZoom): Modifier =
         val s = (1f + (grow - 1f) * t).coerceAtLeast(.5f)
         scaleX = s; scaleY = s
     }
+
+/**
+ * Build 168 · the caption of the small preview: a little card right beside it, its tail pointing at the preview. When
+ * the options scroll or the preview grows it springs off to the left out of the screen (overshooting a little, tilting
+ * as it goes) and springs back once the page is at its top and the preview in its corner again. A tap enlarges the
+ * preview like a tap on the preview itself.
+ */
+@Composable internal fun PreviewCaption(away: Boolean, onTap: () -> Unit, modifier: Modifier = Modifier) {
+    val quiet = LocalAppSettings.current.reduceMotion
+    val shift = remember { Animatable(if (away) 1f else 0f) }
+    LaunchedEffect(away) {
+        val target = if (away) 1f else 0f
+        if (quiet) shift.snapTo(target)
+        else shift.animateTo(target, if (away) spring(dampingRatio = .6f, stiffness = 320f) else spring(dampingRatio = .5f, stiffness = 300f))
+    }
+    var left by remember { mutableFloatStateOf(0f) }
+    val scheme = MaterialTheme.colorScheme
+    val tail = 8.dp
+    Row(modifier
+        .onGloballyPositioned { left = it.positionInRoot().x }
+        .graphicsLayer {
+            val t = shift.value
+            // Out past the left edge of the screen: its own width plus where it stands, plus a margin.
+            translationX = -t * (left + size.width + 24.dp.toPx())
+            rotationZ = -7f * t
+            alpha = (1f - .35f * t.coerceIn(0f, 1f))
+        }
+        .testTag("overview-preview-caption"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerHighest, shadowElevation = 4.dp,
+            onClick = onTap) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
+                Text(tr("Vorschau"), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                Text(tr("Zum Vergrößern antippen"), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            }
+        }
+        // The tail: a small triangle pointing right, at the preview.
+        Canvas(Modifier.size(tail, tail * 2)) {
+            val path = Path().apply { moveTo(0f, 0f); lineTo(size.width, size.height / 2f); lineTo(0f, size.height); close() }
+            drawPath(path, scheme.surfaceContainerHighest)
+        }
+    }
+}

@@ -1,0 +1,2 @@
+• Übersicht-Design: Hinweis zur Vorschau steht direkt an der Vorschau und federt beim Scrollen oder Vergrößern aus dem Bild.
+• Planer-Karte: keine Suchmeldung mehr, nur noch die Zeiten der gefundenen Verbindung.

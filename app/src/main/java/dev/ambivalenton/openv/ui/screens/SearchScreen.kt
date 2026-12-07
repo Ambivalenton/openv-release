@@ -251,16 +251,11 @@ fun SearchScreen(
     }
     val plannerTrip = plannerPreview?.takeIf { it.key == plannerPreviewKey }?.trip
     val plannerLines = remember(plannerTrip) { plannerTrip?.let(::plannerRouteLines)?.takeIf { it.isNotEmpty() } }
-    val plannerMapped = plannerRoute.count { it.place?.hasCoordinates == true }
     // Build 137: on the map only the times of the next connection; TalkBack still says what they are.
-    val plannerCaption = when {
-        plannerTrip != null -> "${clockTime(plannerTrip.startTime)}–${clockTime(plannerTrip.endTime)}"
-        plannerPreviewKey != null && plannerPreview?.key != plannerPreviewKey && !settings.powerSaving -> tr("Luftlinie · die Strecke wird gesucht …")
-        plannerMapped >= 2 -> tr("Luftlinie")
-        else -> null
-    }
+    // Build 168: the search runs quietly in the background – no caption while it runs, none without a result; the
+    // field appears only with the times of the connection found.
+    val plannerCaption = plannerTrip?.let { "${clockTime(it.startTime)}–${clockTime(it.endTime)}" }
     val plannerSpokenCaption = plannerTrip?.let { tr("Strecke der nächsten Verbindung · %1\$s–%2\$s", clockTime(it.startTime), clockTime(it.endTime)) }
-        ?: plannerCaption
     val saved=ui.store.savedJourneys.filter {it.available(now.toInstant().toEpochMilli())}
     LaunchedEffect(ui.store.savedJourneys,now.toInstant().epochSecond/60) {
         if(saved.size!=ui.store.savedJourneys.size)vm.expireSavedJourneys(now.toInstant().toEpochMilli())

@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.6] (168) · 2026-12-07
+
+- Übersicht-Design: Der Hinweis „Vorschau · Zum Vergrößern antippen“ steht jetzt als kleine Karte direkt links neben der Vorschau und zeigt mit einer Spitze auf sie. Vorher stand er am linken Rand, und die Optionen liefen beim Scrollen unter ihm hindurch, sodass sich die Texte überlagerten. Sobald die Seite scrollt oder die Vorschau größer in die Mitte fährt, federt der Hinweis mit leichter Neigung nach links aus dem Bildschirm. Ist die Seite wieder ganz oben und die Vorschau in ihrer Ecke, federt er zurück. Auch ein Tippen auf den Hinweis vergrößert die Vorschau.
+- Planer-Streckenkarte: Kein Text mehr, während die Verbindung gesucht wird, und kein „Luftlinie“-Hinweis. Die Suche läuft still im Hintergrund. Findet sie eine Verbindung, erscheint deren Abfahrts- und Ankunftszeit. Sonst bleibt die Karte ohne Feld.
+
 ## [1.2.4.5] (167) · 2026-12-07
 
 - Farbfeld-Generator mit mehr Gestaltung: Der Regler „Farbübergang“ ist jetzt zweigeteilt und beginnt in der Mitte bei 25 %. Nach rechts verschwimmen die Farben wie bisher immer weicher („Weich“, bis 100 %). Nach links fließen sie ineinander („Fließen“, bis 100 %). Die Farbpunkte werden dabei über zwei Lagen weichen Rauschens verbogen (Domain-Warping, bekannt aus der prozeduralen Grafik). So entstehen marmorierte Farbströme mit leuchtenden Nähten und feinen Adern, wo zwei Farben aufeinandertreffen. Dazu kommen fünf Strukturen: Glatt, Riffelglas, Höhenlinien, Facetten und Seide. Jede Struktur zeigt sich als kleine Live-Vorschau des eigenen Farbfelds. „Körnung“ legt ein feines Filmkorn darüber, „Farbkraft“ dämpft oder verstärkt die Farben, und „Neu mischen“ erzeugt ein anderes Muster aus denselben Farbpunkten. Regler, Kacheln und Knopf federn. Das Bild wird außerhalb des Hauptthreads berechnet, beim Ziehen gröber und nach dem Loslassen in voller Auflösung, und blendet weich über. Mit „Bewegung reduzieren“ springen alle Bewegungen. Bestehende Farbfelder sehen unverändert aus.

@@ -211,6 +211,7 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
 - Die Körnung wird nicht eingerechnet. Eine einmal erzeugte 256-px-Rauschkachel wird beim Zeichnen mit „Overlay“ über das vergrößerte Feld gelegt. Sie ist nicht Teil der Bildsignatur, eine neue Körnung braucht also weder Neuberechnung noch Flüssig-Übergang.
 - Im Studio folgt das Feld beim Ziehen eines Reglers mit 8 px je Rasterfeld und rechnet nach dem Loslassen voll. Neue Bilder blenden über das alte, statt kurz leer zu sein. Die Struktur-Kacheln zeigen das eigene Feld je Struktur.
 - Übersicht-Design (`ui/screens/OverviewPreviewZoom.kt`): Die Vorschau sitzt bei hohen Fenstern klein oben rechts. Ein Fortschrittswert auf einer unterdämpften Feder (Dämpfung 0,5–0,56) bewegt Ort und Größe gemeinsam in die Seitenmitte und schwingt dabei über, dann folgen 2 s Halten und eine Feder zurück, die ebenfalls überschwingt. Nur die Grafikebene bewegt sich, nichts wird je Bild neu angeordnet. Mit „Bewegung reduzieren“ springt die Vorschau.
+- Ab 1.2.4.6 steht der Hinweis (`PreviewCaption`) als Karte mit Spitze direkt links an der Vorschau. Er federt aus dem Bildschirm, sobald die Optionen gescrollt sind (`scroll.value > 0`, über `derivedStateOf`, damit nicht jedes Scrollbild neu komponiert) oder die Vorschau offen ist, und kehrt oben bei kleiner Vorschau zurück. Bewegt wird nur die Grafikebene.
 
 ## Netzplan-Bögen, deutsche Netzpläne, Zurück nach Designänderung (ab 1.2.4.4)
 
