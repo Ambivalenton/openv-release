@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.5] (167) · 2026-12-07
+
+- Farbfeld-Generator mit mehr Gestaltung: Der Regler „Farbübergang“ ist jetzt zweigeteilt und beginnt in der Mitte bei 25 %. Nach rechts verschwimmen die Farben wie bisher immer weicher („Weich“, bis 100 %). Nach links fließen sie ineinander („Fließen“, bis 100 %). Die Farbpunkte werden dabei über zwei Lagen weichen Rauschens verbogen (Domain-Warping, bekannt aus der prozeduralen Grafik). So entstehen marmorierte Farbströme mit leuchtenden Nähten und feinen Adern, wo zwei Farben aufeinandertreffen. Dazu kommen fünf Strukturen: Glatt, Riffelglas, Höhenlinien, Facetten und Seide. Jede Struktur zeigt sich als kleine Live-Vorschau des eigenen Farbfelds. „Körnung“ legt ein feines Filmkorn darüber, „Farbkraft“ dämpft oder verstärkt die Farben, und „Neu mischen“ erzeugt ein anderes Muster aus denselben Farbpunkten. Regler, Kacheln und Knopf federn. Das Bild wird außerhalb des Hauptthreads berechnet, beim Ziehen gröber und nach dem Loslassen in voller Auflösung, und blendet weich über. Mit „Bewegung reduzieren“ springen alle Bewegungen. Bestehende Farbfelder sehen unverändert aus.
+- Das Farbfeld-Studio lässt sich jetzt scrollen. Eine Wischbewegung über freie Rasterpunkte setzt keinen Farbklecks mehr.
+- Übersicht-Design: Die Vorschau sitzt kleiner oben rechts. Ein Tippen lässt sie federnd größer in die Mitte fahren, mit leichtem Überschwingen in jede Richtung. Dort bleibt sie zwei Sekunden und federt dann ebenso zurück in ihre Ecke. Während sie groß ist, lässt sich ihr Rahmen wie bisher antippen.
+
 ## [1.2.4.4] (166) · 2026-12-07
 
 - Netzplan-Linien ohne Schlenker: Jede Kurve ist jetzt ein echter Kreisbogen mit demselben Radius, ob 45° oder 90°. Bisher schnitt die App an jedem Knick gleich viel von beiden Strecken ab. Dadurch wurden 45°-Knicke gut doppelt so weit ausgerundet wie rechte Winkel, und die Linien schwangen neben den Stationen aus. Moskau und Lissabon zeichnen statt einer Kurve durch alle Knickpunkte gerade Strecken mit weiten Bögen. Die Linien beulten vorher über ihren Weg hinaus aus. Fahrzeuge folgen denselben Bögen.

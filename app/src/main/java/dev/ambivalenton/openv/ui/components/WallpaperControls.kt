@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -241,9 +242,10 @@ fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) 
                 Text(tr("Mit „Hoher Textkontrast“ bleibt der Hintergrund schlicht."), style = MaterialTheme.typography.labelMedium)
         }
     }
-    if (studio) ColorFieldStudio(paper.field.ifEmpty { suggestedField(editorScheme) }, paper.softness, onDismiss = { studio = false }) { spots, softness, origin ->
+    if (studio) ColorFieldStudio(paper.field.ifEmpty { suggestedField(editorScheme) }, paper.softness, paper.style,
+        onDismiss = { studio = false }) { spots, softness, style, origin ->
         studio = false
-        choose(origin) { it.showingField(spots, softness) }
+        choose(origin) { it.showingField(spots, softness, style) }
     }
     if (allMotifs) MotifSheet(wallpaperMotif(paper.motif)?.id.takeIf { paper.kind == WallpaperKind.MOTIF }, paper.shownVeil,
         onDismiss = { allMotifs = false }) { id, origin ->
@@ -340,13 +342,22 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
 @Composable private fun FieldPreview(paper: WallpaperSettings, applied: Boolean, onOpen: () -> Unit, onUse: (Offset?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val spots = paper.field.ifEmpty { suggestedField(scheme) }
-    val image = remember(spots, paper.softness) { colourField(spots, paper.softness) }
+    // Build 167: a styled field takes longer, so it is painted off the main thread (the plain one at once, as before).
+    val look = paper.style.shown.copy(grain = 0f)
+    val first = remember { if (look.plain) colourField(spots, paper.softness) else null }
+    val image by produceState(first, spots, paper.softness, look) {
+        value = withContext(Dispatchers.Default) { colourField(spots, paper.softness, look) }
+    }
     var center by remember { mutableStateOf<Offset?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Canvas(Modifier.fillMaxWidth().height(96.dp).clip(appCorner(18.dp)).onGloballyPositioned { center = it.boundsInRoot().center }
             .clickable(role = Role.Button, onClickLabel = tr("Farbfeld gestalten")) { onOpen() }.testTag("wallpaper-field-preview")) {
-            drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.High)
+            val shown = image
+            if (shown == null) drawRect(scheme.surfaceVariant) else {
+                drawImage(shown, IntOffset.Zero, IntSize(shown.width, shown.height), IntOffset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                    filterQuality = FilterQuality.High)
+                drawFieldGrain(paper.style.shown.grain)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onOpen, Modifier.testTag("wallpaper-field-open")) { Text(tr("Gestalten")) }
@@ -356,14 +367,15 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
 }
 
 /** A slider that only writes when let go (one change instead of one per frame). */
-@Composable private fun SettledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onSettled: (Float) -> Unit) {
+@Composable private fun SettledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String,
+    modifier: Modifier = Modifier, onChange: ((Float) -> Unit)? = null, onSettled: (Float) -> Unit) {
     var shown by remember(value) { mutableFloatStateOf(value) }
-    Column {
+    Column(modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.labelLarge)
             Text(tr("%1\$s %%", (shown * 100).roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(shown, { shown = it }, Modifier.testTag(tag), valueRange = range, onValueChangeFinished = { onSettled(shown) })
+        Slider(shown, { shown = it; onChange?.invoke(it) }, Modifier.testTag(tag), valueRange = range, onValueChangeFinished = { onSettled(shown) })
     }
 }
 
@@ -448,8 +460,8 @@ private fun mixed(a: Long, b: Long): Long {
  * flows over the screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ColorFieldStudio(start: List<WallpaperDot>, startSoftness: Float, onDismiss: () -> Unit,
-    onApply: (List<WallpaperDot>, Float, Offset?) -> Unit) {
+@Composable private fun ColorFieldStudio(start: List<WallpaperDot>, startSoftness: Float, startStyle: FieldStyle, onDismiss: () -> Unit,
+    onApply: (List<WallpaperDot>, Float, FieldStyle, Offset?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val quiet = LocalAppSettings.current.reduceMotion
@@ -463,6 +475,10 @@ private fun mixed(a: Long, b: Long): Long {
     var spots by remember { mutableStateOf(start.mapIndexed { i, d -> StudioSpot(i, d.column, d.row, d.color) }) }
     var brush by remember { mutableLongStateOf(palette.first()) }
     var softness by remember { mutableFloatStateOf(startSoftness) }
+    var style by remember { mutableStateOf(startStyle.shown) }
+    // Build 167: while a slider moves, the field follows at a coarser grain; let go, it is painted in full.
+    var draftBlend by remember { mutableStateOf<Float?>(null) }
+    var draftVibrance by remember { mutableStateOf<Float?>(null) }
     var customColor by remember { mutableStateOf(false) }
     val places = remember { mutableMapOf<Int, Animatable<Offset, AnimationVector2D>>() }
     val pops = remember { mutableMapOf<Int, Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>() }
@@ -484,11 +500,30 @@ private fun mixed(a: Long, b: Long): Long {
         places.keys.retainAll(alive); pops.keys.retainAll(alive)
     }
     val dots = spots.map { WallpaperDot(it.column, it.row, it.color) }
-    val field = remember(dots, softness) { colourField(dots, softness) }
+    val blendValues = draftBlend?.let(::fieldBlendValues)
+    val lookSoftness = blendValues?.first ?: softness
+    val look = style.copy(flow = blendValues?.second ?: style.flow, vibrance = draftVibrance ?: style.vibrance, grain = 0f).shown
+    val live = draftBlend != null || draftVibrance != null
+    val rendered by produceState<ImageBitmap?>(null, dots, lookSoftness, look, live) {
+        value = withContext(Dispatchers.Default) {
+            colourField(dots, lookSoftness, look, styledPerCell = if (live) 8 else STYLED_FIELD_PIXELS_PER_CELL)
+        }
+    }
+    // A new picture fades in over the last one with a soft spring; nothing ever blinks empty.
+    var front by remember { mutableStateOf<ImageBitmap?>(null) }
+    var back by remember { mutableStateOf<ImageBitmap?>(null) }
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(rendered) {
+        val next = rendered ?: return@LaunchedEffect
+        if (front == null || quiet || live) { front = next; back = null; fade.snapTo(1f); return@LaunchedEffect }
+        back = front; front = next
+        fade.snapTo(0f); fade.animateTo(1f, spring(stiffness = 240f)); back = null
+    }
     val crisp = remember(dots) { colourField(dots, 0f) }
     val cols = WALLPAPER_GRID_COLUMNS; val rows = WALLPAPER_GRID_ROWS
     AppModalBottomSheet(onDismiss, Modifier.testTag("wallpaper-studio")) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Farbfeld"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 TextButton({ spots = emptyList(); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }, Modifier.testTag("studio-clear"),
@@ -497,7 +532,7 @@ private fun mixed(a: Long, b: Long): Long {
                     scope.launch {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         if (!quiet) spread.animateTo(1f, tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        onApply(dots, softness, gridCenter)
+                        onApply(dots, softness, style, gridCenter)
                     }
                 }, Modifier.testTag("studio-apply"), enabled = spots.isNotEmpty() && !spread.isRunning) { Text(tr("Übernehmen")) }
             }
@@ -543,7 +578,8 @@ private fun mixed(a: Long, b: Long): Long {
                                     dragging = null
                                 }
                                 hit != null -> { spots = spots.filter { it.id != hit.id }; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
-                                spots.size < WALLPAPER_MAX_DOTS -> {
+                                // Build 167: a swipe over the free grid (scrolling the studio) sets nothing.
+                                !moved && spots.size < WALLPAPER_MAX_DOTS -> {
                                     spots = spots + StudioSpot(nextId++, c0, r0, brush); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 }
                             }
@@ -554,7 +590,10 @@ private fun mixed(a: Long, b: Long): Long {
                     // The field: while setting spots it shows how they spread; on "Übernehmen" it melts from clear patches.
                     fun paint(image: ImageBitmap, alpha: Float) = drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero,
                         IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = alpha, filterQuality = FilterQuality.High)
-                    if (spots.isEmpty()) drawRect(scheme.surfaceContainerHighest) else if (t > 0f) { paint(crisp, 1f); paint(field, t) } else paint(field, 1f)
+                    if (spots.isEmpty()) drawRect(scheme.surfaceContainerHighest)
+                    else if (t > 0f) { paint(crisp, 1f); front?.let { paint(it, t) } }
+                    else { back?.let { paint(it, 1f) }; front?.let { paint(it, fade.value) } ?: paint(crisp, 1f) }
+                    if (spots.isNotEmpty()) drawFieldGrain(style.grain)
                     // The free points, as in the network plan.
                     val cross = scheme.onSurface.copy(alpha = .28f * (1f - t))
                     val arm = cell * .1f
@@ -590,7 +629,25 @@ private fun mixed(a: Long, b: Long): Long {
                 palette.forEach { c -> BrushDrop(Color(c), brush == c, "studio-brush-$c") { brush = c } }
                 BrushDrop(null, palette.none { it == brush }, "studio-brush-own") { customColor = true }
             }
-            SettledSlider(tr("Weichzeichnen"), softness, 0f..1f, "studio-softness") { softness = it }
+            FieldBlendSlider(fieldBlendPosition(softness, style.flow), onChange = { draftBlend = it }, onSettled = { v ->
+                val (soft, flow) = fieldBlendValues(v)
+                softness = soft; style = style.copy(flow = flow); draftBlend = null
+            })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Struktur"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                FieldReshuffleButton(enabled = style.reshuffles && spots.isNotEmpty()) {
+                    style = style.copy(seed = style.seed + 1); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+            }
+            FieldTextureChooser(dots, softness, style) { t ->
+                style = style.copy(texture = t); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SettledSlider(tr("Körnung"), style.grain, 0f..1f, "studio-grain", Modifier.weight(1f),
+                    onChange = { style = style.copy(grain = it) }) { style = style.copy(grain = it) }
+                SettledSlider(tr("Farbkraft"), style.vibrance, FIELD_VIBRANCE_MIN..FIELD_VIBRANCE_MAX, "studio-vibrance", Modifier.weight(1f),
+                    onChange = { draftVibrance = it }) { style = style.copy(vibrance = it); draftVibrance = null }
+            }
         }
     }
     if (customColor) ColorStudioDialog(brush, false, onConfirm = { c -> customColor = false; brush = c or 0xff000000L }, onDismiss = { customColor = false })

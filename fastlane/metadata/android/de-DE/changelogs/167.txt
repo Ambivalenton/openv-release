@@ -1,0 +1,3 @@
+• Farbfeld: geteilter Regler – links fließen die Farben marmoriert ineinander, rechts verschwimmen sie weich.
+• Neue Strukturen (Riffelglas, Höhenlinien, Facetten, Seide), Körnung, Farbkraft und „Neu mischen“.
+• Übersicht-Design: kleine Vorschau oben rechts, Tippen vergrößert sie federnd in der Mitte.

@@ -18,6 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -69,13 +72,16 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
     val example=remember(store.favorites,store.network,store.settings.originMode,store.settings.manualOrigin,overview){overviewDesignExample(store,overview)}
     val onOverview:((OverviewSettings)->OverviewSettings)->Unit={change->update{it.copy(overview=change(it.overview))}}
     val quotes=app.layout.shows(PageBlock.OVERVIEW_HEADER)&&!app.quietMode&&!app.minimalistMode
+    val zoom=rememberPreviewZoom()
     BoxWithConstraints(modifier.fillMaxSize()){
         val pinned=maxHeight>=520.dp
         // Build 164: the preview is the overview page in miniature, in its real proportions; it floats above the options.
-        val stageHeight=if(pinned)(maxHeight*.4f).coerceIn(220.dp,360.dp) else 260.dp
-        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,stageHeight,m)}
+        // Build 167: pinned at the top right and smaller; a tap lets it spring into the middle, larger, for two seconds.
+        val stageHeight=if(pinned)((maxHeight*.4f).coerceIn(220.dp,360.dp)*.58f) else 260.dp
+        val stage:@Composable (Modifier)->Unit={m->OverviewPreviewStage(store,overview,example,quotes,{picker=true},onRefresh,stageHeight,m,
+            zoom=zoom.takeIf{pinned})}
         val scroll=rememberScrollState()
-        Box(Modifier.fillMaxSize()){
+        Box(Modifier.fillMaxSize().onGloballyPositioned{zoom.page=it.boundsInRoot()}){
             Column(Modifier.fillMaxSize().verticalScroll(scroll)
                 .testTag("overview-design-options").padding(start=20.dp,end=20.dp,top=if(pinned)stageHeight+30.dp else 16.dp,bottom=20.dp),
                 verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -98,7 +104,12 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                     peek={OverviewDetailChooser(settings,framed=false,expanded=detailsOpen,onChange=onOverview)})
                 if(quotes)OverviewQuoteChoice(settings.quoteDecoration){picker=true}
             }
-            if(pinned)stage(Modifier.align(Alignment.TopCenter).padding(top=16.dp))
+            if(pinned){
+                // While the preview is large the options step back under a light scrim (drawn only, never in the way).
+                val scrim=MaterialTheme.colorScheme.scrim
+                Spacer(Modifier.fillMaxSize().drawBehind{val t=zoom.progress.value.coerceIn(0f,1f);if(t>0f)drawRect(scrim,alpha=.28f*t)})
+                stage(Modifier.align(Alignment.TopCenter).padding(top=12.dp,start=20.dp,end=20.dp))
+            }
         }
     }
     if(picker)QuoteDesignPicker(settings.quoteDecoration,{design->update{it.copy(overview=it.overview.copy(quoteDecoration=design))};picker=false},{picker=false})
@@ -110,15 +121,20 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
  * does not fit the page is cut off at its lower edge, as on the device. The miniature floats with a shadow.
  */
 @Composable private fun OverviewPreviewStage(store:StoredState,overview:OverviewUiState,example:OverviewDesignExample,quotes:Boolean,
-    onFrame:()->Unit,onRefresh:()->Unit,height:androidx.compose.ui.unit.Dp,modifier:Modifier){
+    onFrame:()->Unit,onRefresh:()->Unit,height:androidx.compose.ui.unit.Dp,modifier:Modifier,zoom:PreviewZoom?=null){
     val app=store.settings;val settings=app.overview
     val window=androidx.compose.ui.platform.LocalConfiguration.current
     val page=OverviewViewport.size?.takeIf{it.width>0.dp&&it.height>0.dp}
         ?:androidx.compose.ui.unit.DpSize(window.screenWidthDp.dp,(window.screenHeightDp-OVERVIEW_PAGE_BARS_DP).coerceAtLeast(200).dp)
-    BoxWithConstraints(modifier.fillMaxWidth().height(height),contentAlignment=Alignment.TopCenter){
+    BoxWithConstraints(modifier.fillMaxWidth().height(height),contentAlignment=if(zoom!=null)Alignment.TopEnd else Alignment.TopCenter){
         val scale=overviewMiniatureScale(page.width.value,page.height.value,maxWidth.value,maxHeight.value)
-        val shape=appCorner(18.dp)
-        Surface(Modifier.size(page.width*scale,page.height*scale).testTag("overview-design-preview"),shape=shape,
+        val shape=appCorner(if(zoom!=null)14.dp else 18.dp)
+        if(zoom!=null)Column(Modifier.align(Alignment.TopStart).padding(top=4.dp,end=page.width*scale+16.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+            Text(tr("Vorschau"),style=MaterialTheme.typography.titleSmall)
+            Text(tr("Zum Vergrößern antippen"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(Modifier.size(page.width*scale,page.height*scale).then(zoom?.let{Modifier.previewZoom(it)}?:Modifier)
+            .testTag("overview-design-preview"),shape=shape,
             color=MaterialTheme.colorScheme.background,shadowElevation=12.dp,tonalElevation=2.dp,
             border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
             Box(Modifier.fillMaxSize().clipToBounds()){
@@ -142,6 +158,9 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                     }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                // Small, the whole miniature is one button that enlarges it; large, its frame can be tapped as before.
+                if(zoom!=null&&!zoom.open)Box(Modifier.matchParentSize().clickable(role=Role.Button,onClickLabel=tr("Vorschau vergrößern")){zoom.show()}
+                    .testTag("overview-preview-zoom"))
             }
         }
     }

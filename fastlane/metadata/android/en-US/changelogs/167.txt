@@ -1,0 +1,3 @@
+• Colour field: split slider – to the left the colours flow together like marble, to the right they blur softly.
+• New textures (fluted glass, contour lines, facets, silk), grain, colour strength and "Reshuffle".
+• Overview design: small preview in the top right corner; a tap springs it larger into the middle.

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import dev.ambivalenton.openv.data.model.FieldStyle
 import dev.ambivalenton.openv.data.model.WallpaperKind
 import dev.ambivalenton.openv.data.model.WallpaperSettings
 import dev.ambivalenton.openv.data.model.isWallpaperName
@@ -63,7 +64,7 @@ import kotlin.math.sin
     class Gradient(val colors: List<Color>, veil: Float) : WallpaperLook(veil) { override val key get() = "gradient:${colors.map { it.value }}" }
     class Picture(val name: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "picture:$name" }
     /** Build 142: the person's colour field, already spread and blurred into a small picture (drawn smoothly enlarged). */
-    class Field(val signature: String, val bitmap: ImageBitmap, veil: Float) : WallpaperLook(veil) { override val key get() = "field:$signature" }
+    class Field(val signature: String, val bitmap: ImageBitmap, veil: Float, val grain: Float = 0f) : WallpaperLook(veil) { override val key get() = "field:$signature" }
     /** A motif from the wallpaper gallery, identified by its canonical ID. */
     class Motif(val id: String, veil: Float) : WallpaperLook(veil) { override val key get() = "motif:$id" }
 }
@@ -97,18 +98,20 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
         }
     }
     val spots = settings.field.takeIf { settings.kind == WallpaperKind.COLOR || settings.kind == WallpaperKind.GRADIENT }
-    val fieldSignature = spots?.let { fieldSignature(it, settings.softness) }
+    val fieldSignature = spots?.let { fieldSignature(it, settings.softness, settings.style) }
     val field by produceState<Pair<String, ImageBitmap>?>(null, fieldSignature) {
         value = if (spots.isNullOrEmpty() || fieldSignature == null) null
-            else fieldSignature to withContext(Dispatchers.Default) { colourField(spots, settings.softness) }
+            else fieldSignature to withContext(Dispatchers.Default) { colourField(spots, settings.softness, settings.style) }
     }
+    // Build 167: grain is drawn over the field at screen resolution; a new amount needs no new picture and no spread.
+    val grain = settings.style.shown.grain
     val veil = settings.shownVeil
     // null target: the design's own backdrop; a picture still loading keeps what is shown.
     val loading = name != null && bitmap?.first != name || fieldSignature != null && spots!!.isNotEmpty() && field?.first != fieldSignature
     val target: WallpaperLook? = when (settings.kind) {
         WallpaperKind.DESIGN -> null
         WallpaperKind.PLAIN -> WallpaperLook.Plain()
-        WallpaperKind.COLOR, WallpaperKind.GRADIENT -> field?.takeIf { it.first == fieldSignature }?.let { WallpaperLook.Field(it.first, it.second, veil) }
+        WallpaperKind.COLOR, WallpaperKind.GRADIENT -> field?.takeIf { it.first == fieldSignature }?.let { WallpaperLook.Field(it.first, it.second, veil, grain) }
         WallpaperKind.PICTURE -> bitmap?.takeIf { it.first == name }?.second?.let { WallpaperLook.Picture(name!!, it, veil) }
         WallpaperKind.MOTIF -> wallpaperMotif(settings.motif)?.let { WallpaperLook.Motif(it.id, veil) }
     }
@@ -117,7 +120,7 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
     // shown at once. The spreading runs in its own scope, so a restart of this effect never leaves it half done.
     val content = (target as? WallpaperLook.Picture)?.bitmap ?: (target as? WallpaperLook.Field)?.bitmap
     val spreading = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(targetKey, veil, loading, quiet, content) {
+    LaunchedEffect(targetKey, veil, grain, loading, quiet, content) {
         if (loading) return@LaunchedEffect
         if (targetKey == stage.settledKey) {
             stage.current = target
@@ -151,13 +154,24 @@ private val wallpaperSpreadSpring = spring<Float>(dampingRatio = .74f, stiffness
  */
 internal const val FIELD_PIXELS_PER_CELL = 10
 
-internal fun fieldSignature(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float) =
-    spots.joinToString(",") { "${it.column}.${it.row}.${it.color}" } + "~" + (softness * 100).roundToInt()
+internal fun fieldSignature(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float, style: FieldStyle = FieldStyle()) =
+    spots.joinToString(",") { "${it.column}.${it.row}.${it.color}" } + "~" + (softness * 100).roundToInt() +
+        style.shown.let { if (style.plain) "" else "~${(it.flow * 100).roundToInt()}.${it.texture}.${(it.vibrance * 100).roundToInt()}.${it.seed}" }
 
 internal fun fieldSigma(softness: Float) = .42f + (3.6f - .42f) * softness.coerceIn(0f, 1f)
 
-/** The colour field of [spots] as a small picture ([FIELD_PIXELS_PER_CELL] pixels per grid cell). */
-internal fun colourField(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float, sigma: Float = fieldSigma(softness)): ImageBitmap {
+/**
+ * The colour field of [spots] as a small picture ([FIELD_PIXELS_PER_CELL] pixels per grid cell). Build 167: a [style]
+ * with flowing, a texture or another colour strength is painted finer by [styledFieldPixels]; the plain one stays as
+ * it was, pixel for pixel.
+ */
+internal fun colourField(spots: List<dev.ambivalenton.openv.data.model.WallpaperDot>, softness: Float, style: FieldStyle = FieldStyle(),
+                         sigma: Float = fieldSigma(softness), styledPerCell: Int = STYLED_FIELD_PIXELS_PER_CELL): ImageBitmap {
+    if (!style.plain && spots.isNotEmpty()) {
+        val per = styledPerCell
+        val w = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_COLUMNS * per; val h = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_ROWS * per
+        return android.graphics.Bitmap.createBitmap(styledFieldPixels(spots, softness, style, per), w, h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
     val cols = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_COLUMNS; val rows = dev.ambivalenton.openv.data.model.WALLPAPER_GRID_ROWS
     val w = cols * FIELD_PIXELS_PER_CELL; val h = rows * FIELD_PIXELS_PER_CELL
     val pixels = IntArray(w * h)
@@ -234,11 +248,35 @@ internal fun DrawScope.drawWallpaperLook(
         is WallpaperLook.Solid -> drawRect(look.color)
         is WallpaperLook.Gradient -> drawRect(Brush.linearGradient(look.colors, Offset.Zero, Offset(size.width, size.height)))
         is WallpaperLook.Picture -> drawPicture(look.bitmap, drift)
-        is WallpaperLook.Field -> drawImage(look.bitmap, IntOffset.Zero, IntSize(look.bitmap.width, look.bitmap.height), IntOffset.Zero,
-            IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
+        is WallpaperLook.Field -> {
+            drawImage(look.bitmap, IntOffset.Zero, IntSize(look.bitmap.width, look.bitmap.height), IntOffset.Zero,
+                IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
+            drawFieldGrain(look.grain)
+        }
         is WallpaperLook.Motif -> Unit
     }
     if (look.veil > 0f) drawRect(ground.copy(alpha = look.veil))
+}
+
+/**
+ * Build 167 · film grain over a colour field, as in today's grainy gradients: one small tile of soft noise (made once),
+ * repeated over the scope and laid on with "overlay", so it lifts light parts and deepens dark ones without greying.
+ */
+internal fun DrawScope.drawFieldGrain(grain: Float) {
+    if (grain <= 0f) return
+    drawRect(grainBrush, alpha = (grain.coerceIn(0f, 1f) * .6f), blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
+}
+
+private val grainBrush: Brush by lazy {
+    val side = 128
+    val random = java.util.Random(167)
+    val pixels = IntArray(side * side) {
+        val v = (128 + random.nextGaussian() * 46).roundToInt().coerceIn(0, 255)
+        (0xff shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    val tile = Bitmap.createScaledBitmap(Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888), side * 2, side * 2, true)
+    androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(tile.asImageBitmap(),
+        androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated))
 }
 
 /** The picture filling the scope (cover), [drift] pages along (parallax: page 1 in the middle). */
