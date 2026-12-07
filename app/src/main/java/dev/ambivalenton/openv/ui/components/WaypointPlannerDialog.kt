@@ -127,7 +127,7 @@ import kotlinx.coroutines.flow.last
                         style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     if(stops.isEmpty() && selected==null) Text(tr("Suche deinen ersten Zwischenstopp."),style=MaterialTheme.typography.bodyMedium)
                     if(loading) {
-                        OverviewDottedDivider(isLoading=true)
+                        LoadingWave(isLoading=true)
                         Text(tr("Deine Verbindung über die Zwischenstopps wird berechnet …"),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
                     }
                     problem?.let {Text(it,Modifier.semantics {liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}

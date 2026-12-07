@@ -65,24 +65,5 @@ class Build168Test {
         compose.mainClock.advanceTimeBy(4000); compose.waitForIdle()
         assertEquals(caption.left, compose.onNodeWithTag("overview-preview-caption").getBoundsInRoot().left)
     }
-
-    @Test fun aFreeHeadingLiesOnAPlateThatHugsItsText() {
-        compose.setContent {
-            OpenVTheme(AppSettings()) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF6B4A2E))) {
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().testTag("heading-row")) {
-                    dev.ambivalenton.openv.ui.components.SectionHeading("Favoriten", Modifier.weight(1f))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(48.dp))
-                }
-            } }
-        }
-        compose.waitForIdle()
-        val plate = compose.onNodeWithTag("section-heading", useUnmergedTree = true)
-        plate.assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading))
-        val text = compose.onNodeWithText("Favoriten", useUnmergedTree = true).getBoundsInRoot()
-        val box = plate.getBoundsInRoot()
-        val row = compose.onNodeWithTag("heading-row").getBoundsInRoot()
-        // The plate surrounds the word with room on every side, and only the word: not the whole row.
-        assertTrue(box.left < text.left && box.right > text.right && box.top < text.top && box.bottom > text.bottom)
-        assertTrue((box.right - box.left).value < (row.right - row.left).value - 96f)
-    }
+    // Build 171: the plate of free headings is gone again (outline and backdrop colour instead, see Build171Test).
 }

@@ -42,7 +42,9 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
     /** Build 159: "In der Nähe" – while set, the board shows the nearest stop instead of the list's board. */
     nearest:NearestBoard?=null,
     /** Build 160: "Design" in the pencil's bar opens the board's design picker. */
-    onDesign:()->Unit={}) {
+    onDesign:()->Unit={},
+    /** Build 171: "In der Nähe" is the source (the switch under the board), also while the rotation shows a list stop. */
+    nearbySource:Boolean=nearest!=null) {
     val clock = rememberWallClock()
     val fresh =
         boardPresentation(
@@ -57,10 +59,16 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
     // Build 160: while the nearest stop is still being found (no rows yet), the display keeps its picture for a moment
     // instead of going blank and building everything up again; remembered rows usually arrive within milliseconds.
     // After the grace the honest "is being loaded" shows.
-    val settling = nearest != null && nearest.loading && nearest.board.departures.isEmpty() && nearest.board.error == null
+    // Build 171: the same for the list's board when it turns to another stop (the rotation, a changed list): between the
+    // old stop and the new one's rows it has nothing to show for a moment. Showing "is being loaded" there would swap the
+    // whole picture twice; holding the old one lets the board move only the cells that change, straight to the new stop.
+    val listBoard = state.departureBoard
+    val settling = if (nearest != null) nearest.loading && nearest.board.departures.isEmpty() && nearest.board.error == null
+        else listBoard.departures.isEmpty() && listBoard.error == null && listBoard.fetchedAt == 0L
     var graceOver by remember(nearest?.startedAt) { mutableStateOf(false) }
     LaunchedEffect(nearest?.startedAt, settling) {
-        if (settling) { kotlinx.coroutines.delay(NEAREST_SETTLE_MILLIS); graceOver = true }
+        graceOver = false
+        if (settling) { kotlinx.coroutines.delay(if (nearest != null) NEAREST_SETTLE_MILLIS else LIST_SETTLE_MILLIS); graceOver = true }
     }
     val held = remember { mutableStateOf<BoardPresentation?>(null) }
     val holding = settling && !graceOver && held.value != null
@@ -155,7 +163,7 @@ fun SharedDepartureBoard(state: StoredState, onStops: () -> Unit, onNearest: () 
         // Build 102: the source stands once, under the screen title ("Fahrplandaten: VRR").
         // H11/M09: the comparison of each group named in words, and the list view of the same rows.
         BoardGroupActions(groups,::compare)
-        DeparturesFooter(onStops,onDesign,nearest!=null,onNearest,Modifier.padding(top=6.dp))
+        DeparturesFooter(onStops,onDesign,nearbySource,onNearest,Modifier.padding(top=6.dp))
     }
 }
 
@@ -326,3 +334,6 @@ internal fun boardBadgeTone(type:LineType):BoardBadgeTone=when(type) {
 
 /** Build 160 · how long the display keeps its picture while the nearest stop is still being found. */
 internal const val NEAREST_SETTLE_MILLIS = 900L
+
+/** Build 171: how long the list's board keeps its picture while another stop's rows are on their way. */
+internal const val LIST_SETTLE_MILLIS = 4_000L

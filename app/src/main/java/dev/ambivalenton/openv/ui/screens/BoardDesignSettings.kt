@@ -43,7 +43,7 @@ internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel,onOptions:(
 
 /**
  * The board's look. Build 170: what the board shows (transport modes, changing stops) lives under "Abfahrten &
- * Tafel"; [onOptions] leads there. The design picker keeps the options as its footer, right at the board.
+ * Tafel"; [onOptions] leads there. Build 171: the design picker shows only designs (the options frame lives there).
  */
 @Composable
 internal fun BoardDesignSettingsContent(state: StoredState,onOptions:(()->Unit)?=null,update: ((AppSettings)->AppSettings)->Unit) {
@@ -57,7 +57,7 @@ internal fun BoardDesignSettingsContent(state: StoredState,onOptions:(()->Unit)?
     }
     if(picker) dev.ambivalenton.openv.ui.components.BoardDesignPicker(state,{design ->
         update {it.copy(board=it.board.copy(design=design))}
-    },{picker=false},update=update,footer={BoardOptionsFrame(state,update)})
+    },{picker=false},update=update)
 }
 
 /**

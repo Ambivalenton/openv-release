@@ -80,6 +80,14 @@ import kotlin.math.sin
     var origin: Offset? = null
     internal var spreadFrom: Offset? = null
     internal var settledKey: String? = null
+    /** Build 171: the mean colour of the picture or colour field on stage (HeadingInk.kt), made once per picture. */
+    internal var averaged: Pair<ImageBitmap, Color>? by mutableStateOf(null)
+    /** The average colour of what is on stage, drawn over [ground]; null for the design's own backdrop. */
+    fun average(ground: Color): Color? {
+        val look = current
+        val picture = (look as? WallpaperLook.Picture)?.bitmap ?: (look as? WallpaperLook.Field)?.bitmap
+        return wallpaperAverage(look, ground, averaged?.takeIf { picture != null && it.first === picture }?.second)
+    }
 }
 
 /** The background stage of the main screen; null elsewhere (onboarding, previews, other windows). */
@@ -120,6 +128,10 @@ val LocalWallpaperStage = staticCompositionLocalOf<WallpaperStage?> { null }
     // shown at once. The spreading runs in its own scope, so a restart of this effect never leaves it half done.
     val content = (target as? WallpaperLook.Picture)?.bitmap ?: (target as? WallpaperLook.Field)?.bitmap
     val spreading = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(content) {
+        if (content != null && stage.averaged?.first !== content)
+            stage.averaged = content to withContext(Dispatchers.Default) { averageOf(content) }
+    }
     LaunchedEffect(targetKey, veil, grain, loading, quiet, content) {
         if (loading) return@LaunchedEffect
         if (targetKey == stage.settledKey) {

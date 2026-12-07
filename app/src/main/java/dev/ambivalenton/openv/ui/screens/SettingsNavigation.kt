@@ -20,14 +20,29 @@ import dev.ambivalenton.openv.ui.components.SettingsTileKind
 import dev.ambivalenton.openv.ui.components.secretHold
 
 /**
- * Build 170 · the settings in eight areas, two groups on the root page (see docs/architecture.md):
- * "Deine Wege" – what the app finds and how it accompanies you (favourites, search & walking, on the way,
- * departures) – and "Deine App" – how it looks, how it is operated, which data it keeps, help. Every setting
- * has exactly one home; a page holds what changes the same part of the app. Enum names are only saved
- * navigation state; an unknown one restores the root.
+ * Build 170/171 · the settings in eight areas, three groups on the root page (see docs/architecture.md):
+ * "Deine App" – how the app is operated and how it looks (modes first, then design) – "Deine Wege" – what the
+ * app finds and how it accompanies you (favourites, search & walking, on the way, departures) – and
+ * "Daten & Hilfe" – which data it keeps, help. Every setting has exactly one home; a page holds what changes the
+ * same part of the app. The order of the entries is the order on the pages; enum names are only saved
+ * navigation state, an unknown one restores the root.
  */
 enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     ROOT("Einstellungen"),
+    // Formerly the fold-out "Modi & Extras" on the root page; Build 170: with the builder and the gestures.
+    MODES("Bedienung & Modi","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß, App-Baukasten und Gesten"),
+    /** Build 136: pages and their blocks, shown or hidden, in the person's order. */
+    BUILDER("App-Baukasten","Seiten, Reihenfolge und Bausteine"),
+    /** Build 135: the quieter switches of the modes page ("Weitere Einstellungen" until build 169). */
+    MODES_MORE("Gesten & Schnellaktion","Schnellaktion oben, Bedienhinweise und Balken gedrückt halten"),
+    DESIGN("Design & Darstellung","App-Design, Anzeigetafel, Tag & Nacht und Schrift"),
+    APP_THEME("App-Design","Designs und eigene Farben"),
+    BOARD("Anzeigetafel-Design","Design und Farben der Anzeigetafel"),
+    SENTENCES("Übersicht-Design","Wähle, welche Angaben die Übersicht zeigt."),
+    TYPOGRAPHY("Schrift & Lesbarkeit","Schriftgröße, Lesbarkeit und Formen"),
+    TIMELINE("Balkendiagramm-Design","Formen, Linien und Farben deiner Verbindungen"),
+    NETWORK_PLAN("Netzplan-Design","Linien, Stationen und Fahrzeuge im Favoriten-Netzplan"),
+    APP_LOGO("App-Logo","Dein Symbol auf dem Startbildschirm"),
     FAVORITES("Favoriten & Netzplan","Orte, Symbole, Zeitregeln und Netzplan"),
     TRAVEL("Suche & Fußwege","Verkehrsmittel, Präferenzen, Suchtreffer und Gehtempo"),
     SEARCH("Verbindungssuche","Verkehrsmittel, Präferenzen und Vorlauf"),
@@ -37,20 +52,6 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     JOURNEY("Unterwegs","Reisebegleitung, Alternativen, Fahrplanhinweise und schwebende Reisekarte"),
     /** Build 170: what the board and the nearby departures show, formerly in search and in the board's design. */
     DEPARTURES("Abfahrten & Tafel","Umkreis, Quelle der Tafel, Verkehrsmittel und Wechsel der Haltestellen"),
-    DESIGN("Design & Darstellung","App-Design, Anzeigetafel, Tag & Nacht und Schrift"),
-    APP_THEME("App-Design","Designs und eigene Farben"),
-    BOARD("Anzeigetafel-Design","Design und Farben der Anzeigetafel"),
-    SENTENCES("Übersicht-Design","Wähle, welche Angaben die Übersicht zeigt."),
-    TYPOGRAPHY("Schrift & Lesbarkeit","Schriftgröße, Lesbarkeit und Formen"),
-    TIMELINE("Balkendiagramm-Design","Formen, Linien und Farben deiner Verbindungen"),
-    NETWORK_PLAN("Netzplan-Design","Linien, Stationen und Fahrzeuge im Favoriten-Netzplan"),
-    APP_LOGO("App-Logo","Dein Symbol auf dem Startbildschirm"),
-    // Formerly the fold-out "Modi & Extras" on the root page; Build 170: with the builder and the gestures.
-    MODES("Bedienung & Modi","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß, App-Baukasten und Gesten"),
-    /** Build 136: pages and their blocks, shown or hidden, in the person's order. */
-    BUILDER("App-Baukasten","Seiten, Reihenfolge und Bausteine"),
-    /** Build 135: the quieter switches of the modes page ("Weitere Einstellungen" until build 169). */
-    MODES_MORE("Gesten & Schnellaktion","Schnellaktion oben, Bedienhinweise und Balken gedrückt halten"),
     /** Build 170: backup, local data and data sources, formerly split between the modes and the help. */
     SERVICES("Daten & Sicherung","Sicherung, Suchverlauf, gemerkter Fahrplan und Datenquellen"),
     INFO("Info & Hilfe","Anleitungen, Begriffe und rechtliche Informationen");
@@ -65,10 +66,11 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     }
     val kind: SettingsTileKind get()=if(this==SEARCH_PRIORITY) SettingsTileKind.INLINE else SettingsTileKind.PAGE
     val children: List<SettingsPage> get()=entries.filter {it.parent==this}
-    /** Build 170: the heading of the root group a page starts ("Deine Wege", "Deine App"), if it starts one. */
+    /** Build 171: the heading of the root group a page starts ("Deine App", "Deine Wege", "Daten & Hilfe"), if any. */
     val groupKey: String? get()=when(this) {
+        MODES -> "Deine App"
         FAVORITES -> "Deine Wege"
-        DESIGN -> "Deine App"
+        SERVICES -> "Daten & Hilfe"
         else -> null
     }
 }

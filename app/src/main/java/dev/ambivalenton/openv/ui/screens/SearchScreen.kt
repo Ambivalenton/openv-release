@@ -136,7 +136,14 @@ fun SearchScreen(
     var startFocus by remember { mutableIntStateOf(0) }
     var startClear by remember { mutableIntStateOf(0) }
     // Only the pull gesture empties the manual input; a later opening by tap keeps the place.
-    LaunchedEffect(originOpen) { if (!originOpen) startClear = 0 }
+    // Build 171: the pull switches GPS off for the input. Closed again without choosing a place (and without touching
+    // the switch), the start returns to GPS when it was on before; a start that was manual all along stays manual.
+    var pullRestore by rememberSaveable { mutableStateOf<OriginMode?>(null) }
+    LaunchedEffect(originOpen) {
+        if (originOpen) return@LaunchedEffect
+        startClear = 0
+        pullRestore?.let { before -> pullRestore = null; vm.settings { it.copy(originMode = before) } }
+    }
     val destinationFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // The start is a field of its own above the destination.
     val planner = ui.store.settings.plannerMode
@@ -517,6 +524,7 @@ fun SearchScreen(
     val pullStart = dev.ambivalenton.openv.ui.components.rememberPullToManualStart(
         canPull = { !grid.canScrollBackward && !editing && !settings.plannerMode && PageBlock.SEARCH_ROUTE in searchBlocks },
         onRelease = {
+            pullRestore = OriginMode.AUTOMATIC.takeIf { settings.originMode == it }
             vm.settings { it.copy(originMode = OriginMode.MANUAL) }
             originOpen = true; startHint = null; startFocus++; startClear++
         })
@@ -659,6 +667,7 @@ fun SearchScreen(
                         onOpen = { originOpen = true },
                         gpsOn = gpsOn,
                         onGps = { on ->
+                            pullRestore = null
                             vm.settings { it.copy(originMode = if (on) OriginMode.AUTOMATIC else OriginMode.MANUAL) }
                             if (on) onPermission()
                         },
@@ -667,7 +676,7 @@ fun SearchScreen(
                         search = vm::findLocations,
                         onManual = { picked ->
                             vm.settings { it.copy(originMode = OriginMode.MANUAL, manualOrigin = picked) }
-                            if (picked != null) { originOpen = false; startHint = null }
+                            if (picked != null) { pullRestore = null; originOpen = false; startHint = null }
                         },
                         collapsedMaxWidth = maxWidth - arrowRoom,
                         focusRequest = startFocus,

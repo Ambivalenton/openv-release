@@ -308,9 +308,10 @@ class LocationRepository(private val store: androidx.datastore.core.DataStore<St
             settings=old.settings.copy(board=old.settings.board.copy(selectedStop=stop)))
     }
 
-    suspend fun advanceBoardRotation() {
+    /** [includeNearby]: "In der Nähe" is the board's source – its nearest stop is one slot of the rotation (null). */
+    suspend fun advanceBoardRotation(includeNearby:Boolean=false) {
         val current=state.first()
-        if(current.settings.board.rotationSeconds>0)rotatingStop.value=nextRotatingBoardStop(current)
+        if(current.settings.board.rotationSeconds>0)rotatingStop.value=nextRotationSlot(current,includeNearby)
     }
 
     suspend fun resetBoardRotation() {rotatingStop.value=null}

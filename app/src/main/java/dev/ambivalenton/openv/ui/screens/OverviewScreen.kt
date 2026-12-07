@@ -237,7 +237,7 @@ fun OverviewScreen(
                                     onOpenHistory={chronicle=true},
                                 )
                             }
-                        OverviewDottedDivider(isLoading = searching)
+                        LoadingWave(isLoading = searching, trouble = ui.error != null)
                     }
                 }
             }
@@ -386,7 +386,7 @@ fun OverviewScreen(
             }
         }
         if (pinnedState?.session != null && searching) item(key="overview-loading") {
-            OverviewDottedDivider(Modifier.testTag("overview-loading"),isLoading=true)
+            LoadingWave(Modifier.testTag("overview-loading"),isLoading=true,trouble=ui.error != null)
         }
         if (showJourneys) journeysBlock()
         if (journeysFirst) headerBlock()

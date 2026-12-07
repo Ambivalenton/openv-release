@@ -1,0 +1,5 @@
+• Einstellungen in drei Gruppen: Deine App, Deine Wege, Daten & Hilfe.
+• Freie Überschriften mit Kontur und passender Farbe zum Hintergrund.
+• Organische Wellen für Reisekarte und Ladeanzeige.
+• Anzeigetafel wechselt auch „In der Nähe“ durch die Liste, mit vorgeladenen Abfahrten.
+• Hintergrund-Generator: Farben aus dem Design, zwölf neue Strukturen, drei neue Regler.

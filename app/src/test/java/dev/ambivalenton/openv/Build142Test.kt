@@ -252,12 +252,13 @@ class Build142UiTest {
         compose.onNodeWithTag("wallpaper-field-preview").assertExists()
         compose.onNodeWithTag("wallpaper-field-open").performClick(); settle()
         compose.onNodeWithTag("studio-grid").assertExists()
-        // A spot in the middle of the grid, then apply.
-        compose.onNodeWithTag("studio-grid").performTouchInput { click(Offset(width * .5f, height * .5f)) }; settle()
+        // A spot on an empty point of the grid (the middle holds a suggested colour since Build 171), then apply.
+        compose.onNodeWithTag("studio-grid").performTouchInput { click(Offset(width * .3f, height * .3f)) }; settle()
         save("studio")
         compose.onNodeWithTag("studio-apply").performClick(); settle(); settle()
         assertEquals(WallpaperKind.COLOR, settings.wallpaperFor(true).kind)
-        assertEquals(4, settings.wallpaperFor(true).dots.size)
+        // Build 171: the field starts with five colours from the design (similar and opposite), plus the spot set here.
+        assertEquals(6, settings.wallpaperFor(true).dots.size)
         compose.onNodeWithTag("wallpaper-veil").assertExists()
         save("field")
         compose.onNodeWithTag("wallpaper-tab-motif").performClick(); settle()

@@ -80,9 +80,10 @@ class Build170TimesTest {
 class Build170SettingsTest {
     @Test fun theRootHoldsEightAreasInTwoGroups() {
         val root = SettingsPage.ROOT.children
-        assertEquals(listOf(SettingsPage.FAVORITES, SettingsPage.TRAVEL, SettingsPage.JOURNEY, SettingsPage.DEPARTURES,
-            SettingsPage.DESIGN, SettingsPage.MODES, SettingsPage.SERVICES, SettingsPage.INFO), root)
-        assertEquals(listOf("Deine Wege", "Deine App"), root.mapNotNull { it.groupKey })
+        // Build 171: three groups – the app (modes, then design) on top, the journeys, then data and help.
+        assertEquals(listOf(SettingsPage.MODES, SettingsPage.DESIGN, SettingsPage.FAVORITES, SettingsPage.TRAVEL, SettingsPage.JOURNEY,
+            SettingsPage.DEPARTURES, SettingsPage.SERVICES, SettingsPage.INFO), root)
+        assertEquals(listOf("Deine App", "Deine Wege", "Daten & Hilfe"), root.mapNotNull { it.groupKey })
         assertEquals(listOf(SettingsPage.BUILDER, SettingsPage.MODES_MORE), SettingsPage.MODES.children)
         assertEquals(listOf(SettingsPage.SEARCH, SettingsPage.SEARCH_PRIORITY, SettingsPage.WALKING), SettingsPage.TRAVEL.children)
         // Every page is reachable from the root, none sits deeper than two levels.

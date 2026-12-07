@@ -192,7 +192,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     if(glossary) GlossarySheet {glossary=false}
     if(secretDesign) SecretDesignDialog(settings,vm::settings,onRandomOff={dev.ambivalenton.openv.ui.theme.SessionAppearance.clearRandom()}) {secretDesign=false}
     if(boardPicker) BoardDesignPicker(ui.store,{design->vm.settings {it.copy(board=it.board.copy(design=design))}},{boardPicker=false},
-        update=vm::settings,footer={BoardOptionsFrame(ui.store,vm::settings)})
+        update=vm::settings)
     if(vibecoded) VibecodedEasterEggDialog {vibecoded=false}
     legalDocument?.let {document->LegalDocumentSheet(document) {legalDocument=null}}
     if(favoriteEditor) dev.ambivalenton.openv.ui.dialogs.FavoriteEditDialog(editFavorite,

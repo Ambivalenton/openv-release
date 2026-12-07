@@ -1623,7 +1623,11 @@ class AppViewModel(
     }
 
     /** Build 159: the footer's "In der Nähe" / "Zur Liste". Build 170: the choice is kept until switched back. */
-    fun toggleNearestBoard() { if (mutable.value.nearestBoard != null) closeNearestBoard() else openNearestBoard() }
+    fun toggleNearestBoard() {
+        if (mutable.value.nearestBoard != null) closeNearestBoard()
+        // Build 171: "In der Nähe" tapped while the rotation shows a list stop: the nearest stop is shown at once.
+        else { openNearestBoard(); resetBoardRotation() }
+    }
 
     /**
      * Shows the stop nearest to the person, independent of the stop list: the stop of the shipped catalogue
@@ -1741,7 +1745,25 @@ class AppViewModel(
     }
 
     fun advanceBoardStop() {
-        mutate(refreshWidgets=false) {locations.advanceBoardRotation()}
+        mutate(refreshWidgets=false) {locations.advanceBoardRotation(includeNearby=mutable.value.nearestBoard!=null)}
+    }
+
+    /**
+     * Build 171 · one step of the board's rotation, a showcase of its transitions: the next two stops are loaded first
+     * (at most [BOARD_PRELOAD_TIMEOUT_MILLIS]), then the board turns to the next one. With "In der Nähe" as the source the
+     * nearest stop is one slot of the round through the list. Called by the departures page once its timer ran out.
+     */
+    suspend fun prepareBoardRotation() {
+        if (liveFocus) return
+        val state = locations.state.first()
+        val next = upcomingRotationStops(state, includeNearby = mutable.value.nearestBoard != null)
+        try { withTimeoutOrNull(BOARD_PRELOAD_TIMEOUT_MILLIS) { boardRepository.preload(next, sharedBoardRequestedRows) } }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    suspend fun rotateBoard() {
+        try { locations.advanceBoardRotation(includeNearby = mutable.value.nearestBoard != null) }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
     fun resetBoardRotation()=mutate(refreshWidgets=false) {locations.resetBoardRotation()}
     fun requireBoardRows(count:Int) {

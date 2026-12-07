@@ -118,7 +118,9 @@ class Build92UiTest {
         // Build 170: two groups on the root; the modes page holds the builder and the gestures, not the backup.
         compose.onNodeWithTag("app-modes").assertDoesNotExist()
         compose.onNodeWithTag("settings-group-FAVORITES").assertExists()
-        compose.onNodeWithTag("settings-group-DESIGN").performScrollTo().assertExists()
+        // Build 171: the app group (starting with the modes) sits on top, data and help at the bottom.
+        compose.onNodeWithTag("settings-group-MODES").assertExists()
+        compose.onNodeWithTag("settings-group-SERVICES").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-MODES").performScrollTo().performClick()
         compose.onNodeWithTag("mode-backup").assertDoesNotExist()
         compose.onNodeWithTag("settings-BUILDER").performScrollTo().assertExists()

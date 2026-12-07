@@ -203,19 +203,29 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
 
 `PlannerRouteMap` zeigt Start, Stopps und Ziel mit eigenen Symbolen (`PlannerSymbols.kt`: Punkt im Ring, nummerierte Punkte, Tropfen mit Fähnchen) in den Rollenfarben `plannerRoleColors()` (Start und Ziel aus festen Grundtönen, mit `harmonizeColor` an die Primärfarbe angelehnt und je hell/dunkel getönt, Stopps in der Zweitfarbe; farblose Designs bleiben grau, die Form unterscheidet). Die Felder tragen dieselben Symbole und Töne. Die Karte baut sich entlang der Reihenfolge auf: Ein Symbol springt auf und sendet einen Ring aus, ein gestrichelter Bogen wächst in 420 ms zum nächsten Ort, der beim Ankommen erscheint; neue Stopps ebenso, entfernte schrumpfen. Alle diese Bewegungen laufen in einem eigenen `rememberCoroutineScope`, nicht im `LaunchedEffect`: Ein Neustart des Effekts lässt kein Symbol halb fertig stehen (früher blieb so eine „riesige“ Nadel in der Luft). Sobald die Route vollständig ist und ruht, fragt `AppViewModel.previewPlannerRoute` einmal die nächste Verbindung ab (`PlannerPreview`, Schlüssel `plannerPreviewKey`, fünf Minuten gültig, nicht im Stromsparmodus); deren echter Weg (`plannerRouteLines`: Fahrzeugweg, sonst Halt zu Halt, nie erfunden) zeichnet sich vom Start zum Ziel ein. Die Ansicht gleitet zur passenden Ausschnitt (`plannerMapCamera`), Kacheln anderer Zoomstufen bleiben bis zum Ersatz skaliert stehen. Im Planermodus behält die Karte mindestens 280 dp Höhe (`searchActionPlacement(minimumMap)`). Ab 1.2.1.2 stehen Zeitwahl und Abfahrt/Ankunft im Planermodus über der Route und bleiben beim Netzplan-Bearbeiten stehen (`rememberSearchEditorMotion(withRow = false)`); der Suchknopf `PlannerSearchButton` schwebt über der ganzen Seite über der Navigationsleiste (die Liste endet darüber) und weicht Tastatur und Netzplan-Bearbeitung. Jede Zeile hat im Feld ein „x“, das nach der Wahl eines Orts und geschlossener Tastatur das Feld entfernt (`plannerRemoved`: der Nachbar wird Start bzw. Ziel; bei nur zwei Zeilen wird geleert); beim Tippen leert es nur den Text.
 
+## Freie Überschriften, organische Wellen, Tafel-Vorladen, Generator (ab 1.2.4.9)
+
+- **Überschriften:** `SectionHeading` hat keine Platte mehr. Zwei `FittedText`-Lagen (Kontur als Strich, darüber die Füllung) bilden für TalkBack einen Text. `headingInk(scheme, backdrop)` wählt die Füllung aus Primär-, Sekundär- und Tertiärfarbe samt ihren hellen und dunklen Varianten, die gegen den Hintergrund mindestens `HEADING_ACCENT_CONTRAST` (4,5 : 1) erreicht. Die Kontur ist die Gegenfarbe. Grundlage ist der Durchschnitt des Hintergrunds (`WallpaperStage.average()`, bei Bildern deren Mittelwert).
+- **Wellen:** `organicRibbon` (OrganicRibbon.kt) zeichnet ein geschlossenes Band mit runden Enden, dessen Stärke über `smoothstep` an- und abschwillt. Die Reisewelle (`JourneyWave`) und die Ladeanzeige (`LoadingWave`, ersetzt die Punktlinie) nutzen es. `LoadingWave(trouble = true)` wird breiter und kürzer gewellt. Fortschrittssemantik gibt es nur während des Ladens, mit „Bewegung reduzieren“ steht die Welle still.
+- **Tafelwechsel:** `nextRotationSlot` geht auch mit „In der Nähe“ durch `rotationPlaces`. Der Slot `null` steht dabei für die nächstgelegene Haltestelle. `prepareBoardRotation` lädt über `DepartureBoardRepository.preload` die nächsten zwei Haltestellen (`upcomingRotationStops`), höchstens `BOARD_PRELOAD_TIMEOUT_MILLIS` lang. Die Tafel wechselt, wenn sowohl der Timer als auch das Vorladen fertig sind. `refresh` übernimmt eine frische Vorabantwort (`aheadAnswer`) ohne neuen Abruf. Ein erzwungenes Aktualisieren fragt immer neu. Solange die Liste noch leer lädt, hält `SharedDepartureBoard` die alte Tafel bis zu `LIST_SETTLE_MILLIS`, damit die Zeilen überblenden statt neu aufzubauen.
+- **Generator:**
+  - `suggestedField(scheme)` setzt fünf Startpunkte aus `themeHarmonies`: ähnliche Farbtöne liegen 15–45° neben der Grundfarbe, gegensätzliche mindestens 135° entfernt.
+  - `FieldStyle` hat neu `textureStrength`, `lightness` und `vignette`, mit Standardwerten, damit alte Felder gleich bleiben.
+  - `FieldTexture` wächst um zwölf Strukturen; neue Einträge immer am Ende anfügen.
+
 ## Einstellungen in acht Bereichen (ab 1.2.4.8)
 
-Ziel: Jede Einstellung hat genau einen Ort, und eine Seite enthält, was denselben Teil der App verändert. Die Startseite zeigt zwei Gruppen (`SettingsPage.groupKey`), darunter höchstens zwei Ebenen.
+Ziel: Jede Einstellung hat genau einen Ort, und eine Seite enthält, was denselben Teil der App verändert. Die Startseite zeigt drei Gruppen (`SettingsPage.groupKey`, ab 1.2.4.9), darunter höchstens zwei Ebenen. Die Reihenfolge der Enum-Einträge ist die Reihenfolge auf den Seiten.
 
 | Gruppe | Bereich (`SettingsPage`) | Inhalt |
 |---|---|---|
+| Deine App | Bedienung & Modi (`MODES`) | Modi, App-Baukasten (`BUILDER`), Gesten & Schnellaktion (`MODES_MORE`) |
+| | Design & Darstellung (`DESIGN`) | App-Design, Tafel-Design (nur Aussehen; Verkehrsmittel und Wechsel stehen in Abfahrten & Tafel), Übersicht, Schrift, Balkendiagramm, Netzplan, App-Logo, Tag & Nacht, Hintergrund |
 | Deine Wege | Favoriten & Netzplan (`FAVORITES`) | Orte, Symbole, Zeitregeln, Netzplan |
 | | Suche & Fußwege (`TRAVEL`) | Verbindungssuche (`SEARCH`: Verkehrsmittel, Präferenzen, Vorlauf), Reihenfolge der Suchtreffer (inline), Fußwege & Navigation (`WALKING`) |
 | | Unterwegs (`JOURNEY`) | Alternativen, schwebende Reisekarte, Fahrplanhinweise (`JourneySettings`) |
 | | Abfahrten & Tafel (`DEPARTURES`) | Umkreis, Quelle der Tafel, Verkehrsmittel und Haltestellenwechsel (`DeparturesSettings`) |
-| Deine App | Design & Darstellung (`DESIGN`) | App-Design, Tafel-Design (nur Aussehen, Verweis auf Abfahrten & Tafel), Übersicht, Schrift, Balkendiagramm, Netzplan, App-Logo, Tag & Nacht, Hintergrund |
-| | Bedienung & Modi (`MODES`) | Modi, App-Baukasten (`BUILDER`), Gesten & Schnellaktion (`MODES_MORE`) |
-| | Daten & Sicherung (`SERVICES`) | Sichern & Übertragen, lokale Daten, Fahrplandaten & Reichweite, Server |
+| Daten & Hilfe | Daten & Sicherung (`SERVICES`) | Sichern & Übertragen, lokale Daten, Fahrplandaten & Reichweite, Server |
 | | Info & Hilfe (`INFO`) | Anleitungen, Begriffe, Rechtliches |
 
 Begründung:

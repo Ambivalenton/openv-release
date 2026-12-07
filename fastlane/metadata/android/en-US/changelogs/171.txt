@@ -1,0 +1,5 @@
+• Settings in three groups: Your app, Your journeys, Data & help.
+• Free-standing headings with an outline and a colour that suits the background.
+• Organic waves for the journey card and the loading indicator.
+• The board also rotates through the list when "Nearby" is on, with departures loaded ahead.
+• Background generator: colours from the design, twelve new textures, three new sliders.

@@ -118,7 +118,9 @@ fun isWallpaperName(name: String?): Boolean = name != null && Regex("wall-[0-9]{
  * texture can be laid into the field (fluted glass, contour lines, facets, silk), a fine grain over it, and the colour
  * strength turned up or down. [seed] gives another pattern of the same spots.
  */
-@Serializable enum class FieldTexture { SMOOTH, FLUTED, CONTOURS, FACETS, SILK }
+/** Build 167: the first five; build 171: twelve more (stored by name, so the order may grow at the end). */
+@Serializable enum class FieldTexture { SMOOTH, FLUTED, CONTOURS, FACETS, SILK,
+    RIPPLES, DUNES, WEAVE, MOSAIC, HONEYCOMB, HALFTONE, BRUSHED, CRACKLE, CAUSTICS, PINSTRIPE, SHIMMER, PAPER }
 
 @Serializable data class FieldStyle(
     /** 0 = no flowing; else 0.25 (as calm as the middle of the slider) … 1 (strongly marbled). */
@@ -129,12 +131,24 @@ fun isWallpaperName(name: String?): Boolean = name != null && Regex("wall-[0-9]{
     val vibrance: Float = 1f,
     val texture: FieldTexture = FieldTexture.SMOOTH,
     val seed: Int = 0,
+    /** Build 171: how strongly the texture shows (0.2 faint … 1 full). */
+    val textureStrength: Float = 1f,
+    /** Build 171: lightness of the whole field (−0.3 darker … +0.3 lighter), in Oklab. */
+    val lightness: Float = 0f,
+    /** Build 171: edges darkened towards the corners (0 … 1), like light falling into the middle. */
+    val vignette: Float = 0f,
 ) {
     val shown: FieldStyle get() = copy(flow = if (flow <= 0f) 0f else flow.coerceIn(FIELD_BLEND_START, 1f), grain = grain.coerceIn(0f, 1f),
-        vibrance = vibrance.coerceIn(FIELD_VIBRANCE_MIN, FIELD_VIBRANCE_MAX))
+        vibrance = vibrance.coerceIn(FIELD_VIBRANCE_MIN, FIELD_VIBRANCE_MAX),
+        textureStrength = textureStrength.coerceIn(FIELD_TEXTURE_STRENGTH_MIN, 1f),
+        lightness = lightness.coerceIn(-FIELD_LIGHTNESS_RANGE, FIELD_LIGHTNESS_RANGE), vignette = vignette.coerceIn(0f, 1f))
     /** The field looks as before build 167 (only the Gaussian blend). */
-    val plain: Boolean get() = shown.let { it.flow == 0f && it.texture == FieldTexture.SMOOTH && it.vibrance == 1f }
+    val plain: Boolean get() = shown.let { it.flow == 0f && it.texture == FieldTexture.SMOOTH && it.vibrance == 1f &&
+        it.lightness == 0f && it.vignette == 0f }
 }
+
+const val FIELD_TEXTURE_STRENGTH_MIN = .2f
+const val FIELD_LIGHTNESS_RANGE = .3f
 
 /** Where both halves of the blend slider start: in its middle. */
 const val FIELD_BLEND_START = .25f

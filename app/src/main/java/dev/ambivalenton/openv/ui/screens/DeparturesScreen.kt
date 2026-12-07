@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.async
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,18 +69,26 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // Build 136: a board taken out in the "App-Baukasten" does not rotate its stops.
     val boardHidden=!settings.layout.shows(PageBlock.DEPARTURES_BOARD)
-    // Build 159: while the nearest stop is shown, the list's stops do not rotate underneath.
+    // Build 171: "In der Nähe" no longer stops the rotation – the nearest stop is one slot of the round through the list.
     val nearestShown=ui.nearestBoard!=null
+    // While the rotation shows a list stop, the list's board is on screen; its nearest-stop slot shows "In der Nähe".
+    val shownNearest=ui.nearestBoard?.takeIf {ui.store.rotatingBoardStop==null}
     // Build 170: "In der Nähe" stays the board's source until "Zur Liste" – also after leaving and restarting the app.
     LaunchedEffect(active,ui.ready,settings.board.nearbySource) {
         if(active && ui.ready && settings.board.nearbySource) vm.restoreNearestBoard()
     }
     LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,boardHidden,settings.board.selectedStop,stopsSheet,designPicker,nearestShown,lifecycle) {
-        if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !designPicker && !nearestShown)
+        if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !designPicker)
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 while(kotlinx.coroutines.currentCoroutineContext().isActive) {
-                    kotlinx.coroutines.delay(settings.board.rotationSeconds*1000L)
-                    vm.advanceBoardStop()
+                    // Build 171: the board turns when the timer ran out AND the next two stops are loaded – whichever
+                    // comes last – so every change shows finished rows and plays the board's own transition.
+                    kotlinx.coroutines.coroutineScope {
+                        val ready=async {vm.prepareBoardRotation()}
+                        kotlinx.coroutines.delay(settings.board.rotationSeconds*1000L)
+                        ready.await()
+                    }
+                    vm.rotateBoard()
                 }
             }
     }
@@ -113,7 +122,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     if(settings.minimalistMode && settings.layout.shows(PageBlock.DEPARTURES_BOARD)) {
         SharedDepartureBoard(ui.store,{stopsSheet=true},vm::toggleNearestBoard,
             modifier=Modifier.fillMaxSize().padding(start=20.dp,end=20.dp,top=8.dp,bottom=8.dp+LocalNavigationClearance.current),fillHeight=true,onJourney=onJourney,onComparison=onComparison,onRowsRequired=vm::requireBoardRows,
-            nearest=ui.nearestBoard,onDesign={designPicker=true})
+            nearest=shownNearest,onDesign={designPicker=true},nearbySource=nearestShown)
     } else LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start=20.dp,end=20.dp,top=20.dp,bottom=20.dp+dev.ambivalenton.openv.ui.components.LocalNavigationClearance.current),
@@ -127,7 +136,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
                     { stopsSheet = true },
                     vm::toggleNearestBoard,
                     onJourney=onJourney,onComparison=onComparison,onRowsRequired=vm::requireBoardRows,
-                    nearest=ui.nearestBoard,onDesign={designPicker=true},
+                    nearest=shownNearest,onDesign={designPicker=true},nearbySource=nearestShown,
                 )
                 // M08: an empty board offers its two direct ways; a fixed stop needs no location.
                 if (boardCandidates(ui.store).isEmpty())
@@ -222,7 +231,7 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         if (departureBlocks.isEmpty()) item(key = "departures-empty-layout") { EmptyPageHint() }
     }
     if (designPicker) BoardDesignPicker(ui.store, { design -> vm.settings { it.copy(board = it.board.copy(design = design)) } },
-        { designPicker = false }, update = vm::settings, footer = { BoardOptionsFrame(ui.store, vm::settings) })
+        { designPicker = false }, update = vm::settings)
     if (stopsSheet) BoardStopsSheet(ui.store, vm, onPermission, { stopsSheet = false; fixedStopSheet = false }, chooseFixed = fixedStopSheet)
 }
 

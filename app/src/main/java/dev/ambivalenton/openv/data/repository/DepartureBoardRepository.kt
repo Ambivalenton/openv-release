@@ -134,6 +134,12 @@ internal fun filterBoardRows(rows: List<Departure>, settings: AppSettings, now: 
         .distinctBy { it.id }
         .take(30)
 
+/** Build 171: answers kept for the rotation's next stops (two ahead plus the one being shown). */
+internal const val AHEAD_STOPS = 3
+
+/** Build 171: the longest the rotation waits for its next stops to load before it moves on anyway. */
+const val BOARD_PRELOAD_TIMEOUT_MILLIS = 25_000L
+
 class DepartureBoardRepository(
     private val locations: LocationRepository,
     private val providerFor: (AppSettings) -> TransitRepository,
@@ -156,6 +162,63 @@ class DepartureBoardRepository(
     private val lock = Mutex()
     private var cachedStops: Pair<String, List<Location>>? = null
     private var cachedUntil = 0L
+    /** Build 171: answers loaded ahead for the rotation's next stops (board stop key → answer); at most a few. */
+    private val ahead = LinkedHashMap<String, AheadAnswer>()
+    private val aheadLock = Mutex()
+
+    private class AheadAnswer(val rows: List<Departure>, val fetchedAt: Long, val limit: Int)
+
+    /** The resolved stops of the list – the cache of [refresh] when it is current, else resolved now. */
+    private suspend fun resolvedStops(state: StoredState, provider: TransitRepository, now: Long, candidates: List<Location>): List<Location> {
+        val stopKey = "${TimetableProfile.identity(state.settings)}|$candidates"
+        cachedStops?.takeIf { it.first == stopKey && now < cachedUntil }?.second?.let { return it }
+        return resolveBoardStops(candidates, provider).also {
+            cachedStops = if (it.isEmpty()) null else stopKey to it
+            cachedUntil = now + if (it.size < candidates.size) 60_000 else 30 * 60_000
+        }
+    }
+
+    private fun stopFor(place: Location, stops: List<Location>): Location? =
+        stops.firstOrNull { boardLocationKey(it) == boardLocationKey(place) } ?: nearestBoardStop(place, stops)
+
+    /**
+     * Build 171 · loads the departures of the rotation's next stops ([places], list members) before the board turns to
+     * them, so the change shows finished rows at once and moves only the cells that differ. Each stop is asked at most
+     * once a minute; an answer that is still fresh is not asked again, and [refresh] uses it instead of asking itself.
+     * Returns when every stop was tried – a failed one does not hold the rotation up (its board shows what is known).
+     */
+    suspend fun preload(places: List<Location>, limit: Int = 8, now: () -> Long = System::currentTimeMillis) {
+        if (places.isEmpty() || paused()) return
+        val state = locations.state.first()
+        val candidates = boardCandidates(state)
+        if (candidates.isEmpty()) return
+        val provider = providerFor(state.settings)
+        val stops = try { lock.withLock { resolvedStops(state, provider, now(), candidates) } }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        val wanted = limit.coerceIn(8, 30)
+        for (place in places) {
+            val stop = stopFor(place, stops) ?: continue
+            val key = boardLocationKey(stop)
+            val time = now()
+            val known = aheadLock.withLock { ahead[key] }
+            if (known != null && time - known.fetchedAt in 0 until DEPARTURE_FRESH_MILLIS && known.limit >= wanted) continue
+            try {
+                val loaded = provider.departures(stop, wanted)
+                val at = now()
+                if (state.settings.learnTimetable) learned?.observeDepartures(stop, loaded)
+                memory?.remember(stop, loaded, at)
+                aheadLock.withLock {
+                    ahead.remove(key); ahead[key] = AheadAnswer(loaded, at, wanted)
+                    while (ahead.size > AHEAD_STOPS) ahead.remove(ahead.keys.first())
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
+
+    /** A fresh answer loaded ahead for [stop] with at least [wanted] rows asked for, or null. */
+    private suspend fun aheadAnswer(stop: Location, wanted: Int, now: Long): AheadAnswer? = aheadLock.withLock {
+        ahead[boardLocationKey(stop)]?.takeIf { now - it.fetchedAt in 0 until DEPARTURE_FRESH_MILLIS && it.limit >= wanted }
+    }
 
     suspend fun refresh(force: Boolean = false, now: Long = System.currentTimeMillis(),limit:Int=8) =
         lock.withLock {
@@ -195,19 +258,10 @@ class DepartureBoardRepository(
                 // outdated.
                 val provider = providerFor(state.settings)
                 // Resolving saved addresses/foreign IDs is independent of the visible rotation slot.
-                val stopKey="${TimetableProfile.identity(state.settings)}|$candidates"
-                val stops =
-                    cachedStops?.takeIf { it.first == stopKey && now < cachedUntil }?.second
-                        ?: resolveBoardStops(candidates, provider).also {
-                            cachedStops = if (it.isEmpty()) null else stopKey to it
-                            cachedUntil =
-                                now + if (it.size < candidates.size) 60_000 else 30 * 60_000
-                        }
+                val stops = resolvedStops(state, provider, now, candidates)
                 val nearest =
-                    (effectiveFixed?.let { selected ->
-                        stops.firstOrNull { boardLocationKey(it) == boardLocationKey(selected) }
-                            ?: nearestBoardStop(selected, stops)
-                    } ?: directionPosition?.let { nearestBoardStop(it, stops) })
+                    (effectiveFixed?.let { selected -> stopFor(selected, stops) }
+                        ?: directionPosition?.let { nearestBoardStop(it, stops) })
                         ?: throw TransitException(
                             tr("Keine der gespeicherten Haltestellen konnte aufgelöst werden.")
                         )
@@ -215,7 +269,9 @@ class DepartureBoardRepository(
                 // Build 159: another stop than the one shown – its remembered rows appear at once (with their own
                 // stand in the caption) while the live answer is on its way.
                 val shownHere = previous.configurationKey == key && previous.stop?.let(::boardLocationKey) == boardLocationKey(nearest)
-                val remembered = if (shownHere) null else memory?.recall(nearest)
+                // Build 171: the rotation loaded this stop a moment ago – its answer is used as it is, in one step.
+                val preloaded = if (force) null else aheadAnswer(nearest, wanted, now)
+                val remembered = if (shownHere || preloaded != null) null else memory?.recall(nearest)
                 if (remembered != null) {
                     val latest = locations.state.first()
                     if (key == boardConfigurationKey(latest) && boardChoiceSignature(latest, now) == boardChoiceSignature(state, now))
@@ -223,17 +279,20 @@ class DepartureBoardRepository(
                             remembered.fetchedAt, state.presence?.capturedAt ?: 0L, key, requestedRows = 8, choice = boardChoiceSignature(state, now)))
                 }
                 // Departures only: no connections, no favourite pairs and no network plan nodes.
-                val loaded = provider.departures(nearest,wanted)
-                // Build 131: remembered exactly as loaded – every row, before this board's own filters.
-                if (state.settings.learnTimetable) learned?.observeDepartures(nearest, loaded)
+                val loaded = preloaded?.rows ?: provider.departures(nearest,wanted)
+                val loadedAt = preloaded?.fetchedAt ?: now
+                if (preloaded == null) {
+                    // Build 131: remembered exactly as loaded – every row, before this board's own filters.
+                    if (state.settings.learnTimetable) learned?.observeDepartures(nearest, loaded)
+                    memory?.remember(nearest, loaded, now)
+                }
                 val shownRows = if (shownHere) previous.departures else remembered?.departures.orEmpty()
-                memory?.remember(nearest, loaded, now)
                 val rows = settleDepartures(shownRows, filterBoardRows(loaded, state.settings, now))
                 // Do not publish a response to a list/provider that was changed during the request.
                 val latest = locations.state.first()
                 if (key == boardConfigurationKey(latest) && boardChoiceSignature(latest, now) == boardChoiceSignature(state, now))
                     locations.saveDepartureBoard(
-                        DepartureBoardState(nearest, rows, now, state.presence?.capturedAt ?: 0L, key,requestedRows=wanted,choice=boardChoiceSignature(state, now))
+                        DepartureBoardState(nearest, rows, loadedAt, state.presence?.capturedAt ?: 0L, key,requestedRows=wanted,choice=boardChoiceSignature(state, now))
                     )
             } catch (e: CancellationException) {
                 throw e

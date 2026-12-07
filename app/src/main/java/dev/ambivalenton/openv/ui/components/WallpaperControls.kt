@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -90,7 +92,7 @@ import kotlin.math.roundToInt
  * A veil in the design's ground colour keeps text readable. The new background spreads like a liquid from the place
  * that was tapped (Wallpaper.kt).
  */
-private enum class BackgroundTab(val titleKey: String) { DESIGN("Design"), COLORS("Farben"), MOTIF("Motiv"), PHOTO("Foto") }
+private enum class BackgroundTab(val titleKey: String) { DESIGN("Design"), COLORS("Generator"), MOTIF("Motiv"), PHOTO("Foto") }
 
 private fun WallpaperSettings.tab() = when (kind) {
     WallpaperKind.DESIGN -> BackgroundTab.DESIGN
@@ -254,11 +256,43 @@ fun WallpaperFrame(settings: AppSettings, update: (Boolean, (WallpaperSettings) 
     }
 }
 
-/** A field to start with: the design's three colours in three corners. */
-private fun suggestedField(scheme: ColorScheme) = listOf(
-    WallpaperDot(0, 0, scheme.primary.toArgb().toLong() and 0xffffffffL),
-    WallpaperDot(WALLPAPER_GRID_COLUMNS - 1, WALLPAPER_GRID_ROWS / 2, scheme.secondary.toArgb().toLong() and 0xffffffffL),
-    WallpaperDot(1, WALLPAPER_GRID_ROWS - 1, scheme.tertiary.toArgb().toLong() and 0xffffffffL))
+/**
+ * Build 171 · a field to start with, from the current design: its accent in one corner, a neighbouring hue of it and
+ * the design's second colour nearby (similar), and the accent's opposite hue across the field (contrasting) – so the
+ * first field already belongs to the design and still has tension.
+ */
+internal fun suggestedField(scheme: ColorScheme): List<WallpaperDot> {
+    val h = themeHarmonies(scheme)
+    return listOf(
+        WallpaperDot(0, 0, h.base),
+        WallpaperDot(WALLPAPER_GRID_COLUMNS - 1, 1, h.similar.first()),
+        WallpaperDot(WALLPAPER_GRID_COLUMNS / 2, WALLPAPER_GRID_ROWS / 2, argbOf(scheme.secondary)),
+        WallpaperDot(0, WALLPAPER_GRID_ROWS - 2, argbOf(scheme.tertiary)),
+        WallpaperDot(WALLPAPER_GRID_COLUMNS - 1, WALLPAPER_GRID_ROWS - 1, h.contrasting.first()))
+}
+
+private fun argbOf(c: Color) = c.toArgb().toLong() and 0xffffffffL
+
+/** Build 171 · colours derived from the design's accent: [similar] neighbouring hues, [contrasting] opposite ones. */
+internal class ThemeHarmonies(val base: Long, val similar: List<Long>, val contrasting: List<Long>)
+
+/**
+ * The accent turned around the hue circle in Oklch (lightness and colourfulness kept, so the new colours sit at the
+ * same visual weight): ±30° for similar colours, 180° and ±150° for contrasting ones. A grey accent gets a little
+ * colour first, otherwise every turn would give the same grey.
+ */
+internal fun themeHarmonies(scheme: ColorScheme): ThemeHarmonies {
+    val lab = scheme.primary.convert(ColorSpaces.Oklab)
+    val l = lab.red.coerceIn(.3f, .85f)
+    var chroma = kotlin.math.sqrt(lab.green * lab.green + lab.blue * lab.blue)
+    val hue = kotlin.math.atan2(lab.blue, lab.green)
+    chroma = chroma.coerceIn(.07f, .2f)
+    fun turned(degrees: Float): Long {
+        val t = hue + degrees / 180f * kotlin.math.PI.toFloat()
+        return argbOf(Color(l, chroma * kotlin.math.cos(t), chroma * kotlin.math.sin(t), 1f, ColorSpaces.Oklab).convert(ColorSpaces.Srgb))
+    }
+    return ThemeHarmonies(argbOf(scheme.primary), listOf(turned(30f), turned(-30f)), listOf(turned(180f), turned(150f), turned(-150f)))
+}
 
 /**
  * The four choices on one track. Build 143: the bright capsule moves like the navigation pill and the
@@ -349,7 +383,7 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
         value = withContext(Dispatchers.Default) { colourField(spots, paper.softness, look) }
     }
     var center by remember { mutableStateOf<Offset?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().height(96.dp).clip(appCorner(18.dp)).onGloballyPositioned { center = it.boundsInRoot().center }
             .clickable(role = Role.Button, onClickLabel = tr("Farbfeld gestalten")) { onOpen() }.testTag("wallpaper-field-preview")) {
             val shown = image
@@ -359,23 +393,31 @@ private fun suggestedField(scheme: ColorScheme) = listOf(
                 drawFieldGrain(paper.style.shown.grain)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onOpen, Modifier.testTag("wallpaper-field-open")) { Text(tr("Gestalten")) }
-            if (!applied) TextButton({ onUse(center) }, Modifier.testTag("wallpaper-field-use")) { Text(tr("Verwenden")) }
+        // Build 171: the way into the generator is the page's main action – a full button in the middle, with its symbol.
+        Button(onOpen, Modifier.heightIn(min = 52.dp).testTag("wallpaper-field-open"),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp)) {
+            AppIcon(R.drawable.ic_palette, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(tr("Hintergrund gestalten"), style = MaterialTheme.typography.titleSmall)
         }
+        if (!applied) TextButton({ onUse(center) }, Modifier.testTag("wallpaper-field-use")) { Text(tr("Verwenden")) }
     }
 }
 
 /** A slider that only writes when let go (one change instead of one per frame). */
 @Composable private fun SettledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String,
-    modifier: Modifier = Modifier, onChange: ((Float) -> Unit)? = null, onSettled: (Float) -> Unit) {
+    modifier: Modifier = Modifier, enabled: Boolean = true, signed: Boolean = false, onChange: ((Float) -> Unit)? = null, onSettled: (Float) -> Unit) {
     var shown by remember(value) { mutableFloatStateOf(value) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(tr("%1\$s %%", (shown * 100).roundToInt()), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+            val percent = (shown * 100).roundToInt()
+            Text(tr("%1\$s %%", if (signed && percent > 0) "+$percent" else percent), style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Slider(shown, { shown = it; onChange?.invoke(it) }, Modifier.testTag(tag), valueRange = range, onValueChangeFinished = { onSettled(shown) })
+        Slider(shown, { shown = it; onChange?.invoke(it) }, Modifier.testTag(tag), enabled = enabled, valueRange = range,
+            onValueChangeFinished = { onSettled(shown) })
     }
 }
 
@@ -467,9 +509,12 @@ private fun mixed(a: Long, b: Long): Long {
     val quiet = LocalAppSettings.current.reduceMotion
     val scope = rememberCoroutineScope()
     val theme = LocalAppVisuals.current.theme
+    // Build 171: the first colours come from the design – its own three, neighbouring hues of the accent, its opposites –
+    // then the design family's colours.
     val palette = remember(theme, scheme) {
-        (listOf(scheme.primary, scheme.secondary, scheme.tertiary).map { it.toArgb().toLong() and 0xffffffffL } +
-            (theme?.let(::appColorFamily) ?: DesignColorFamily.PRIMARY).colors.map { it.color }).distinct().take(11)
+        val h = themeHarmonies(scheme)
+        (listOf(scheme.primary, scheme.secondary, scheme.tertiary).map(::argbOf) + h.similar + h.contrasting +
+            (theme?.let(::appColorFamily) ?: DesignColorFamily.PRIMARY).colors.map { it.color }).distinct().take(14)
     }
     var nextId by remember { mutableIntStateOf(start.size) }
     var spots by remember { mutableStateOf(start.mapIndexed { i, d -> StudioSpot(i, d.column, d.row, d.color) }) }
@@ -479,6 +524,8 @@ private fun mixed(a: Long, b: Long): Long {
     // Build 167: while a slider moves, the field follows at a coarser grain; let go, it is painted in full.
     var draftBlend by remember { mutableStateOf<Float?>(null) }
     var draftVibrance by remember { mutableStateOf<Float?>(null) }
+    // Build 171: the other sliders (texture strength, lightness, vignette) draft the same way.
+    var draftStyle by remember { mutableStateOf<FieldStyle?>(null) }
     var customColor by remember { mutableStateOf(false) }
     val places = remember { mutableMapOf<Int, Animatable<Offset, AnimationVector2D>>() }
     val pops = remember { mutableMapOf<Int, Animatable<Float, androidx.compose.animation.core.AnimationVector1D>>() }
@@ -502,8 +549,8 @@ private fun mixed(a: Long, b: Long): Long {
     val dots = spots.map { WallpaperDot(it.column, it.row, it.color) }
     val blendValues = draftBlend?.let(::fieldBlendValues)
     val lookSoftness = blendValues?.first ?: softness
-    val look = style.copy(flow = blendValues?.second ?: style.flow, vibrance = draftVibrance ?: style.vibrance, grain = 0f).shown
-    val live = draftBlend != null || draftVibrance != null
+    val look = (draftStyle ?: style).copy(flow = blendValues?.second ?: style.flow, vibrance = draftVibrance ?: style.vibrance, grain = 0f).shown
+    val live = draftBlend != null || draftVibrance != null || draftStyle != null
     val rendered by produceState<ImageBitmap?>(null, dots, lookSoftness, look, live) {
         value = withContext(Dispatchers.Default) {
             colourField(dots, lookSoftness, look, styledPerCell = if (live) 8 else STYLED_FIELD_PIXELS_PER_CELL)
@@ -521,20 +568,15 @@ private fun mixed(a: Long, b: Long): Long {
     }
     val crisp = remember(dots) { colourField(dots, 0f) }
     val cols = WALLPAPER_GRID_COLUMNS; val rows = WALLPAPER_GRID_ROWS
+    val canApply = spots.isNotEmpty() && !spread.isRunning
     AppModalBottomSheet(onDismiss, Modifier.testTag("wallpaper-studio")) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp),
+        Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Farbfeld"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 TextButton({ spots = emptyList(); haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }, Modifier.testTag("studio-clear"),
                     enabled = spots.isNotEmpty() && !spread.isRunning) { Text(tr("Leeren")) }
-                Button({
-                    scope.launch {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        if (!quiet) spread.animateTo(1f, tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        onApply(dots, softness, style, gridCenter)
-                    }
-                }, Modifier.testTag("studio-apply"), enabled = spots.isNotEmpty() && !spread.isRunning) { Text(tr("Übernehmen")) }
             }
             Text(tr("Tippen setzt einen Farbklecks, Ziehen verschiebt ihn, auf einen anderen gezogen mischen sich beide."),
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -627,7 +669,7 @@ private fun mixed(a: Long, b: Long): Long {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp).testTag("studio-brushes"),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 palette.forEach { c -> BrushDrop(Color(c), brush == c, "studio-brush-$c") { brush = c } }
-                BrushDrop(null, palette.none { it == brush }, "studio-brush-own") { customColor = true }
+                BrushDrop(null, palette.none { it == brush }, "studio-brush-own", outline = Color(brush)) { customColor = true }
             }
             FieldBlendSlider(fieldBlendPosition(softness, style.flow), onChange = { draftBlend = it }, onSettled = { v ->
                 val (soft, flow) = fieldBlendValues(v)
@@ -648,20 +690,51 @@ private fun mixed(a: Long, b: Long): Long {
                 SettledSlider(tr("Farbkraft"), style.vibrance, FIELD_VIBRANCE_MIN..FIELD_VIBRANCE_MAX, "studio-vibrance", Modifier.weight(1f),
                     onChange = { draftVibrance = it }) { style = style.copy(vibrance = it); draftVibrance = null }
             }
+            // Build 171: how strongly the structure shows, how light the whole field is, and light gathered in the middle.
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SettledSlider(tr("Strukturstärke"), style.textureStrength, FIELD_TEXTURE_STRENGTH_MIN..1f, "studio-texture-strength", Modifier.weight(1f),
+                    enabled = style.texture != FieldTexture.SMOOTH,
+                    onChange = { draftStyle = style.copy(textureStrength = it) }) { style = style.copy(textureStrength = it); draftStyle = null }
+                SettledSlider(tr("Helligkeit"), style.lightness, -FIELD_LIGHTNESS_RANGE..FIELD_LIGHTNESS_RANGE, "studio-lightness", Modifier.weight(1f),
+                    signed = true,
+                    onChange = { draftStyle = style.copy(lightness = it) }) { style = style.copy(lightness = it); draftStyle = null }
+            }
+            SettledSlider(tr("Vignette"), style.vignette, 0f..1f, "studio-vignette", Modifier.fillMaxWidth(.5f).padding(end = 8.dp),
+                onChange = { draftStyle = style.copy(vignette = it) }) { style = style.copy(vignette = it); draftStyle = null }
+        }
+        // Build 171: "Übernehmen" is the sheet's main action – an extended FAB that stays in reach while the studio scrolls.
+        ExtendedFloatingActionButton(
+            onClick = {
+                if (canApply) scope.launch {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (!quiet) spread.animateTo(1f, tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    onApply(dots, softness, style, gridCenter)
+                }
+            },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp).testTag("studio-apply")
+                .semantics { if (!canApply) disabled() },
+            icon = { AppIcon(R.drawable.ic_check, null, Modifier.size(22.dp)) },
+            text = { Text(tr("Übernehmen")) },
+            containerColor = if (canApply) scheme.primaryContainer else scheme.surfaceContainerHighest,
+            contentColor = if (canApply) scheme.onPrimaryContainer else scheme.onSurface.copy(alpha = .38f))
         }
     }
     if (customColor) ColorStudioDialog(brush, false, onConfirm = { c -> customColor = false; brush = c or 0xff000000L }, onDismiss = { customColor = false })
 }
 
 /** One colour to paint with; the chosen one carries a ring and stands a little taller. */
-@Composable private fun BrushDrop(color: Color?, chosen: Boolean, tag: String, onClick: () -> Unit) {
+@Composable private fun BrushDrop(color: Color?, chosen: Boolean, tag: String, outline: Color? = null, onClick: () -> Unit) {
     val quiet = LocalAppSettings.current.reduceMotion
     val lift by animateFloatAsState(if (chosen) 1.15f else 1f, if (quiet) snap() else spring(dampingRatio = .45f, stiffness = 520f), label = "brush")
     val ring = MaterialTheme.colorScheme.primary
+    // Build 171: the free colour's drop wears the colour painted with right now as a bold ring.
+    val own by animateColorAsState(outline ?: ring, if (quiet) snap() else spring(stiffness = 380f), label = "brush-own-ring")
     Box(Modifier.size(40.dp).graphicsLayer { scaleX = lift; scaleY = lift }.clip(CircleShape)
         .then(if (color != null) Modifier.background(color) else Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(
             listOf(Color(0xFFFF6B6B), Color(0xFFFFD93D), Color(0xFF6BCB77), Color(0xFF4D96FF), Color(0xFFB980F0), Color(0xFFFF6B6B)))))
-        .border(if (chosen) 3.dp else 1.dp, if (chosen) ring else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        .then(if (outline != null) Modifier.border(if (chosen) 6.dp else 5.dp, own, CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .6f), CircleShape)
+            else Modifier.border(if (chosen) 3.dp else 1.dp, if (chosen) ring else MaterialTheme.colorScheme.outlineVariant, CircleShape))
         .clickable(role = Role.RadioButton) { onClick() }
         .semantics { selected = chosen; contentDescription = if (color == null) tr("Eigene Farbe") else tr("Farbe") }
         .testTag(tag), contentAlignment = Alignment.Center) {

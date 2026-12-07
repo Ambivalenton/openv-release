@@ -47,10 +47,24 @@ internal fun styledFieldPixels(spots: List<WallpaperDot>, softness: Float, style
     val look = style.shown
     val mixer = FieldMixer(spots, if (look.flow > 0f) FIELD_BLEND_START else softness, look)
     val lab = FloatArray(3)
+    val bare = FloatArray(3)
+    // Build 171: a fainter texture is the textured colour mixed back towards the plain one.
+    val partly = look.texture != FieldTexture.SMOOTH && look.textureStrength < 1f
     for (y in 0 until h) for (x in 0 until w) {
         val gx = (x + .5f) / perCell; val gy = (y + .5f) / perCell
         mixer.textured(gx, gy, lab)
-        out[y * w + x] = oklabToArgb(lab[0], lab[1] * look.vibrance, lab[2] * look.vibrance)
+        if (partly) {
+            mixer.mix(gx, gy, bare)
+            val k = look.textureStrength
+            for (i in 0..2) lab[i] = bare[i] + (lab[i] - bare[i]) * k
+        }
+        var light = lab[0] + look.lightness
+        if (look.vignette > 0f) {
+            // Distance from the middle in units of the half side (corners ≈ 1.41), eased so the middle stays untouched.
+            val u = (x + .5f) / w * 2f - 1f; val v = (y + .5f) / h * 2f - 1f
+            light -= look.vignette * .32f * smoothstep(.35f, 1.45f, sqrt(u * u + v * v))
+        }
+        out[y * w + x] = oklabToArgb(light.coerceIn(0f, 1f), lab[1] * look.vibrance, lab[2] * look.vibrance)
     }
     return out
 }
@@ -153,9 +167,135 @@ private class FieldMixer(spots: List<WallpaperDot>, softness: Float, private val
                 out[0] = (out[0] + .07f * sheen).coerceIn(0f, 1f)
                 out[1] *= 1f - .08f * sheen; out[2] *= 1f - .08f * sheen
             }
+            FieldTexture.RIPPLES -> {
+                // Rings spreading from a point (chosen by the seed): light on the rising flank, a slight lens shift.
+                val ox = midX + (hash(style.seed, 11, 3) - .5f) * WALLPAPER_GRID_COLUMNS * .8f
+                val oy = midY + (hash(17, style.seed, 5) - .5f) * WALLPAPER_GRID_ROWS * .8f
+                val dx = x - ox; val dy = y - oy; val r = sqrt(dx * dx + dy * dy).coerceAtLeast(.001f)
+                val wave = sin(r * 3.1f - .4f)
+                val fade = 1f / (1f + r * .09f)
+                mix(x + dx / r * .12f * wave * fade, y + dy / r * .12f * wave * fade, out)
+                out[0] = (out[0] + .07f * fade * cos(r * 3.1f - .4f)).coerceIn(0f, 1f)
+            }
+            FieldTexture.DUNES -> {
+                // Wind-shaped ridges: a gentle slope up to each crest, a steep shaded fall behind it.
+                mix(x, y, out)
+                val t = fract((y * .9f + x * .25f + 1.1f * fbm(x * .22f + s, y * .22f - s, 3)) * 1.2f)
+                val ridge = if (t < .78f) t / .78f else (1f - t) / .22f
+                out[0] = (out[0] + .085f * (ridge - .55f) - .05f * smoothstep(.78f, .84f, t) * (1f - smoothstep(.84f, 1f, t))).coerceIn(0f, 1f)
+            }
+            FieldTexture.WEAVE -> {
+                // Linen weave: threads over and under each other in a checker, each rounded by its own light.
+                mix(x, y, out)
+                val k = 4.2f
+                val ix = floor(x * k).toInt(); val iy = floor(y * k).toInt()
+                val u = fract(x * k); val v = fract(y * k)
+                val across = (ix + iy) and 1 == 0
+                val round = if (across) sin(v * PI_F) else sin(u * PI_F)
+                out[0] = (out[0] + .06f * (round - .6f) + (if (across) .012f else -.012f)).coerceIn(0f, 1f)
+            }
+            FieldTexture.MOSAIC -> {
+                // Square tiles, each in the colour at its centre, with thin grout between them.
+                val size = .7f
+                val ix = floor(x / size); val iy = floor(y / size)
+                mix((ix + .5f) * size, (iy + .5f) * size, out)
+                val u = fract(x / size); val v = fract(y / size)
+                val grout = 1f - smoothstep(0f, .07f, minOf(u, v, 1f - u, 1f - v))
+                val tone = (hash(ix.toInt(), iy.toInt(), style.seed) - .5f) * .05f
+                out[0] = (out[0] + tone - .14f * grout).coerceIn(0f, 1f)
+                out[1] *= 1f - .5f * grout; out[2] *= 1f - .5f * grout
+            }
+            FieldTexture.HONEYCOMB -> {
+                // Hexagonal cells (a honeycomb), each in its centre's colour, edges light like wax.
+                val size = .62f
+                val qx = x / size; val qy = y / size
+                val r = 1.7320508f
+                val ax = floor(qx / r + .5f) * r; val ay = floor(qy + .5f)
+                val bx = (floor(qx / r) + .5f) * r; val by = floor(qy) + .5f
+                val da = (qx - ax).let { it * it } + (qy - ay).let { it * it }
+                val db = (qx - bx).let { it * it } + (qy - by).let { it * it }
+                val (cx0, cy0) = if (da < db) ax to ay else bx to by
+                mix(cx0 * size, cy0 * size, out)
+                val ex = abs(qx - cx0); val ey = abs(qy - cy0)
+                val edge = maxOf(ex * .8660254f + ey * .5f, ey)
+                out[0] = (out[0] + .1f * smoothstep(.36f, .5f, edge) - .025f).coerceIn(0f, 1f)
+            }
+            FieldTexture.HALFTONE -> {
+                // Printing raster: round dots on a turned grid, larger where the colour is darker.
+                mix(x, y, out)
+                val k = 3.4f; val c = .70710677f
+                val rx = (x * c - y * c) * k; val ry = (x * c + y * c) * k
+                val u = fract(rx) - .5f; val v = fract(ry) - .5f
+                val radius = .16f + .36f * (1f - out[0]).coerceIn(0f, 1f)
+                val dot = 1f - smoothstep(radius - .06f, radius + .02f, sqrt(u * u + v * v))
+                out[0] = (out[0] + .07f - .2f * dot).coerceIn(0f, 1f)
+            }
+            FieldTexture.BRUSHED -> {
+                // Brushed metal: fine streaks along one direction and a broad soft reflection.
+                mix(x, y, out)
+                val streak = noise(x * .6f + s, y * 26f) * .6f + noise(x * 1.3f, y * 61f + s) * .4f
+                val reflection = sin(x * .5f + y * .12f + .6f * fbm(x * .2f, y * .2f + s, 2))
+                out[0] = (out[0] + .05f * streak + .045f * reflection).coerceIn(0f, 1f)
+                out[1] *= .9f; out[2] *= .9f
+            }
+            FieldTexture.CRACKLE -> {
+                // Craquelé: the colour stays whole, fine dark cracks run between irregular cells as in old glaze.
+                mix(x, y, out)
+                val size = .9f
+                val gx = x / size + .35f * fbm(x * .4f + s, y * .4f, 2); val gy = y / size + .35f * fbm(x * .4f, y * .4f - s, 2)
+                val ix = floor(gx).toInt(); val iy = floor(gy).toInt()
+                var best = Float.MAX_VALUE; var second = Float.MAX_VALUE
+                for (oy in -1..1) for (ox in -1..1) {
+                    val px = ix + ox + hash(ix + ox, iy + oy, style.seed + 7)
+                    val py = iy + oy + hash(iy + oy + 41, ix + ox - 9, style.seed + 7)
+                    val d = (gx - px).let { it * it } + (gy - py).let { it * it }
+                    if (d < best) { second = best; best = d } else if (d < second) second = d
+                }
+                val crack = 1f - smoothstep(0f, .05f, sqrt(second) - sqrt(best))
+                out[0] = (out[0] - .16f * crack + .015f).coerceIn(0f, 1f)
+            }
+            FieldTexture.CAUSTICS -> {
+                // Light through moving water: a bright net where folded noise lines up.
+                val warpX = fbm(x * .35f + s, y * .35f, 3); val warpY = fbm(x * .35f, y * .35f - s, 3)
+                mix(x + .25f * warpX, y + .25f * warpY, out)
+                val n1 = 1f - abs(noise(x * .9f + warpX * 1.4f + s, y * .9f + warpY * 1.4f))
+                val n2 = 1f - abs(noise(x * 1.3f - warpY + 4.1f, y * 1.3f + warpX - s))
+                val net = (n1 * n2).let { it * it * it * it }
+                out[0] = (out[0] + .2f * net - .02f).coerceIn(0f, 1f)
+            }
+            FieldTexture.PINSTRIPE -> {
+                // Fine diagonal lines at an even pitch, lighter on dark colours and darker on light ones. The soft
+                // profile is wide enough that even the coarse preview while dragging always catches every line.
+                mix(x, y, out)
+                val t = fract((x + y) * 1.6f)
+                val line = 1f - smoothstep(.04f, .16f, abs(t - .5f))
+                out[0] = (out[0] + (if (out[0] > .6f) -.1f else .11f) * line).coerceIn(0f, 1f)
+            }
+            FieldTexture.SHIMMER -> {
+                // Iridescence like a soap film: the hue turns a little along slow bands, the light follows.
+                mix(x, y, out)
+                val band = sin((x * .45f - y * .3f + 1.3f * fbm(x * .25f + s, y * .25f, 3)) * 2.2f)
+                val turn = .55f * band
+                val c = cos(turn); val sn = sin(turn)
+                val a0 = out[1]; val b0 = out[2]
+                val chroma = hypot2(a0, b0)
+                // Grey colours get a faint film of their own, so the effect shows on every field.
+                val lift = if (chroma < .03f) .03f - chroma else 0f
+                out[1] = a0 * c - b0 * sn + lift * cos(band * 3f); out[2] = a0 * sn + b0 * c + lift * sin(band * 3f)
+                out[0] = (out[0] + .04f * band).coerceIn(0f, 1f)
+            }
+            FieldTexture.PAPER -> {
+                // Handmade paper: soft cloudy fibres and a few longer threads, very quiet.
+                mix(x, y, out)
+                val cloud = fbm(x * 1.4f + s, y * 1.4f - s, 4)
+                val fibre = 1f - abs(noise(x * 2.6f + 1.7f * cloud, y * .7f + s))
+                out[0] = (out[0] + .03f * cloud + .035f * fibre.let { it * it * it * it * it * it } - .01f).coerceIn(0f, 1f)
+            }
         }
     }
 }
+
+private const val PI_F = 3.1415927f
 
 private fun fract(v: Float) = v - floor(v)
 private fun smoothstep(e0: Float, e1: Float, v: Float): Float { val t = ((v - e0) / (e1 - e0)).coerceIn(0f, 1f); return t * t * (3f - 2f * t) }

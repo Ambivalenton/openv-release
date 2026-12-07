@@ -145,7 +145,7 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                                 style=MaterialTheme.typography.titleLarge.copy(textAlign=TextAlign.Center))
                         }
                     }
-                    OverviewDottedDivider(isLoading=false)
+                    LoadingWave(isLoading=false)
                     val entry=example.entry
                     if(entry!=null){
                         when(settings.shownView){

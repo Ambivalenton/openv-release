@@ -117,12 +117,49 @@ internal fun validBoardState(state:StoredState):StoredState {
     return if(board==clean.departureBoard)clean else clean.copy(departureBoard=board)
 }
 
+/** The enabled list members in the order of the Haltestellen-Liste – the order the rotation follows. */
+fun rotationPlaces(state:StoredState):List<Location> =
+    sortedBoardPlaces(state,state.routingPosition()).filter {boardLocationKey(it) !in state.boardDisabledKeys}
+
 /** Rotation uses only enabled list members and leaves endpoint choice explicit. */
 fun nextRotatingBoardStop(state:StoredState):Location? {
-    val places=sortedBoardPlaces(state,state.routingPosition()).filter {boardLocationKey(it) !in state.boardDisabledKeys}
+    val places=rotationPlaces(state)
     if(places.isEmpty())return null
-    val current=(activeBoardSelection(state) ?: state.departureBoard.stop
-        ?: state.routingPosition()?.let {position->places.minByOrNull {distanceMeters(position,it) ?: Double.MAX_VALUE}})?.let(::boardLocationKey)
-    val index=places.indexOfFirst {boardLocationKey(it)==current}
+    val shown=activeBoardSelection(state) ?: state.departureBoard.stop
+        ?: state.routingPosition()?.let {position->places.minByOrNull {distanceMeters(position,it) ?: Double.MAX_VALUE}}
+    // Build 171: a stop the automatic choice resolved (another id than the list member, e.g. a favourite's address)
+    // still counts as the member it stands for, so the rotation goes on from there instead of starting over.
+    val index=shown?.let {stop->places.indexOfFirst {boardLocationKey(it)==boardLocationKey(stop)}.takeIf {it>=0}
+        ?: places.indices.filter {places[it].hasCoordinates && stop.hasCoordinates}
+            .minByOrNull {distanceMeters(stop,places[it]) ?: Double.MAX_VALUE}
+            ?.takeIf {distanceMeters(stop,places[it])?.let {m->m<=400.0}==true}} ?: -1
     return places[(index+1).mod(places.size)]
+}
+
+/**
+ * Build 171 · the next slot of the rotation. With "In der Nähe" as the board's source the rotation still goes through
+ * the whole list: the nearest stop (null) is the first slot, then every list member in list order, then the nearest
+ * stop again. Without it, the list members follow each other ([nextRotatingBoardStop]).
+ */
+fun nextRotationSlot(state:StoredState,includeNearby:Boolean):Location? {
+    if(!includeNearby) return nextRotatingBoardStop(state)
+    val places=rotationPlaces(state)
+    if(places.isEmpty()) return null
+    val current=state.rotatingBoardStop?.let(::boardLocationKey) ?: return places.first()
+    val index=places.indexOfFirst {boardLocationKey(it)==current}
+    return if(index<0 || index==places.lastIndex) null else places[index+1]
+}
+
+/** Build 171 · the next [count] list stops the rotation will show (the nearest-stop slot is skipped): loaded ahead. */
+fun upcomingRotationStops(state:StoredState,includeNearby:Boolean,count:Int=2):List<Location> {
+    if(state.settings.board.rotationSeconds<=0) return emptyList()
+    val found=mutableListOf<Location>()
+    var step=state
+    repeat(count*2+2) {
+        if(found.size>=count) return found
+        val next=nextRotationSlot(step,includeNearby)
+        step=step.copy(rotatingBoardStop=next)
+        if(next!=null && found.none {boardLocationKey(it)==boardLocationKey(next)}) found+=next
+    }
+    return found
 }

@@ -176,7 +176,7 @@ fun ResultsScreen(
                 // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
                 Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else 22.dp),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
-                    if (loading) OverviewDottedDivider(Modifier.testTag("results-loading"), isLoading = true)
+                    if (loading) LoadingWave(Modifier.testTag("results-loading"), isLoading = true, trouble = ui.trips.error != null || retry != null)
                     else if (retry != null) PagingErrorRail(retry) {
                         if (retry.past) onHistoricalConnections()
                         if (retry.future) onFutureConnections()
@@ -376,7 +376,7 @@ internal fun pagingRetry(ui: AppUiState): PagingRetry? {
     return retry.takeIf { it.past || it.future }
 }
 
-/** Replaces the loading dots in the same band and keeps retry available by tap and by TalkBack. */
+/** Replaces the loading wave in the same band and keeps retry available by tap and by TalkBack. */
 @Composable
 private fun PagingErrorRail(retry: PagingRetry, onRetry: () -> Unit) {
     val quiet = LocalAppSettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()

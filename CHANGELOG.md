@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.9] (171) · 2026-12-07
+
+- Einstellungen in drei Gruppen: Oben „Deine App“ mit Bedienung & Modi und Design & Darstellung, in der Mitte „Deine Wege“, unten „Daten & Hilfe“ mit Daten & Sicherung sowie Info & Hilfe.
+- Überschriften auf dem Hintergrund („Favoriten“, „Häufig gesucht“ …) stehen ohne Platte frei da. Eine feine Kontur hält sie lesbar. Ihre Farbe kommt aus den Farben des Designs und richtet sich nach dem durchschnittlichen Hintergrund, bei Bildern nach deren Mittelwert, bis der Kontrast mindestens 4,5 : 1 beträgt.
+- Suche: Wird das Startfeld per Herunterziehen geöffnet und ohne Eingabe wieder geschlossen, kehrt „Mein Standort“ nur zurück, wenn vorher der Standort eingetragen war.
+- Die Welle der angepinnten Reisekarte beginnt abgerundet und läuft organisch als Band mit wechselnder Stärke. Die Ladeanzeige ist jetzt ebenfalls eine geschlossene, abgerundete Welle statt Punkten. Bei Fehlern wird sie breiter und die Wellen werden kürzer. Mit „Bewegung reduzieren“ steht sie still.
+- Anzeigetafel: Der Haltestellenwechsel läuft auch mit „In der Nähe“ durch die Liste. Die Abfahrten der nächsten zwei Haltestellen werden vorher im Hintergrund geladen, gewechselt wird erst, wenn sie da sind. Die Zeilen wechseln immer mit Übergang, ohne leere Zwischentafel. Das Tafel-Design zeigt den Rahmen „Verkehrsmittel“ nicht mehr; er steht in „Abfahrten & Tafel“.
+- Hintergrund-Generator: Der Reiter heißt „Generator“. Die ersten Farben kommen aus dem aktuellen Design, mit ähnlichen und gegensätzlichen Tönen. Es gibt zwölf neue Strukturen: Wellenringe, Dünen, Leinen, Mosaik, Waben, Druckraster, Gebürstet, Craquelé, Wasserlicht, Nadelstreifen, Schillern und Büttenpapier. Neue Regler sind „Strukturstärke“, „Helligkeit“ und „Vignette“. „Hintergrund gestalten“ ist ein mittiger Knopf, „Übernehmen“ ein Text-FAB. Der Knopf für die freie Farbwahl trägt die gewählte Farbe als kräftige Kontur. Bestehende Farbfelder sehen unverändert aus.
+
 ## [1.2.4.8] (170) · 2026-12-07
 
 - Einstellungen neu geordnet: Die Startseite zeigt acht Bereiche in zwei Gruppen. „Deine Wege“ umfasst Favoriten & Netzplan, Suche & Fußwege, Unterwegs sowie Abfahrten & Tafel, „Deine App“ umfasst Design & Darstellung, Bedienung & Modi, Daten & Sicherung sowie Info & Hilfe. Jede Einstellung hat genau einen Ort.

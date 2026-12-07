@@ -17,11 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
@@ -172,6 +171,9 @@ private fun waveShape(x: Float, wavelength: Float, phase: Float, drift: Float, j
     LaunchedEffect(mood) { if (!quiet) { landing.snapTo(1.6f); landing.animateTo(1f, spring(dampingRatio = .35f, stiffness = 260f)) } }
     val track = MaterialTheme.colorScheme.onSurfaceVariant
     val pattern = look.pattern
+    // Build 171: one set of paths reused for every frame (the ribbons are rebuilt, never reallocated).
+    val paths = remember { WavePaths() }
+    val shimmering = moving && pattern != WavePattern.JAGGED
     Canvas(modifier.fillMaxWidth().height(WaveHeight).progressSemantics(progress.coerceIn(0f, 1f))
         .semantics { stateDescription = look.label }.testTag("journey-wave-${mood.name.lowercase()}")) {
         val cy = size.height / 2f
@@ -183,47 +185,81 @@ private fun waveShape(x: Float, wavelength: Float, phase: Float, drift: Float, j
             else -> sin(breathing.floatValue)
         }
         val width = thickness.toPx() * (1f + .3f * breath * b)
+        val pop = if (quiet) 1f else landing.value
+        val dotRadius = (width * .85f + 2.dp.toPx())
         // A squeezed slot (very large type in a tight card) flattens the wave instead of failing.
-        val room = (cy - width / 2f - 1.dp.toPx()).coerceAtLeast(0f)
+        val room = (cy - width * 1.3f - 1.dp.toPx()).coerceAtLeast(0f)
         val amp = (amplitude.toPx() * (1f + breath * b)).coerceIn(0f, room)
         val lambda = wavelength.toPx()
-        val stop = (size.width - 4.dp.toPx()).coerceAtLeast(0f)
-        if (stop <= 0f) return@Canvas
+        // The ribbon starts half a stroke in, so its rounded start is never cut by the card's edge.
+        val start = width * .62f
+        val stop = (size.width - 4.dp.toPx()).coerceAtLeast(start)
+        if (stop - start <= 0f) return@Canvas
         val drift = t * .7f
         val jagged = pattern == WavePattern.JAGGED
+        val head = start + (stop - start) * shown.coerceIn(0f, 1f)
         fun yAt(x: Float): Float {
             // Swells run along the wave: some stretches grow while others calm down.
             val swellFactor = 1f - swell * .5f * (1f + sin(x / (3.3f * lambda) * 2f * PI.toFloat() - t * 1.1f))
-            // Soft ends; arriving, the wave flattens over a longer stretch into the destination.
-            val envelope = (x / (lambda * .5f)).coerceIn(0f, 1f) * ((stop - x) / (lambda * (.6f + 1.2f * landingCalm))).coerceIn(0f, 1f)
+            // Build 171: the wave rises out of a level, rounded start and settles just as smoothly; arriving, it
+            // flattens over a longer stretch into the destination.
+            val envelope = smoothstep(start, start + lambda * .9f, x) *
+                smoothstep(stop, stop - lambda * (.7f + 1.2f * landingCalm), x)
             return cy + amp * envelope * swellFactor * waveShape(x, lambda, phase.floatValue, drift, jagged)
         }
-        val path = Path()
-        val step = 1.5.dp.toPx()
-        var x = 0f
-        while (x < stop) { if (x == 0f) path.moveTo(x, yAt(x)) else path.lineTo(x, yAt(x)); x += step }
-        path.lineTo(stop, yAt(stop))
         val flicker = if (jagged) .75f + .25f * sin(t * 9f) * sin(t * 2.3f) else 1f
-        // Build 139: no dashes in any mood (walking "footprints" and the paused dashes ran wild on some devices).
-        // The whole way is a faded, unbroken track; the travelled part fills in like a loading bar.
-        val head = stop * shown.coerceIn(0f, 1f)
-        drawPath(path, color.copy(alpha = .22f), style = Stroke(width * .75f, cap = StrokeCap.Round))
-        if (head > 0f) clipRect(right = head) {
-            if (glow > 0f) drawPath(path, color.copy(alpha = glow * flicker * (1f + .5f * breath * b).coerceAtLeast(.3f)),
-                style = Stroke(width * 3.2f, cap = StrokeCap.Round))
-            drawPath(path, color.copy(alpha = flicker), style = Stroke(width, cap = StrokeCap.Round))
+        val step = 1.5.dp.toPx()
+        // The travelled part: a ribbon that begins as a slim rounded seed, grows to its full stroke and swells like a
+        // meniscus into the dot, as if the line were poured into it.
+        val half = width / 2f
+        fun bodyHalf(x: Float): Float {
+            val grow = .62f + .38f * smoothstep(start, start + lambda * .45f, x)
+            val neck = 1f + .62f * kotlin.math.exp(-((head - x) / (dotRadius * 1.7f)).let { it * it })
+            return half * grow * neck
         }
-        drawCircle(if (head == stop) color else track.copy(alpha = .45f), 3.dp.toPx(), Offset(stop, cy))
-        // The dot: on the wave, where the journey stands now.
-        // On a very narrow slot the stop can lie left of the stroke's own width: then the dot sits on the stop.
-        val dotX = if (stop > width) head.coerceIn(width, stop) else stop.coerceAtLeast(0f)
+        // The way ahead: a slimmer, faded ribbon that tapers towards the destination.
+        fun trackHalf(x: Float) = half * .42f * (1f - .38f * smoothstep(stop - lambda, stop, x))
+        if (head < stop) drawPath(organicRibbon(paths.track, head, stop, step, ::yAt, ::trackHalf), color.copy(alpha = .2f))
+        if (head > start) {
+            // A soft glow in two layers under the ribbon (blur without a blur filter, cheap on every device).
+            if (glow > 0f) {
+                val g = glow * flicker * (1f + .5f * breath * b).coerceAtLeast(.3f)
+                drawPath(organicRibbon(paths.glow, start, head, step * 2f, ::yAt) { bodyHalf(it) * 2.9f }, color.copy(alpha = g * .45f))
+                drawPath(organicRibbon(paths.glowInner, start, head, step * 2f, ::yAt) { bodyHalf(it) * 1.8f }, color.copy(alpha = g * .8f))
+            }
+            val body = organicRibbon(paths.body, start, head, step, ::yAt, ::bodyHalf)
+            // The colour gathers strength along the way: faint where the journey began, full and a little lit at
+            // the head, where it is now.
+            drawPath(body, Brush.horizontalGradient(
+                0f to color.copy(alpha = .48f * flicker), .55f to color.copy(alpha = flicker),
+                1f to lerp(color, Color.White, .16f).copy(alpha = flicker), startX = start, endX = head))
+            // Now and then a gleam runs along the travelled part towards the dot.
+            if (shimmering) {
+                val cycle = (t % 5.2f) / 3.1f
+                if (cycle < 1f) {
+                    val band = (lambda * 1.1f).coerceAtLeast(24.dp.toPx())
+                    val x = start - band + (head - start + 2f * band) * smoothstep(0f, 1f, cycle)
+                    drawPath(body, Brush.horizontalGradient(0f to Color.Transparent, .5f to Color.White.copy(alpha = .34f),
+                        1f to Color.Transparent, startX = x - band, endX = x + band))
+                }
+            }
+        }
+        // The destination: a ring that fills once the journey is there.
+        val end = Offset(stop, yAt(stop))
+        if (head >= stop) drawCircle(color, 3.dp.toPx(), end)
+        else drawCircle(track.copy(alpha = .5f), 3.dp.toPx(), end, style = Stroke(1.4.dp.toPx()))
+        // The dot: on the wave, where the journey stands now – a drop with a halo and a highlight.
+        val dotX = head.coerceIn(start, stop)
         val dot = Offset(dotX, yAt(dotX))
-        val pop = if (quiet) 1f else landing.value
-        drawCircle(color.copy(alpha = .22f), (width * 1.6f + 3.5.dp.toPx()) * pop, dot)
-        drawCircle(color, (width * .85f + 2.dp.toPx()) * pop.coerceAtMost(1.2f), dot)
-        drawCircle(lerp(color, Color.White, .8f), (width * .3f + .8.dp.toPx()) * pop.coerceAtMost(1.2f), dot)
+        drawCircle(color.copy(alpha = .2f), (width * 1.6f + 3.5.dp.toPx()) * pop, dot)
+        drawCircle(color, dotRadius * pop.coerceAtMost(1.2f), dot)
+        drawCircle(lerp(color, Color.White, .8f), (width * .3f + .8.dp.toPx()) * pop.coerceAtMost(1.2f),
+            dot + Offset(-dotRadius * .22f, -dotRadius * .22f))
     }
 }
+
+/** The outlines of one wave, rebuilt every frame into the same objects. */
+private class WavePaths { val track = Path(); val glow = Path(); val glowInner = Path(); val body = Path() }
 
 /** The wave's mood for a pinned journey right now (cards and floating card use the same). */
 fun pinnedWaveMood(session: dev.ambivalenton.openv.data.model.PinnedJourneySession, focus: dev.ambivalenton.openv.data.model.JourneyFocus,

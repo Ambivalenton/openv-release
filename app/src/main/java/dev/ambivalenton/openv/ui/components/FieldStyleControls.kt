@@ -79,10 +79,26 @@ internal val FieldTexture.titleKey: String get() = when (this) {
     FieldTexture.CONTOURS -> "Höhenlinien"
     FieldTexture.FACETS -> "Facetten"
     FieldTexture.SILK -> "Seide"
+    FieldTexture.RIPPLES -> "Wellenringe"
+    FieldTexture.DUNES -> "Dünen"
+    FieldTexture.WEAVE -> "Leinen"
+    FieldTexture.MOSAIC -> "Mosaik"
+    FieldTexture.HONEYCOMB -> "Waben"
+    FieldTexture.HALFTONE -> "Druckraster"
+    FieldTexture.BRUSHED -> "Gebürstet"
+    FieldTexture.CRACKLE -> "Craquelé"
+    FieldTexture.CAUSTICS -> "Wasserlicht"
+    FieldTexture.PINSTRIPE -> "Nadelstreifen"
+    FieldTexture.SHIMMER -> "Schillern"
+    FieldTexture.PAPER -> "Büttenpapier"
 }
 
 /** Texture, flowing or a texture with noise: something [FieldStyle.seed] changes. */
-internal val FieldStyle.reshuffles: Boolean get() = shown.flow > 0f || texture == FieldTexture.CONTOURS || texture == FieldTexture.FACETS || texture == FieldTexture.SILK
+internal val FieldStyle.reshuffles: Boolean get() = shown.flow > 0f || texture in seededTextures
+
+/** The textures whose pattern depends on [FieldStyle.seed] ("Neu mischen" changes them). */
+private val seededTextures = setOf(FieldTexture.CONTOURS, FieldTexture.FACETS, FieldTexture.SILK, FieldTexture.RIPPLES, FieldTexture.DUNES,
+    FieldTexture.MOSAIC, FieldTexture.BRUSHED, FieldTexture.CRACKLE, FieldTexture.CAUSTICS, FieldTexture.SHIMMER, FieldTexture.PAPER)
 
 /** The text beside the slider: how far it is turned and to which side. */
 internal fun fieldBlendText(position: Float): String {
