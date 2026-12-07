@@ -42,10 +42,12 @@ import kotlinx.serialization.Serializable
 ) {
     fun normalized(): AppLayout {
         val order = (tabs + HomeTab.entries).distinct()
-        val hidden = if (hiddenTabs.containsAll(HomeTab.entries)) hiddenTabs - HomeTab.SEARCH else hiddenTabs
+        // Build 170: a connection search is always reachable – the search page and its start and destination stay.
+        val hidden = hiddenTabs - HomeTab.SEARCH
         val blockOrder = (blocks + PageBlock.entries).distinct()
-        return if (order == tabs && hidden == hiddenTabs && blockOrder == blocks) this
-        else copy(tabs = order, hiddenTabs = hidden, blocks = blockOrder)
+        val hiddenBlockSet = hiddenBlocks - PageBlock.SEARCH_ROUTE
+        return if (order == tabs && hidden == hiddenTabs && blockOrder == blocks && hiddenBlockSet == hiddenBlocks) this
+        else copy(tabs = order, hiddenTabs = hidden, blocks = blockOrder, hiddenBlocks = hiddenBlockSet)
     }
 
     /** The pages in the person's order, without the hidden ones; never empty. */
@@ -60,10 +62,10 @@ import kotlinx.serialization.Serializable
     fun shows(block: PageBlock): Boolean = block !in hiddenBlocks
     fun shows(tab: HomeTab): Boolean = tab in visibleTabs
 
-    /** Hides or shows [tab]; hiding the last visible page changes nothing. */
+    /** Hides or shows [tab]; hiding the search page or the last visible page changes nothing. */
     fun withTab(tab: HomeTab, visible: Boolean): AppLayout {
         val n = normalized()
-        if (!visible && n.visibleTabs == listOf(tab)) return n
+        if (!visible && (!tab.hideable || n.visibleTabs == listOf(tab))) return n
         return n.copy(hiddenTabs = if (visible) n.hiddenTabs - tab else n.hiddenTabs + tab)
     }
 
@@ -102,3 +104,9 @@ fun AppSettings.withLayoutMigrated(): AppSettings {
     return if (layout == this.layout && overview == this.overview && board == this.board) this
     else copy(layout = layout, overview = overview, board = board)
 }
+
+/** Build 170: the search page cannot be hidden – it is the one way to a connection in every layout. */
+val HomeTab.hideable: Boolean get() = this != HomeTab.SEARCH
+
+/** Build 170: start and destination belong to the search page itself; without them it searches nothing. */
+val PageBlock.hideable: Boolean get() = this != PageBlock.SEARCH_ROUTE

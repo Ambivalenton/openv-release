@@ -75,12 +75,14 @@ class Build82BackupTest {
         assertEquals(2,preview.document.state.personalThemes.map {personalThemeNameKey(it.name)}.distinct().size)
     }
 
-    @Test fun aRawStoreFileAndAnUnfinishedSetupAreAccepted() {
+    @Test fun aRawStoreFileIsRefusedAndAnUnfinishedSetupIsCompleted() {
+        // Build 170: a copy of the app store is not a backup and is refused before anything changes.
         val raw=StateSerializer.json.encodeToJsonElement(StoredState.serializer(),state().copy(onboardingVersion=0))
-        val preview=inspect(raw)
-        assertEquals(2,preview.document.state.favorites.size)
-        assertEquals("an imported backup completes the first-launch setup",1,preview.document.state.onboardingVersion)
-        assertTrue(preview.notes.isNotEmpty())
+        val refused=runCatching {inspect(raw)}.exceptionOrNull()
+        assertTrue(refused is BackupFormatException)
+        assertTrue(refused!!.message!!.contains(tr("Kopie des App-Speichers").take(8)))
+        val unfinished=exported(state().copy(onboardingVersion=0))
+        assertEquals("an imported backup completes the first-launch setup",1,inspect(unfinished).document.state.onboardingVersion)
     }
 
     @Test fun emptyCutOffAndForeignFilesExplainTheProblem() {

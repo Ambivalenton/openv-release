@@ -379,7 +379,8 @@ internal class PinnedBubbleOverlay(context:Context,private val attached:MutableS
                 .shapeShadow(shape,6.dp,shadowInk)
                 .background(colors.accent,shape)
                 .shapeContour(shape,1.5.dp,scheme.surface.copy(alpha=.85f)).testTag("pinned-bubble")
-                .semantics {role=Role.Button;contentDescription=tr("Schwebende Reisekarte: %1\$s um %2\$s",focus.heading(),clockTime(focus.nextTime))
+                .semantics {role=Role.Button;contentDescription=tr("Schwebende Reisekarte: %1\$s um %2\$s",focus.heading(),
+                        (if(dev.ambivalenton.openv.data.model.focusTimeApproximate(session,focus,now))tr("ca.")+" " else "")+clockTime(focus.nextTime))
                     onClick(tr(if(expanded.value)"Mini-Karte schließen" else "Mini-Karte öffnen")) {toggle();true}}
                 .pointerInteropFilter {event->gesture.handle(event,session.id)},contentAlignment=Alignment.Center) {
                 Text(clockTime(focus.nextTime),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold,

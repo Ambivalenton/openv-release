@@ -108,8 +108,6 @@ class AppViewModel(
     private val learned:LearnedTimetable?=null,
     /** Build 158: the overview's saved answers go together with the saved journeys. */
     private val overviewCache:OverviewRepository?=null,
-    /** Build 158: saved forecasts; „Cache löschen“ empties them as well. */
-    private val weatherCache:WeatherRepository?=null,
     /** Build 159: departures already loaded per stop (up to 24 hours), shared with the board repository. */
     private val departureMemory:DepartureMemory?=null,
 ) : ViewModel() {
@@ -140,7 +138,6 @@ class AppViewModel(
     private var sharedBoardRequestedRows=8
     private var nearbyJob: Job? = null
     private var nearestJob: Job? = null
-    private var nearestTimer: Job? = null
     private var nearestGeneration = 0L
     private val boardJobs = mutableMapOf<String, Job>()
     private val visibleBoards = mutableSetOf<String>()
@@ -681,9 +678,13 @@ class AppViewModel(
         mutable.update { it.copy(regionalBoardAt=null) }
         viewModelScope.launch { regularRoutes?.clear() }
         journeyCache.clear();journeyCache.persist(viewModelScope,immediate=true)
-        viewModelScope.launch { overviewCache?.clear(); weatherCache?.clear(); departureMemory?.clear() }
+        // Build 170: journeys only – the weather forecast and the remembered timetable are not journey caches.
+        viewModelScope.launch { overviewCache?.clear(); departureMemory?.clear() }
         mutable.update {it.copy(activeCacheId=null)}
     }
+
+    /** Build 170: "Zwischengespeicherte Fahrten löschen" with its own confirmation message. */
+    fun clearCachedJourneys() { clearJourneyCache(); viewModelScope.launch { messages.send(tr("Zwischengespeicherte Fahrten gelöscht")) } }
 
     /** A recent, accurate device fix permits synchronous cache presentation before any suspension. */
     private fun primedSearch(destination:Location,time:Long,mode:TimeMode,originOverride:Location?,cacheQuery:JourneyQuery?):CachedJourneySearch? {
@@ -1434,7 +1435,11 @@ class AppViewModel(
     fun refreshVisibleBoards() {
         if (liveFocus) return
         refreshBoard()
-        if (mutable.value.nearestBoard != null) loadNearestBoard(nearestGeneration, force = false)
+        mutable.value.nearestBoard?.let { shown ->
+            // Build 170: an older stop is looked up again – the person may have moved on since.
+            if (System.currentTimeMillis() - shown.startedAt >= NEAREST_BOARD_MILLIS) openNearestBoard()
+            else loadNearestBoard(nearestGeneration, force = false)
+        }
         visibleBoards.toList().forEach { key ->
             mutable.value.boards[key]?.let { loadBoard(key, it.title, it.place, force = true) }
         }
@@ -1577,9 +1582,12 @@ class AppViewModel(
     fun restoreNotice(hit: NoticeHit) = mutate(refreshWidgets = false) { locations.restoreNotices(hit.keys) }
     fun restoreAllNotices() = mutate(refreshWidgets = false) { locations.restoreNotices(null) }
 
-    /** M07: the search history, and only on request also the saved journeys of the cache. */
+    /**
+     * M07: the search history, and only on request also the saved journeys of the cache. Build 170: never the
+     * remembered timetable – that has its own delete button under Daten & Sicherung.
+     */
     fun clearHistory(alsoCache: Boolean) = mutate {
-        if (alsoCache) { clearJourneyCache(); learned?.clear() }
+        if (alsoCache) clearJourneyCache()
         preferences.clearHistory()
         messages.send(if (alsoCache) tr("Suchverlauf und zwischengespeicherte Fahrten gelöscht") else tr("Suchverlauf gelöscht"))
     }
@@ -1614,29 +1622,38 @@ class AppViewModel(
         )
     }
 
-    /** Build 159: the footer's "In der Nähe" / "Zur Liste". */
+    /** Build 159: the footer's "In der Nähe" / "Zur Liste". Build 170: the choice is kept until switched back. */
     fun toggleNearestBoard() { if (mutable.value.nearestBoard != null) closeNearestBoard() else openNearestBoard() }
 
     /**
-     * Shows the stop nearest to the person for [NEAREST_BOARD_MILLIS], independent of the stop list:
-     * the stop of the shipped catalogue nearest to the device (no request), its remembered rows at once,
-     * then one live answer. A later position does not move the board to another stop while it is shown.
+     * Shows the stop nearest to the person, independent of the stop list: the stop of the shipped catalogue
+     * nearest to the device (no request), its remembered rows at once, then one live answer. Build 170: it
+     * stays (also after a restart) until "Zur Liste"; a refresh older than [NEAREST_BOARD_MILLIS] looks for the
+     * nearest stop again, a younger one keeps the stop so the board does not jump while being read.
      */
     fun openNearestBoard(now: Long = System.currentTimeMillis()) {
         val generation = ++nearestGeneration
-        nearestTimer?.cancel(); nearestJob?.cancel()
-        mutable.update { it.copy(nearestBoard = NearestBoard(until = now + NEAREST_BOARD_MILLIS, startedAt = now)) }
-        nearestTimer = viewModelScope.launch {
-            delay(NEAREST_BOARD_MILLIS)
-            if (nearestGeneration == generation) closeNearestBoard()
-        }
+        nearestJob?.cancel()
+        mutable.update { it.copy(nearestBoard = NearestBoard(startedAt = now)) }
+        if (!mutable.value.store.settings.board.nearbySource) settings { it.copy(board = it.board.copy(nearbySource = true)) }
         loadNearestBoard(generation, force = true)
     }
 
     fun closeNearestBoard() {
         nearestGeneration++
-        nearestTimer?.cancel(); nearestJob?.cancel()
+        nearestJob?.cancel()
         mutable.update { it.copy(nearestBoard = null) }
+        if (mutable.value.store.settings.board.nearbySource) settings { it.copy(board = it.board.copy(nearbySource = false)) }
+    }
+
+    /** Build 170: "Abfahrten & Tafel → Quelle der Anzeigetafel"; on: shown from the next visit of the departures page. */
+    fun setBoardNearbySource(enabled: Boolean) {
+        if (enabled) settings { it.copy(board = it.board.copy(nearbySource = true)) } else closeNearestBoard()
+    }
+
+    /** Build 170: the departures page restores a remembered "In der Nähe" once it is shown. */
+    fun restoreNearestBoard() {
+        if (mutable.value.nearestBoard == null && mutable.value.store.settings.board.nearbySource) openNearestBoard()
     }
 
     private fun publishNearest(generation: Long, change: (NearestBoard) -> NearestBoard) {

@@ -48,9 +48,9 @@ class Build93UiTest {
         var opened: SettingsSearchEntry? = null
         content { Column(Modifier.verticalScroll(rememberScrollState())) { SettingsSearch { opened = it } } }
         compose.onNodeWithTag("settings-search-field").performTextInput("Backup")
-        compose.onNodeWithText("Einstellungen › Modi & Verhalten").assertIsDisplayed()
+        compose.onAllNodesWithText("Einstellungen › Daten & Sicherung")[0].assertIsDisplayed()
         compose.onNodeWithText("Sichern & Übertragen").performClick()
-        compose.runOnIdle { assertEquals(SettingsPage.MODES, opened!!.page); assertEquals("backup", opened!!.anchor) }
+        compose.runOnIdle { assertEquals(SettingsPage.SERVICES, opened!!.page); assertEquals("backup", opened!!.anchor) }
         compose.onNodeWithTag("settings-search-field").performTextInput("Zzzz")
         compose.onNodeWithTag("settings-search-empty").assertExists()
     }

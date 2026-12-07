@@ -37,15 +37,24 @@ import dev.ambivalenton.openv.ui.components.ColorPickerSheet
 import dev.ambivalenton.openv.ui.components.ColorSelectionButton
 
 @Composable
-internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel) {
-    BoardDesignSettingsContent(state) {change->vm.settings(change)}
+internal fun BoardDesignSettings(state: StoredState,vm: AppViewModel,onOptions:(()->Unit)?=null) {
+    BoardDesignSettingsContent(state,onOptions) {change->vm.settings(change)}
 }
 
+/**
+ * The board's look. Build 170: what the board shows (transport modes, changing stops) lives under "Abfahrten &
+ * Tafel"; [onOptions] leads there. The design picker keeps the options as its footer, right at the board.
+ */
 @Composable
-internal fun BoardDesignSettingsContent(state: StoredState,update: ((AppSettings)->AppSettings)->Unit) {
+internal fun BoardDesignSettingsContent(state: StoredState,onOptions:(()->Unit)?=null,update: ((AppSettings)->AppSettings)->Unit) {
     var picker by rememberSaveable {mutableStateOf(false)}
-    BoardOptionsFrame(state,update)
     dev.ambivalenton.openv.ui.components.BoardDesignSelector(state) {picker=true}
+    onOptions?.let {open->
+        SettingsFrame(tr("Was die Tafel zeigt"),"board-options-link",
+            tr("Verkehrsmittel, Wechsel der Haltestellen und die Quelle der Tafel stellst du unter „Abfahrten & Tafel“ ein.")) {
+            TextButton(open,Modifier.heightIn(min=48.dp).testTag("board-open-departures")) {Text(tr("Zu Abfahrten & Tafel"))}
+        }
+    }
     if(picker) dev.ambivalenton.openv.ui.components.BoardDesignPicker(state,{design ->
         update {it.copy(board=it.board.copy(design=design))}
     },{picker=false},update=update,footer={BoardOptionsFrame(state,update)})

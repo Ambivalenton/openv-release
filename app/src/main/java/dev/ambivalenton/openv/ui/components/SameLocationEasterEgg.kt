@@ -24,18 +24,6 @@ import dev.ambivalenton.openv.R
 
 val sameLocationMessages = dev.ambivalenton.openv.data.model.arrivalMessages
 
-@Composable
-fun SameLocationEasterEggDialog(messageIndex: Int, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { FittedText(tr("Ziel erreicht! 📍")) },
-        text = {
-            Text(sameLocationMessages[Math.floorMod(messageIndex, sameLocationMessages.size)])
-        },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Angekommen")) } },
-    )
-}
-
 /** N01: the inline answer for the same start and destination; [onChange] leads into the destination field. */
 @Composable
 fun SameLocationEasterEgg(messageIndex: Int, modifier: Modifier = Modifier, onChange: (() -> Unit)? = null) {

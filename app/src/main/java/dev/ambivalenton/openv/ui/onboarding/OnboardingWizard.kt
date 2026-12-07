@@ -549,7 +549,7 @@ internal fun onboardingStopColors(accent: Color,count: Int): List<Color> {
  * its effect at once – the whole setup turns grey, calm or minimal – and can be changed again later.
  */
 @Composable private fun OnboardingModes(settings: AppSettings,enabled: Boolean,onChange: ((AppSettings)->AppSettings)->Unit) {
-    Text(tr("Wähle, wie sich Öpen-V anfühlt. Alles lässt sich später unter „Modi & Verhalten“ ändern."),
+    Text(tr("Wähle, wie sich Öpen-V anfühlt. Alles lässt sich später unter „Bedienung & Modi“ ändern."),
         style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
     val quiet=studioQuiet()
     Column(Modifier.fillMaxWidth().testTag("onboarding-modes"),verticalArrangement=Arrangement.spacedBy(12.dp)) {

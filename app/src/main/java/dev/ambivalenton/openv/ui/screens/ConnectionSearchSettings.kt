@@ -87,11 +87,11 @@ fun productRestrictionLine(products: Set<LineType>): String? {
 }
 
 /**
- * 2.4: "Fahrt & Navigation → Verbindungssuche", grouped by effect: transport modes first, then the
- * preferences for choosing a connection, the companion's alternatives and the nearby departures.
+ * 2.4: "Suche & Fußwege → Verbindungssuche": what decides which connections are found – transport modes first,
+ * then the preferences for choosing a connection and the lead time. Build 170: the companion's alternatives and
+ * the timetable notices moved to "Unterwegs", the nearby radius to "Abfahrten & Tafel".
  */
-@Composable internal fun ConnectionSearchSettings(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit,
-    hiddenNotices: Int = 0, onRestoreNotices: () -> Unit = {}) {
+@Composable internal fun ConnectionSearchSettings(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("connection-search-settings"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TransportModeFrame(settings.products, { chosen ->
             update { it.copy(products = chosen, includeLongDistance = LineType.ICE in chosen) }
@@ -103,13 +103,24 @@ fun productRestrictionLine(products: Set<LineType>): String? {
             tr("So viel Zeit soll mindestens bis zur Abfahrt bleiben. Ein negativer Wert zeigt auch Fahrten, die laut Fahrplan gerade erst abgefahren sind – etwa wenn du schon an der Haltestelle stehst.")) {
             OverviewBufferSetting(settings.overview) { change -> update { it.copy(overview = change(it.overview)) } }
         }
-        SettingsFrame(tr("Unterwegs"), "settings-search-alternatives") {
+    }
+}
+
+/**
+ * Build 170 · "Unterwegs": everything about a journey under way, in one place – the companion's alternatives,
+ * the timetable notices of the pinned timeline and the floating journey card. Walking guidance stays with
+ * "Fußwege", where pace and walking times are set.
+ */
+@Composable internal fun JourneySettings(settings: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit,
+    hiddenNotices: Int = 0, onRestoreNotices: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().testTag("journey-settings"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SettingsFrame(tr("Alternativen"), "settings-search-alternatives") {
             ToggleRow(tr("Alternative Fahrten vorschlagen"),
                 tr("Zeigt bessere Fahrten kurz vor der Abfahrt und unterwegs als kurze Meldung. Alternativen im angepinnten Zeitstrahl bleiben immer verfügbar."),
                 settings.alternativeSuggestions) { v -> update { it.copy(alternativeSuggestions = v) } }
         }
-        SettingsFrame(tr("Abfahrten in der Nähe"), "settings-search-radius", tr("Umkreis, in dem Haltestellen in deiner Nähe gesucht werden.")) {
-            RadiusSlider(settings.departureRadiusMeters) { meters -> update { it.copy(departureRadiusMeters = meters) } }
+        SettingsAnchor("pinned-bubble") {
+            ModeFrame("mode-bubble", { m -> BubblePicture(settings.pinnedBubble, m) }) { PinnedBubbleSetting(settings, update) }
         }
         // 2.5: hidden notices can be shown again later.
         SettingsFrame(tr("Fahrplanhinweise"), "settings-search-notices",
@@ -118,5 +129,26 @@ fun productRestrictionLine(products: Set<LineType>): String? {
                 style = MaterialTheme.typography.bodyMedium)
             if (hiddenNotices > 0) TextButton(onRestoreNotices, Modifier.heightIn(min = 48.dp).testTag("restore-notices")) { Text(tr("Alle wieder hervorheben")) }
         }
+    }
+}
+
+/**
+ * Build 170 · "Abfahrten & Tafel": what the departures page and the board show – the radius of "In der Nähe",
+ * the board's source (nearest stop or the list) and the transport modes and stop changes of the board. Its look
+ * stays under "Design & Darstellung → Anzeigetafel-Design".
+ */
+@Composable internal fun DeparturesSettings(state: StoredState, update: ((AppSettings) -> AppSettings) -> Unit,
+    onNearbySource: (Boolean) -> Unit) {
+    val settings = state.settings
+    Column(Modifier.fillMaxWidth().testTag("departures-settings"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SettingsFrame(tr("Abfahrten in der Nähe"), "settings-search-radius", tr("Umkreis, in dem Haltestellen in deiner Nähe gesucht werden.")) {
+            RadiusSlider(settings.departureRadiusMeters) { meters -> update { it.copy(departureRadiusMeters = meters) } }
+        }
+        SettingsFrame(tr("Quelle der Anzeigetafel"), "settings-board-source") {
+            ToggleRow(tr("Nächstgelegene Haltestelle zeigen"),
+                tr("Die Tafel zeigt die Haltestelle in deiner Nähe statt deiner Liste, bis du unter Abfahrten „Zur Liste“ tippst."),
+                settings.board.nearbySource, onNearbySource)
+        }
+        SettingsAnchor("board-options") { BoardOptionsFrame(state, update) }
     }
 }

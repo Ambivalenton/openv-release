@@ -211,8 +211,7 @@ class Build159RulesTest {
     }
 
     @Test fun theNearestBoardKnowsWhenItStarted() {
-        val until = T + NEAREST_BOARD_MILLIS
-        assertEquals(T, NearestBoard(until).startedAt)
+        assertEquals(T, NearestBoard(T).startedAt)
     }
 }
 
@@ -403,13 +402,32 @@ class Build159BoardTest {
             assertEquals("a minute-fresh memory asks nothing", 0, requests)
             // The stop list stays as it was.
             assertTrue(vm.state.value.store.boardStops.isEmpty())
+            fun awaitSource(expected: Boolean) {
+                val until = System.currentTimeMillis() + 20_000
+                while (vm.state.value.store.settings.board.nearbySource != expected) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    assertTrue("nearby source saved as $expected", System.currentTimeMillis() < until)
+                    Thread.sleep(20)
+                }
+            }
+            // Build 170: "In der Nähe" is remembered as the board's source …
+            awaitSource(true)
             vm.toggleNearestBoard()
             assertNull(vm.state.value.nearestBoard)
-            // At most five minutes.
+            // … and "Zur Liste" forgets it.
+            awaitSource(false)
+            vm.restoreNearestBoard()
+            assertNull("nothing to restore after Zur Liste", vm.state.value.nearestBoard)
+            // The chosen source stays – no closing after five minutes.
             vm.openNearestBoard()
             assertNotNull(vm.state.value.nearestBoard)
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(NEAREST_BOARD_MILLIS + 1_000))
+            assertNotNull(vm.state.value.nearestBoard)
+            awaitSource(true)
+            // Switched off in the settings, the board returns to the list.
+            vm.setBoardNearbySource(false)
             assertNull(vm.state.value.nearestBoard)
+            awaitSource(false)
         } finally { holder.clear() }
     }
 }

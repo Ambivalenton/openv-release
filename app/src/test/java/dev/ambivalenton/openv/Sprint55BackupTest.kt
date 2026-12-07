@@ -65,7 +65,7 @@ class Sprint55BackupTest{
             assertTrue(bad.take(100),runCatching{AppBackupCodec.decode(bad.encodeToByteArray())}.isFailure)
         }
         // Tolerated and repaired instead of rejecting the whole file.
-        assertTrue(AppBackupCodec.inspect(valid.replace("\"version\": 1","\"version\": 99").encodeToByteArray()).notes.isNotEmpty())
+        assertTrue(AppBackupCodec.inspect(valid.replace("\"version\": $BACKUP_FORMAT_VERSION","\"version\": 99").encodeToByteArray()).notes.isNotEmpty())
         assertEquals(AppSettings().efaEndpoint,AppBackupCodec.decode(valid.replace(TimetableProfile.endpoint,"http://unsafe.example/").encodeToByteArray()).state.settings.efaEndpoint)
         assertTrue(AppBackupCodec.decode(valid.replace("\"label\": \"Zuhause\"","\"label\": \"\"").encodeToByteArray()).state.favorites.isEmpty())
         val store=Memory55Store(rich());val before=store.state.value

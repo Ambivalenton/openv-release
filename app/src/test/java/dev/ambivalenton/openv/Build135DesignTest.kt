@@ -97,14 +97,18 @@ class Build135SettingsTest {
         compose.onNodeWithTag("day-night-sun").assertDoesNotExist()
         compose.onNodeWithTag("settings-MODES_MORE").performScrollTo().performClick()
         compose.onNodeWithTag("mode-hints").assertExists()
-        compose.onNodeWithTag("mode-bubble").performScrollTo().assertExists()
+        // Build 170: the floating journey card moved to "Unterwegs".
+        compose.onNodeWithTag("mode-bubble").assertDoesNotExist()
         compose.onNodeWithTag("mode-long-press").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-back").performClick(); compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("settings-JOURNEY").performScrollTo().performClick()
+        compose.onNodeWithTag("mode-bubble").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-back").performClick()
         compose.onNodeWithTag("settings-DESIGN").performScrollTo().performClick()
         compose.onNodeWithTag("day-night-times").performScrollTo().assertExists()
         // The search still finds both where they are now.
         assertEquals(SettingsPage.DESIGN, settingsSearchIndex().first { it.titleKey == "Tag & Nacht" }.page)
-        assertEquals(SettingsPage.MODES_MORE, settingsSearchIndex().first { it.titleKey == "Weitere Einstellungen" }.page)
+        assertEquals(SettingsPage.MODES_MORE, settingsSearchIndex().first { it.titleKey == "Gesten & Schnellaktion" }.page)
     }
 
     /** "Designstandard" stays a framed button of its own while another font is chosen. */

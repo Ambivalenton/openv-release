@@ -30,7 +30,7 @@ Each bar-chart row is a connection. Coloured sections represent transport types;
 | --- | --- |
 | Follow a journey while travelling | Pin the connection. |
 | Keep a connection for later | Hold its pin to save it. |
-| Act by holding a bar | Choose the action under Modes & behaviour, such as the compact view or adding a waypoint. |
+| Act by holding a bar | Choose the action under Controls & modes → Gestures & quick action, such as the compact view or adding a waypoint. |
 
 A saved connection does not start the companion. It stays until its known departure or until you remove it.
 
@@ -46,7 +46,7 @@ The optional **floating journey card** shows your next departure even while anot
 
 ## 5 · Walking and pace
 
-Set your walking pace under Travel & navigation → Walking & navigation. Optional local measurements can suggest a pace; only Apply changes your setting. Delete measurements in the same place.
+Set your walking pace under Search & walking → Walking & navigation. Optional local measurements can suggest a pace; only Apply changes your setting. Delete measurements in the same place.
 
 Detailed walking guidance offers street instructions and expandable mini-maps where map data is available. Open external navigation deliberately. Footprint style, size and visibility in the bar chart are adjustable.
 
@@ -66,13 +66,13 @@ In the departures widget the refresh button reads **Refresh departures** when a 
 
 - **Design & appearance:** App themes, colours, bundled fonts, app icon and separate designs for Overview, network plan, bars and departure board. App theme follows your current app design.
 - **Personal themes:** Save your design with the disk icon, then apply or delete it later.
-- **Modes & behaviour:** Quiet mode with its own design, monochrome, power saving and minimalism. Minimalism hides extra content and gives the board more space.
+- **Controls & modes:** Planner mode, quiet mode with its own design, monochrome, power saving and minimalism, plus the app builder and gestures & quick action. Minimalism hides extra content and gives the board more space.
 - **Quotes & facts:** Tap to change the text. Hold it to open the text history with previously read entries and usage tips.
-- **Modes & behaviour → Back up & transfer:** Save settings, favourites, network plan and other stored content as JSON. **Save backup** verifies the saved file. **Restore backup** first shows what the file contains and what is skipped, compares it with your current data and replaces the current data only after confirmation. During first-launch setup, the first step offers **Import backup** for this. Backups are not encrypted.
+- **Data & backup → Back up & transfer:** Save settings, favourites, network plan and other stored content as JSON. **Save backup** verifies the saved file. **Restore backup** first shows what the file contains and what is skipped, compares it with your current data and replaces the current data only after confirmation. During first-launch setup, the first step offers **Import backup** for this. Backups are not encrypted.
 
 ## When something is missing
 
-No location? Choose a manual start. No current journeys? Check internet access and the transit provider under Info & help → Services & data. Finding a stop does not guarantee a connection. See Where does Öpen-V work? for details.
+No location? Choose a manual start. No current journeys? Check internet access and the transit provider under Data & backup → Services & data. Finding a stop does not guarantee a connection. See Where does Öpen-V work? for details.
 
 Look up unfamiliar words in Terms explained. Reopen usage hints and setup from Info & help. All help texts and example illustrations work offline; external links open only after a tap.
 

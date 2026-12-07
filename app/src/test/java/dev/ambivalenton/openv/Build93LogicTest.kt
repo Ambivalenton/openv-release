@@ -283,7 +283,7 @@ class Build93LogicTest {
     // M11 · settings search
     @Test fun theSettingsSearchFindsTheUsualWordsWithTheirPath() {
         assertEquals(SettingsPage.TYPOGRAPHY, searchSettings("Schrift").first().page)
-        assertEquals(SettingsPage.MODES, searchSettings("Backup").first().page)
+        assertEquals(SettingsPage.SERVICES, searchSettings("Backup").first().page)
         assertEquals("backup", searchSettings("Backup").first().anchor)
         assertEquals(SettingsPage.SERVICES, searchSettings("Cache").first().page)
         assertEquals(SettingsPage.SERVICES, searchSettings("WLAN").first().page)
@@ -291,7 +291,7 @@ class Build93LogicTest {
         assertEquals(SettingsPage.WALKING, searchSettings("Gehtempo").first().page)
         assertEquals(SettingsPage.TYPOGRAPHY, searchSettings("grosse schrift").first().page)
         assertTrue(searchSettings("x").isEmpty())
-        assertEquals("Einstellungen › Fahrt & Navigation › Fußwege & Navigation", settingsPath(SettingsPage.WALKING))
+        assertEquals("Einstellungen › Suche & Fußwege › Fußwege & Navigation", settingsPath(SettingsPage.WALKING))
     }
 
     // M10 · widget actions by mode

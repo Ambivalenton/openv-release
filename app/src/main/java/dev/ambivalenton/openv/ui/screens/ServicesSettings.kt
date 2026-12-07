@@ -14,11 +14,11 @@ import dev.ambivalenton.openv.ui.components.AppAlertDialog
 import dev.ambivalenton.openv.ui.components.ProviderNotice
 import dev.ambivalenton.openv.ui.components.TransitSourceAttribution
 
-/** Build 169 · what one delete action in "Dienste & Daten" removes; each says its scope before anything goes. */
+/** Build 169 · what one delete action in "Daten & Sicherung" removes; each says its scope before anything goes. */
 enum class LocalDataScope { HISTORY, CACHE }
 
 /**
- * Build 169 · "Dienste & Daten": where the timetable comes from and how far it reaches (one fixed service per build,
+ * Build 169 · "Daten & Sicherung" (until 1.2.4.7 "Dienste & Daten"): where the timetable comes from and how far it reaches (one fixed service per build,
  * so no choice is offered), the own servers, and the local data – search history, cached journeys, the remembered
  * timetable and own punctuality reports – each deleted on its own and only after saying what goes and what stays.
  */
@@ -67,7 +67,7 @@ enum class LocalDataScope { HISTORY, CACHE }
             }) },
             text = { Text(when (scope) {
                 LocalDataScope.HISTORY -> tr("Entfernt die Strecken unter „Häufig gesucht“ und die bereits gesuchten Orte in den Vorschlägen. Zwischengespeicherte Fahrten und der gemerkte Fahrplan bleiben erhalten.")
-                LocalDataScope.CACHE -> tr("Entfernt die Fahrten unter „Zuletzt gesucht“, die auch ohne Internet sichtbar bleiben. Suchverlauf und gemerkter Fahrplan bleiben erhalten.")
+                LocalDataScope.CACHE -> tr("Entfernt die Fahrten unter „Zuletzt gesucht“ und die gespeicherten Verbindungen und Abfahrten, die Übersicht und Anzeigetafel ohne Internet zeigen. Suchverlauf, gemerkter Fahrplan und Wetter bleiben erhalten.")
             }) },
             confirmButton = { TextButton({ confirm = null; onClear(scope) }, Modifier.testTag("clear-local-data-confirm")) {
                 Text(tr("Löschen"), color = MaterialTheme.colorScheme.error) } },

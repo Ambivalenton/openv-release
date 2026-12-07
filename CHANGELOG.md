@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.8] (170) · 2026-12-07
+
+- Einstellungen neu geordnet: Die Startseite zeigt acht Bereiche in zwei Gruppen. „Deine Wege“ umfasst Favoriten & Netzplan, Suche & Fußwege, Unterwegs sowie Abfahrten & Tafel, „Deine App“ umfasst Design & Darstellung, Bedienung & Modi, Daten & Sicherung sowie Info & Hilfe. Jede Einstellung hat genau einen Ort.
+  - „Unterwegs“ bündelt, was vorher auf drei Seiten verteilt war: Alternativen, schwebende Reisekarte und Fahrplanhinweise.
+  - „Abfahrten & Tafel“ enthält Umkreis, Quelle der Tafel, Verkehrsmittel und Haltestellenwechsel. Das Tafel-Design verweist dorthin und zeigt nur noch Aussehen und Farben.
+  - „Bedienung & Modi“ führt Modi, App-Baukasten und „Gesten & Schnellaktion“ (vorher „Weitere Einstellungen“) zusammen.
+  - „Daten & Sicherung“ steht wieder auf der Startseite: Sichern & Übertragen, lokale Daten sowie Fahrplandaten & Reichweite.
+- Treffer der Einstellungssuche öffnen die Seite, rollen zum passenden Rahmen und heben ihn kurz hervor. Das gilt auch für „Größe der Favoriten-Symbole“.
+- Löschen genau abgegrenzt: „Zwischengespeicherte Fahrten löschen“ entfernt nur Fahrten. Die Wettervorhersage und der gemerkte Fahrplan bleiben, der gemerkte Fahrplan hat weiter einen eigenen Knopf.
+- Suchen bleibt immer erreichbar. Im App-Baukasten lassen sich die Seite „Suchen“ und das Feld „Start & Ziel“ nicht mehr ausblenden, ältere Einstellungen werden entsprechend ergänzt.
+- Benachrichtigung und schwebende Reisekarte zeigen eine nur übertragene Zeit mit „ca.“. Ist die letzte Echtzeitantwort älter als zehn Minuten, nennt die Benachrichtigung ihren Stand („Live-Stand 11:30“). Karte, Zeitstrahl, Benachrichtigung und Bubble nutzen dieselbe Zeitberechnung.
+- Sicherung, Format 2: Die Datei nennt die App-Version, die sie erstellt hat, und die Vorschau beim Einlesen zeigt sie an. Eine Kopie des App-Speichers wird abgelehnt, bevor etwas überschrieben wird. Favoritenpaare aus sehr alten Sicherungen werden nicht mehr übernommen, die Favoriten selbst schon. Sicherungen aus 1.2.4.6 lesen sich vollständig (Testdatei im Repository).
+- „In der Nähe“ auf der Anzeigetafel bleibt, bis man „Zur Liste“ tippt, auch nach einem Neustart. Die Tafel schließt sich nicht mehr nach fünf Minuten. Nach fünf Minuten sucht sie beim nächsten Aktualisieren nur die nächstgelegene Haltestelle neu.
+- Hilfe gekürzt: keine Werbezeilen, ein Eintrag für den Datenschutz. „Wo funktioniert Öpen-V?“ trennt die deutschlandweite Haltestellensuche vom Fahrplan, der aus dem VRR kommt.
+- Aufgeräumt: vier nicht mehr verwendete Bausteine der Oberfläche.
+
 ## [1.2.4.7] (169) · 2026-12-07
 
 - Altlasten bereinigt. „Fahrplandienst wählen“ unter Dienste & Daten bot nur einen einzigen Dienst an. Die Schaltfläche ist weg, ebenso der Fehler-Knopf „Zu … wechseln“. Stattdessen zeigt der Rahmen „Fahrplandaten & Reichweite“, woher die Fahrten kommen und wie weit sie reichen.

@@ -115,25 +115,41 @@ class Build92UiTest {
         val vm=(RuntimeEnvironment.getApplication() as OpenVApp).koin.get<AppViewModel>()
         val state=AppUiState(store=StoredState(settings=AppSettings(quietMode=true)),ready=true)
         compose.setContent {OpenVTheme(state.store.settings) {Surface {SettingsScreen(state,vm)}}}
-        // The root lists the new page instead of the fold-out, and no longer "Dienste & Daten".
+        // Build 170: two groups on the root; the modes page holds the builder and the gestures, not the backup.
         compose.onNodeWithTag("app-modes").assertDoesNotExist()
-        compose.onNodeWithTag("settings-SERVICES").assertDoesNotExist()
+        compose.onNodeWithTag("settings-group-FAVORITES").assertExists()
+        compose.onNodeWithTag("settings-group-DESIGN").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-MODES").performScrollTo().performClick()
-        compose.onNodeWithTag("mode-backup").performScrollTo().assertExists()
-        compose.onNodeWithTag("backup-export").assertExists()
+        compose.onNodeWithTag("mode-backup").assertDoesNotExist()
+        compose.onNodeWithTag("settings-BUILDER").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-MODES_MORE").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-back").performClick()
-        // Connection search without "Aktuelle Daten laden".
+        // Connection search: means of transport and preferences, without radius, alternatives or notices.
         compose.onNodeWithTag("settings-TRAVEL").performScrollTo().performClick()
         compose.onNodeWithTag("settings-SEARCH").performClick()
         compose.onNodeWithText("Aktuelle Daten laden").assertDoesNotExist()
+        compose.onNodeWithTag("settings-search-radius").assertDoesNotExist()
+        compose.onNodeWithTag("settings-search-alternatives").assertDoesNotExist()
         compose.onNodeWithTag("settings-back").performClick();compose.onNodeWithTag("settings-back").performClick()
-        // Services & data under info & help, without export and import.
-        compose.onNodeWithTag("settings-INFO").performScrollTo().performClick()
-        compose.onNodeWithTag("settings-SERVICES").performScrollTo().performClick()
-        compose.onNodeWithTag("services-coverage").assertExists()
-        compose.onNodeWithText("Fahrplandienst wählen").assertDoesNotExist()
-        compose.onNodeWithTag("backup-export").assertDoesNotExist()
+        // "Unterwegs": alternatives, the floating card and the notices together.
+        compose.onNodeWithTag("settings-JOURNEY").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-search-alternatives").assertExists()
+        compose.onNodeWithTag("settings-anchor-pinned-bubble").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-search-notices").performScrollTo().assertExists()
         compose.onNodeWithTag("settings-back").performClick()
-        compose.onNodeWithTag("settings-SERVICES").assertExists()
+        // "Abfahrten & Tafel": radius, the board's source and what it shows.
+        compose.onNodeWithTag("settings-DEPARTURES").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-search-radius").assertExists()
+        compose.onNodeWithTag("settings-board-source").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-anchor-board-options").performScrollTo().assertExists()
+        compose.onNodeWithTag("settings-back").performClick()
+        // "Daten & Sicherung": the backup with the local data and the sources, no timetable choice.
+        compose.onNodeWithTag("settings-SERVICES").performScrollTo().performClick()
+        compose.onNodeWithTag("backup-export").performScrollTo().assertExists()
+        compose.onNodeWithTag("services-coverage").performScrollTo().assertExists()
+        compose.onNodeWithText("Fahrplandienst wählen").assertDoesNotExist()
+        compose.onNodeWithTag("settings-back").performClick()
+        compose.onNodeWithTag("settings-INFO").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-SERVICES").assertDoesNotExist()
     }
 }

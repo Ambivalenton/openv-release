@@ -28,7 +28,7 @@ class Build169Test {
 
     @Test fun everySearchHitNamesSomethingOnItsPage() {
         // Drawn inline in SettingsScreen (the backup frame) or by a shared frame the generator leaves out (the background).
-        val inline = setOf("Sichern & Übertragen" to SettingsPage.MODES, "Hintergrund" to SettingsPage.DESIGN)
+        val inline = setOf("Sichern & Übertragen" to SettingsPage.SERVICES, "Hintergrund" to SettingsPage.DESIGN)
         settingsSearchIndex().forEach { entry ->
             val page = entry.page
             val onPage = entry.titleKey == page.titleKey || entry.titleKey in page.detailKey ||

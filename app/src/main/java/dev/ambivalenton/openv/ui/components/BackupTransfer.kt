@@ -149,6 +149,9 @@ fun backupComparison(current:dev.ambivalenton.openv.data.model.StoredState?,back
         if(preview.document.exportedAt>0) Text(tr("Sicherung vom %1\$s",java.time.Instant.ofEpochMilli(preview.document.exportedAt)
             .atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm"))),
             style=MaterialTheme.typography.labelLarge)
+        // Build 170 (format 2): the build that wrote the file.
+        if(preview.document.appVersion.isNotBlank()) Text(tr("Erstellt mit Öpen-V %1\$s",preview.document.appVersion),
+            Modifier.testTag("backup-import-creator"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(current!=null) Text(tr("Jetzt → Sicherung"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
         backupComparison(current,state).forEach {row->
             val fewer=row.current!=null && row.backup<row.current

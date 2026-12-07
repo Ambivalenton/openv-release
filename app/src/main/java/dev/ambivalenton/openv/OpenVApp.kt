@@ -92,7 +92,7 @@ class OpenVApp : Application() {
                                 OverviewViewModel(get(), get(), get<DeviceLocationProvider>(), weather = get<WeatherRepository>())
                             }
                             viewModel {
-                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get(),get(),get(),get())
+                                AppViewModel(get(), get(), get(), get(), get(), get(), get(),get(),get(),get(),get(),get(),get(),get(),get())
                             }
                         }
                     )

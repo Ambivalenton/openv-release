@@ -118,9 +118,14 @@ class Build147UiTest {
             OpenVTheme(settings) { Surface { SettingsScreen(state, vm, navigation) } }
         }
         settle()
-        for (page in listOf(SettingsPage.MODES, SettingsPage.BUILDER, SettingsPage.DESIGN, SettingsPage.FAVORITES, SettingsPage.TRAVEL, SettingsPage.INFO))
+        for (page in SettingsPage.ROOT.children)
             compose.onNodeWithTag("settings-glyph-${page.name}", useUnmergedTree = true).assertExists()
         save("settings-root-light")
+        // Build 170: the builder and the gestures live under "Bedienung & Modi".
+        compose.runOnIdle { navigation.open(SettingsPage.MODES) }; settle()
+        for (page in listOf(SettingsPage.BUILDER, SettingsPage.MODES_MORE))
+            compose.onNodeWithTag("settings-glyph-${page.name}", useUnmergedTree = true).assertExists()
+        compose.runOnIdle { navigation.open(SettingsPage.ROOT) }; settle()
         for (next in listOf(AppTheme.NORDIC_ICE, AppTheme.TRAIL_NIGHT)) { compose.runOnIdle { theme = next }; settle(); save("settings-root-${next.name.lowercase()}") }
         compose.runOnIdle { navigation.open(SettingsPage.TRAVEL) }; settle()
         for (page in listOf(SettingsPage.SEARCH, SettingsPage.SEARCH_PRIORITY, SettingsPage.WALKING))

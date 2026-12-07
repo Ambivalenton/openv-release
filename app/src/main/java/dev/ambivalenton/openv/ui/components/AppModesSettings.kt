@@ -29,10 +29,11 @@ import dev.ambivalenton.openv.ui.theme.appCorner
 import kotlin.math.*
 
 /**
- * The page "Modi & Verhalten" (formerly the fold-out "Modi & Extras"). Every mode has a frame of its own with a
+ * The page "Bedienung & Modi" (formerly the fold-out "Modi & Extras"). Every mode has a frame of its own with a
  * small picture of what it does. Build 135: the modes in the order of their reach – the planner mode changes the
- * whole app, black and white only its colours –, then [more] ("Weitere Einstellungen"), and after a gap [footer]
- * (backup). "Tag & Nacht" moved to "Design & Darstellung". Changing one mode never overwrites another choice.
+ * whole app, black and white only its colours –, then [more] (Build 170: "App-Baukasten" and "Gesten &
+ * Schnellaktion"), and after a gap [footer]. "Tag & Nacht" moved to "Design & Darstellung", the backup (Build 170)
+ * to "Daten & Sicherung". Changing one mode never overwrites another choice.
  */
 @Composable fun AppModesSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit,
     more:@Composable ColumnScope.()->Unit={},footer:@Composable ColumnScope.()->Unit={}) {
@@ -54,16 +55,20 @@ import kotlin.math.*
     }
 }
 
-/** Build 135 · "Weitere Einstellungen": gesture hints, the floating journey card and holding a bar in the chart. */
+/**
+ * Build 135 · "Gesten & Schnellaktion" ("Weitere Einstellungen" until build 169): the quick action at the top, gesture
+ * hints and holding a bar in the chart. Build 170: the floating journey card moved to "Unterwegs".
+ */
 @Composable fun AppModesMoreSettings(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit) {
     Column(Modifier.fillMaxWidth().testTag("app-modes-more"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        SettingsHeaderActionSetting(settings) { action ->
-            update { it.copy(settingsHeaderAction = action) }
+        dev.ambivalenton.openv.ui.screens.SettingsAnchor("settings-header-action") {
+            SettingsHeaderActionSetting(settings) { action ->
+                update { it.copy(settingsHeaderAction = action) }
+            }
         }
         // Build 115: wordless hints in the first hours of use (pulses, hold rings, small gesture films).
         ModeSwitchCard(tr("Bedienhinweise"),tr("In den ersten Stunden zeigen kleine Animationen, was sich antippen, halten oder wischen lässt. Jeder Hinweis endet, sobald du die Geste einmal genutzt hast."),
             settings.gestureHintsEnabled,{v->update {it.copy(gestureHintsEnabled=v)}},"mode-hints") {on,m->HintPicture(on,m)}
-        ModeFrame("mode-bubble",{m->BubblePicture(settings.pinnedBubble,m)}) {PinnedBubbleSetting(settings,update)}
         ModeFrame("mode-long-press",{m->LongPressPicture(m)}) {
             ChartLongPressSetting(settings.chartLongPress) {action->update {it.copy(chartLongPress=action)}}
         }
@@ -247,7 +252,7 @@ private fun Modifier.greyscale():Modifier=drawWithContent {
 }
 
 /** A floating bubble with a pin at the edge of a screen; faint while switched off. */
-@Composable private fun BubblePicture(on:Boolean,modifier:Modifier) {
+@Composable internal fun BubblePicture(on:Boolean,modifier:Modifier) {
     val colors=MaterialTheme.colorScheme
     val shown by animateFloatAsState(if(on) 1f else .3f,tween(400),label="bubble-shown")
     Canvas(modifier) {

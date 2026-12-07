@@ -50,7 +50,7 @@ Die lokalen Grenzen sind keine vom VRR zugesagte Quote und keine Verfügbarkeits
 - **Inhalt:** nur geplante Zeiten (Linie, Richtung, Gleis, Uhrzeit, Verkehrstagsart Werktag/Samstag/Sonn- und Feiertag) je Haltestelle mit bundesweiter DHID, dazu bis 400 gezeigte Verbindungen. Echtzeit und Meldungen werden nicht gespeichert; ein GPS- oder Kartenpunkt als Start oder Ziel nur als Haltestelle und Fußweglänge (`withoutPositions`), eine neue Suche von einem Punkt in deren Reichweite setzt ihren eigenen Ort ein.
 - **Bestätigung:** Eine Abfahrt zählt erst, wenn sie an zwei verschiedenen Tagen geladen wurde. Fehlt sie zweimal in einer Tafel, die ihren Zeitraum abdeckt, fällt sie heraus. Nach sechs Wochen ohne Bestätigung tritt sie zurück, nach vier Monaten wird sie gelöscht; ein Fahrplanwechsel (zweiter Sonntag im Dezember) beginnt neu.
 - **Anzeige:** nur ohne Live-Antwort und immer als „Gemerkt … · ohne Echtzeit“ gekennzeichnet; Gleise nur, wenn sie übereinstimmend beobachtet wurden. Eine Live-Antwort ersetzt sie sofort.
-- **Grenzen:** höchstens 20.000 Abfahrten und 400 Verbindungen, privater Speicher ohne Android-Sicherung, kein Export, kein Teilen. Info & Hilfe → Dienste & Daten → „Fahrpläne merken“ schaltet ab und löscht.
+- **Grenzen:** höchstens 20.000 Abfahrten und 400 Verbindungen, privater Speicher ohne Android-Sicherung, kein Export, kein Teilen. Einstellungen → Daten & Sicherung → „Fahrpläne merken“ schaltet ab und löscht.
 
 Die VRR-Bedingungen erlauben Daten aus einzelnen, nutzerbezogenen Abfragen. Das Merken wiederholt nur, was der Nutzer bereits gesehen hat; eine ausdrückliche Bestätigung des VRR für diese lokale Speicherung steht noch aus und wird vor einer Ausweitung eingeholt.
 

@@ -231,8 +231,9 @@ class Build136SearchBlocksTest {
         val time = compose.onNodeWithTag("search-time").fetchSemanticsNode().boundsInRoot
         assertTrue("time below the favourites: $time $favourites", time.top > favourites.bottom)
         compose.onNodeWithTag("origin-morph").assertExists()
+        // Build 170: start and destination always stay, so a search is always possible; the time can go.
         search(AppLayout().withBlock(PageBlock.SEARCH_ROUTE, false).withBlock(PageBlock.SEARCH_TIME, false))
-        compose.onNodeWithTag("origin-morph").assertDoesNotExist()
+        compose.onNodeWithTag("origin-morph").assertExists()
         compose.onNodeWithTag("time-mode-pill").assertDoesNotExist()
         compose.onNodeWithText("Favoriten").assertExists()
     }

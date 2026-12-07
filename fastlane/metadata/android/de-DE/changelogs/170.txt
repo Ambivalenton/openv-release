@@ -1,0 +1,4 @@
+• Einstellungen in acht Bereichen und zwei Gruppen; „Unterwegs“ und „Abfahrten & Tafel“ bündeln Verstreutes.
+• Suchtreffer springen zum passenden Rahmen und heben ihn hervor.
+• Benachrichtigung zeigt „ca.“ und veraltete Echtzeit; „In der Nähe“ bleibt bis „Zur Liste“.
+• Sicherung nennt ihre App-Version und lehnt ungeeignete Dateien vor dem Überschreiben ab.

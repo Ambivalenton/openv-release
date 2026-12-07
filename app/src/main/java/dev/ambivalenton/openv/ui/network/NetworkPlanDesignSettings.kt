@@ -168,6 +168,8 @@ internal fun vehicleSpeedName(speed: Float?): String = when {
                     settings.networkTimeChips) { on -> update { it.copy(networkTimeChips = on) } }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+            // Build 170: a search hit for the symbol size scrolls straight to this slider.
+            dev.ambivalenton.openv.ui.screens.SettingsAnchor("favorite-icon-size") {
             dev.ambivalenton.openv.ui.components.OffDotSlider(
                 title = tr("Größe der Favoriten-Symbole"),
                 value = sizeIndex.toFloat(),
@@ -180,6 +182,7 @@ internal fun vehicleSpeedName(speed: Float?): String = when {
                 onDraft = onDraft?.let { draft -> { index -> index?.let { i ->
                     draft(settings.copy(favoriteIconScale = favoriteIconScales[i.toInt().coerceIn(favoriteIconScales.indices)])) } } },
             )
+            }
         }
     }
 }

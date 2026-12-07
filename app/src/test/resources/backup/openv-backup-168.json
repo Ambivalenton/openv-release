@@ -1,0 +1,577 @@
+{
+    "format": "openv-backup",
+    "version": 1,
+    "exportedAt": 1800000000000,
+    "state": {
+        "schemaVersion": 10,
+        "onboardingVersion": 1,
+        "onboardingDraft": null,
+        "completedTutorials": [],
+        "favorites": [
+            {
+                "id": "home",
+                "label": "Zuhause",
+                "location": {
+                    "name": "Herne",
+                    "id": "h",
+                    "latitude": 51.54,
+                    "longitude": 7.22,
+                    "provider": "TEST",
+                    "kind": "STOP",
+                    "detail": null,
+                    "isDevicePosition": false,
+                    "city": null,
+                    "dhid": null
+                },
+                "icon": "HOME",
+                "rule": null,
+                "accentSeed": null,
+                "hiddenRules": [],
+                "shape": "SQUIRCLE",
+                "counterpole": null,
+                "transportFilter": null,
+                "originAccentSeed": null,
+                "originLabel": null
+            },
+            {
+                "id": "work",
+                "label": "Arbeit",
+                "location": {
+                    "name": "Dortmund",
+                    "id": "w",
+                    "latitude": 51.51,
+                    "longitude": 7.46,
+                    "provider": "TEST",
+                    "kind": "STOP",
+                    "detail": null,
+                    "isDevicePosition": false,
+                    "city": null,
+                    "dhid": null
+                },
+                "icon": "WORK",
+                "rule": null,
+                "accentSeed": null,
+                "hiddenRules": [],
+                "shape": "SQUIRCLE",
+                "counterpole": null,
+                "transportFilter": null,
+                "originAccentSeed": null,
+                "originLabel": null
+            }
+        ],
+        "favoritePairs": [],
+        "network": {
+            "nodes": [
+                {
+                    "favoriteId": "home",
+                    "point": {
+                        "x": 0,
+                        "y": 0
+                    },
+                    "role": "AUTO"
+                },
+                {
+                    "favoriteId": "work",
+                    "point": {
+                        "x": 1,
+                        "y": 0
+                    },
+                    "role": "AUTO"
+                }
+            ],
+            "edges": [
+                {
+                    "id": "c0700c92-6a32-49ca-ac2c-6b14d6e16350",
+                    "aId": "home",
+                    "bId": "work",
+                    "direction": "BOTH",
+                    "rule": null,
+                    "hiddenRules": []
+                }
+            ],
+            "revision": 3,
+            "columns": 6,
+            "rows": 6
+        },
+        "locationOverride": null,
+        "boardStopsDecoupled": true,
+        "settings": {
+            "quietMode": false,
+            "powerSaving": false,
+            "monochrome": false,
+            "fontId": null,
+            "showTicketPurchase": false,
+            "alternativeSuggestions": true,
+            "minimalistMode": false,
+            "chartLongPress": "SHARE",
+            "pinnedBubble": false,
+            "normalAppearance": null,
+            "quietAppearance": null,
+            "quietAppearanceVersion": 0,
+            "footprints": {
+                "speed": 1.0,
+                "path": "RANDOM",
+                "style": "SHOE",
+                "barScale": 1.0,
+                "still": true
+            },
+            "engine": "VRR",
+            "efaEndpoint": "https://openservice.vrr.de/openservice/",
+            "geocodingEndpoint": "https://photon.komoot.io/",
+            "mapTileTemplate": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "originMode": "AUTOMATIC",
+            "manualOrigin": null,
+            "manualOriginChangedAt": 0,
+            "products": [
+                "SUBURBAN",
+                "SUBWAY",
+                "TRAM",
+                "BUS",
+                "REGIONAL",
+                "FERRY",
+                "OTHER"
+            ],
+            "includeLongDistance": false,
+            "departureRadiusMeters": 600,
+            "themeMode": "SYSTEM",
+            "appTheme": "MINT_SILENCE",
+            "appThemeColors": {},
+            "readability": {
+                "textScale": 1.0,
+                "cornerScale": 1.0,
+                "contrast": "STANDARD"
+            },
+            "walkingNavigation": "OPENSTREETMAP",
+            "timelineShowWalking": true,
+            "detailedWalkingNavigation": true,
+            "walkingRoutingEndpoint": "https://valhalla1.openstreetmap.de",
+            "walkingSpeed": "AVERAGE",
+            "ignoreWalking": true,
+            "searchResultOrder": [
+                "FAVORITES",
+                "SEARCHED",
+                "LOCAL_STOPS",
+                "EXACT_PLACES",
+                "MORE_PLACES",
+                "REMOTE_STOPS"
+            ],
+            "searchResultPriority": "STOPS_FIRST",
+            "accentSeed": null,
+            "widget": {
+                "opacity": 0,
+                "elevation": 4,
+                "cornerRadius": 28,
+                "iconsOnly": true,
+                "iconStyle": "SQUIRCLE",
+                "accent": "DYNAMIC",
+                "showSettings": false,
+                "compactBackground": true,
+                "glassDepth": 0,
+                "design": null,
+                "clickFeedback": "RIPPLE",
+                "backgroundColor": null,
+                "tileColor": null,
+                "containerShape": "ROUNDED",
+                "borderColor": null,
+                "iconColor": null
+            },
+            "autoRefresh": true,
+            "timelineTheme": "ORIGINAL",
+            "timelineLabelControl": 1.0,
+            "nowLine": {
+                "visible": true,
+                "clock": "AUTO",
+                "stroke": "AUTO",
+                "weight": "MEDIUM",
+                "color": "ACCENT",
+                "seconds": false
+            },
+            "gestureHintsEnabled": true,
+            "timelineSeed": null,
+            "timelinePalettes": {},
+            "timelineLineColors": {},
+            "overview": {
+                "showPlatforms": false,
+                "showDuration": false,
+                "showTransport": false,
+                "bufferMinutes": 0.0,
+                "showDepartureTime": true,
+                "showArrivalTime": true,
+                "showOriginStop": true,
+                "showDestination": true,
+                "showWaitTimes": false,
+                "showWalks": false,
+                "showTransfers": false,
+                "showQuotes": true,
+                "showWeather": false,
+                "showLineNames": false,
+                "routingPreferences": {
+                    "fewerTransfers": false,
+                    "lessWalking": false,
+                    "faster": false,
+                    "priority": null,
+                    "walking": null,
+                    "toleranceMinutes": 15,
+                    "maxTransfers": null,
+                    "transfers": null,
+                    "buffer": "NORMAL"
+                },
+                "cards": false,
+                "quoteDecoration": "PLAIN",
+                "view": null,
+                "text": {
+                    "fontId": null,
+                    "size": 1,
+                    "spacing": 1,
+                    "highlight": "COLOR",
+                    "centered": false
+                },
+                "screen": {
+                    "design": "DOT_MATRIX",
+                    "size": 0,
+                    "ticker": true
+                },
+                "card": {
+                    "layout": "DETAILED",
+                    "colored": true,
+                    "icon": true
+                }
+            },
+            "hideFavoritesAtCurrentLocation": true,
+            "favoriteRadiusMeters": 500,
+            "board": {
+                "design": "DOT_MATRIX",
+                "customColors": {},
+                "hiddenInApp": false,
+                "hideSettingsButtons": false,
+                "forceMaterialInApp": false,
+                "products": [
+                    "SUBURBAN",
+                    "SUBWAY",
+                    "TRAM",
+                    "BUS",
+                    "REGIONAL",
+                    "ICE",
+                    "FERRY",
+                    "OTHER"
+                ],
+                "selectedStop": null,
+                "listSort": "ALPHABETICAL",
+                "autoRotate": false,
+                "rotationIntervalSeconds": 30
+            },
+            "networkPlanDesign": "OPENV",
+            "networkVehicles": true,
+            "networkVehicleSpeed": 1.0,
+            "networkTimeChips": true,
+            "networkHoldAction": "MOVE",
+            "plannerHoldAction": "LOCATION",
+            "resultsView": "CHART",
+            "dayNight": {
+                "night": false,
+                "other": null,
+                "schedule": "MANUAL",
+                "dayStartMinute": 420,
+                "nightStartMinute": 1200,
+                "lastAutoNight": null,
+                "dayWallpaper": null,
+                "nightWallpaper": null
+            },
+            "randomThemeOnStart": false,
+            "lastRandomTheme": null,
+            "rainbowMode": false,
+            "plannerMode": false,
+            "favoriteListView": false,
+            "learnTimetable": true,
+            "layout": {
+                "tabs": [
+                    "OVERVIEW",
+                    "SEARCH",
+                    "DEPARTURES"
+                ],
+                "hiddenTabs": [
+                    "DEPARTURES"
+                ],
+                "blocks": [
+                    "OVERVIEW_HEADER",
+                    "OVERVIEW_JOURNEYS",
+                    "SEARCH_ROUTE",
+                    "SEARCH_TIME",
+                    "SEARCH_FAVORITES",
+                    "SEARCH_SAVED",
+                    "SEARCH_RECENT",
+                    "SEARCH_FREQUENT",
+                    "DEPARTURES_BOARD",
+                    "DEPARTURES_NEARBY",
+                    "DEPARTURES_OTHER"
+                ],
+                "hiddenBlocks": []
+            },
+            "wallpaper": {
+                "kind": "DESIGN",
+                "image": null,
+                "pictures": [],
+                "color": null,
+                "gradient": [],
+                "veil": 0.38,
+                "dots": [],
+                "softness": 0.55,
+                "pictureBlur": 0.0,
+                "motif": null,
+                "style": {
+                    "flow": 0.0,
+                    "grain": 0.0,
+                    "vibrance": 1.0,
+                    "texture": "SMOOTH",
+                    "seed": 0
+                }
+            },
+            "favoriteIconScale": 1.0,
+            "settingsHeaderAction": null
+        },
+        "history": [],
+        "presence": null,
+        "boardStops": [
+            {
+                "name": "Dortmund",
+                "id": "w",
+                "latitude": 51.51,
+                "longitude": 7.46,
+                "provider": "TEST",
+                "kind": "STOP",
+                "detail": null,
+                "isDevicePosition": false,
+                "city": null,
+                "dhid": null
+            }
+        ],
+        "boardExcludedKeys": [],
+        "boardDisabledKeys": [],
+        "departureBoard": {
+            "stop": null,
+            "departures": [],
+            "fetchedAt": 0,
+            "presenceAt": 0,
+            "configurationKey": "",
+            "error": null,
+            "errorKind": null,
+            "choice": "",
+            "requestedRows": 8,
+            "scheduled": false,
+            "learned": false
+        },
+        "colorHistory": {
+            "recent": [],
+            "favorites": []
+        },
+        "stopColors": {},
+        "launchFeedback": null,
+        "savedJourneys": [],
+        "usageTips": {
+            "startedAt": null,
+            "switchesSinceTip": 0,
+            "nextTipIndex": 0
+        },
+        "gestureHints": {
+            "startedAt": null,
+            "usedMillis": 0,
+            "learned": []
+        },
+        "reliability": {
+            "counts": {},
+            "reported": []
+        },
+        "personalThemes": [
+            {
+                "id": "410489db-301f-49a5-aeaa-0204f7f9b8b6",
+                "name": "Abend",
+                "createdAt": 1800000000000,
+                "design": {
+                    "appearance": {
+                        "appTheme": "MINT_SILENCE",
+                        "themeMode": "SYSTEM",
+                        "appThemeColors": {},
+                        "accentSeed": null,
+                        "readability": {
+                            "textScale": 1.0,
+                            "cornerScale": 1.0,
+                            "contrast": "STANDARD"
+                        },
+                        "timelineTheme": "ORIGINAL",
+                        "timelineLabelControl": 1.0,
+                        "timelineSeed": null,
+                        "timelinePalettes": {},
+                        "timelineLineColors": {},
+                        "boardDesign": "DOT_MATRIX",
+                        "boardColors": {},
+                        "boardMaterial": false,
+                        "widget": {
+                            "opacity": 0,
+                            "elevation": 4,
+                            "cornerRadius": 28,
+                            "iconsOnly": true,
+                            "iconStyle": "SQUIRCLE",
+                            "accent": "DYNAMIC",
+                            "showSettings": false,
+                            "compactBackground": true,
+                            "glassDepth": 0,
+                            "design": null,
+                            "clickFeedback": "RIPPLE",
+                            "backgroundColor": null,
+                            "tileColor": null,
+                            "containerShape": "ROUNDED",
+                            "borderColor": null,
+                            "iconColor": null
+                        },
+                        "footprints": {
+                            "speed": 1.0,
+                            "path": "RANDOM",
+                            "style": "SHOE",
+                            "barScale": 1.0,
+                            "still": true
+                        }
+                    },
+                    "fontId": null,
+                    "overview": {
+                        "showPlatforms": false,
+                        "showDuration": false,
+                        "showTransport": false,
+                        "bufferMinutes": 0.0,
+                        "showDepartureTime": true,
+                        "showArrivalTime": true,
+                        "showOriginStop": true,
+                        "showDestination": true,
+                        "showWaitTimes": false,
+                        "showWalks": false,
+                        "showTransfers": false,
+                        "showQuotes": true,
+                        "showWeather": false,
+                        "showLineNames": false,
+                        "routingPreferences": {
+                            "fewerTransfers": false,
+                            "lessWalking": false,
+                            "faster": false,
+                            "priority": null,
+                            "walking": null,
+                            "toleranceMinutes": 15,
+                            "maxTransfers": null,
+                            "transfers": null,
+                            "buffer": "NORMAL"
+                        },
+                        "cards": false,
+                        "quoteDecoration": "PLAIN",
+                        "view": null,
+                        "text": {
+                            "fontId": null,
+                            "size": 1,
+                            "spacing": 1,
+                            "highlight": "COLOR",
+                            "centered": false
+                        },
+                        "screen": {
+                            "design": "DOT_MATRIX",
+                            "size": 0,
+                            "ticker": true
+                        },
+                        "card": {
+                            "layout": "DETAILED",
+                            "colored": true,
+                            "icon": true
+                        }
+                    },
+                    "board": {
+                        "design": "DOT_MATRIX",
+                        "customColors": {},
+                        "hiddenInApp": false,
+                        "hideSettingsButtons": false,
+                        "forceMaterialInApp": false,
+                        "products": [
+                            "SUBURBAN",
+                            "SUBWAY",
+                            "TRAM",
+                            "BUS",
+                            "REGIONAL",
+                            "ICE",
+                            "FERRY",
+                            "OTHER"
+                        ],
+                        "selectedStop": null,
+                        "listSort": "ALPHABETICAL",
+                        "autoRotate": false,
+                        "rotationIntervalSeconds": 30
+                    },
+                    "timelineShowWalking": true,
+                    "logo": "ORIGINAL",
+                    "networkPlan": "OPENV",
+                    "dayNight": {
+                        "night": false,
+                        "other": null,
+                        "schedule": "MANUAL",
+                        "dayStartMinute": 420,
+                        "nightStartMinute": 1200,
+                        "lastAutoNight": null,
+                        "dayWallpaper": {
+                            "kind": "DESIGN",
+                            "image": null,
+                            "pictures": [],
+                            "color": null,
+                            "gradient": [],
+                            "veil": 0.38,
+                            "dots": [],
+                            "softness": 0.55,
+                            "pictureBlur": 0.0,
+                            "motif": null,
+                            "style": {
+                                "flow": 0.0,
+                                "grain": 0.0,
+                                "vibrance": 1.0,
+                                "texture": "SMOOTH",
+                                "seed": 0
+                            }
+                        },
+                        "nightWallpaper": {
+                            "kind": "DESIGN",
+                            "image": null,
+                            "pictures": [],
+                            "color": null,
+                            "gradient": [],
+                            "veil": 0.38,
+                            "dots": [],
+                            "softness": 0.55,
+                            "pictureBlur": 0.0,
+                            "motif": null,
+                            "style": {
+                                "flow": 0.0,
+                                "grain": 0.0,
+                                "vibrance": 1.0,
+                                "texture": "SMOOTH",
+                                "seed": 0
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "personalThemesIntroduced": true,
+        "launcherLogo": "ORIGINAL",
+        "lastImportToken": null,
+        "scheduleNotice": [],
+        "overviewFavoriteId": null,
+        "overviewFavoriteIds": [],
+        "dismissedNotices": []
+    },
+    "launcherLogo": "ORIGINAL",
+    "textHistory": [
+        {
+            "key": "fact:de:1",
+            "contentId": "fact",
+            "kind": "FACT",
+            "text": "Ein hilfreicher Fakt.",
+            "language": "de",
+            "sourceUrl": "https://example.org/fact",
+            "firstShownAt": 10,
+            "lastShownAt": 20,
+            "shownCount": 2
+        }
+    ]
+}

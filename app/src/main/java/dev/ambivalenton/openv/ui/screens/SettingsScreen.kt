@@ -69,6 +69,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     Column(Modifier.fillMaxSize()) {
         if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
             settings=settings,onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings)
+        CompositionLocalProvider(LocalSettingsNavigation provides navigation) {
         AnimatedContent(page,modifier=Modifier.weight(1f),label="settings-page",
             // Build 157: pages spring in from the side they lie on – deeper pages from the right, the way back from the left.
             transitionSpec={
@@ -81,12 +82,6 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                     (fadeOut(tween(110))+slideOutHorizontally(tween(180)){-side*it/12}) }) {destination ->
             savedPages.SaveableStateProvider(destination.name) {
                 val pageScroll = rememberScrollState()
-                LaunchedEffect(navigation.anchor) {
-                    if (destination == SettingsPage.MODES_MORE && navigation.anchor == "settings-header-action") {
-                        pageScroll.scrollTo(0)
-                        navigation.anchor = null
-                    }
-                }
                 // Build 162: the overview design page keeps its preview on a fixed stage and scrolls only its options.
                 if (destination == SettingsPage.SENTENCES) OverviewDesignSettings(ui.store,overview,onOverviewRefresh,vm::settings,
                     Modifier.fillMaxSize().padding(bottom = LocalNavigationClearance.current).testTag("settings-page-${destination.name}"))
@@ -101,21 +96,11 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             SettingsSearch {entry->navigation.openAt(entry.page,entry.anchor)}
                             SettingsMenu(destination,navigation::open,onSecretHold={secretDesign=true})
                         }
-                        // Build 135: the modes, then "Weitere Einstellungen" as a page of its own, then the backup.
+                        // Build 170: the modes, then the builder and "Gesten & Schnellaktion" as pages of their own.
                         SettingsPage.MODES -> AppModesSettings(settings,vm::settings,
-                            more={SettingsMenu(destination,navigation::open)}) {
-                            // Export and import moved here from "Dienste & Daten", as the last frame.
-                            val backupFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
-                            LaunchedEffect(navigation.anchor) {
-                                if(navigation.anchor=="backup") {kotlinx.coroutines.delay(260);runCatching {backupFrame.bringIntoView()};navigation.anchor=null}
-                            }
-                            Box(Modifier.bringIntoViewRequester(backupFrame)) {
-                            ModeFrame("mode-backup",{m->BackupPicture(m)}) {
-                                FittedText(tr("Sichern & Übertragen"),style=MaterialTheme.typography.titleMedium)
-                                BackupSettings(vm::updateWidgets)
-                            }
-                            }
-                        }
+                            more={SettingsMenu(destination,navigation::open)})
+                        SettingsPage.JOURNEY -> JourneySettings(settings,vm::settings,ui.store.dismissedNotices.size,vm::restoreAllNotices)
+                        SettingsPage.DEPARTURES -> DeparturesSettings(ui.store,vm::settings,vm::setBoardNearbySource)
                         SettingsPage.MODES_MORE -> AppModesMoreSettings(settings, vm::settings)
                         SettingsPage.BUILDER -> AppBuilderSettings(settings,vm::settings)
                         SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
@@ -137,11 +122,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             dev.ambivalenton.openv.ui.network.NetworkPlanDesignSettings(settings,update=vm::settings)
                             // The overview design gets its framed preview like the others.
                             OverviewDesignSelector(ui.store,overview) {navigation.open(SettingsPage.SENTENCES)}
-                            val wallpaperFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
-                            LaunchedEffect(navigation.anchor) {
-                                if(navigation.anchor=="wallpaper") {kotlinx.coroutines.delay(260);runCatching {wallpaperFrame.bringIntoView()};navigation.anchor=null}
-                            }
-                            Box(Modifier.bringIntoViewRequester(wallpaperFrame)) {
+                            SettingsAnchor("wallpaper") {
                                 WallpaperFrame(settings) { targetNight, change ->
                                     vm.changeWallpaper(targetNight, change) { name ->
                                         dev.ambivalenton.openv.ui.theme.WallpaperFiles.delete(context.applicationContext, name)
@@ -149,11 +130,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                                 }
                             }
                             // Build 135: when the day and the night design change, after the background.
-                            val dayNightFrame=remember {androidx.compose.foundation.relocation.BringIntoViewRequester()}
-                            LaunchedEffect(navigation.anchor) {
-                                if(navigation.anchor=="day-night") {kotlinx.coroutines.delay(260);runCatching {dayNightFrame.bringIntoView()};navigation.anchor=null}
-                            }
-                            Box(Modifier.bringIntoViewRequester(dayNightFrame)) {
+                            SettingsAnchor("day-night") {
                                 DayNightFrame(settings,vm::settings,
                                     ui.store.presence?.location?.takeIf {it.hasCoordinates} ?: settings.manualOrigin?.takeIf {it.hasCoordinates})
                             }
@@ -161,7 +138,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         }
                         SettingsPage.APP_LOGO -> AppLogoSettings(onChange=vm::changeAppLogo)
                         SettingsPage.APP_THEME -> AppAppearanceSettings(settings,vm::settings)
-                        SettingsPage.BOARD -> BoardDesignSettings(ui.store,vm)
+                        SettingsPage.BOARD -> BoardDesignSettings(ui.store,vm) {navigation.open(SettingsPage.DEPARTURES)}
                         SettingsPage.SENTENCES -> Unit // Drawn above, outside the scrolling column.
                         SettingsPage.TYPOGRAPHY -> ReadabilitySettings(settings,vm::settings)
                         SettingsPage.TIMELINE -> TimelineDesignSettings(ui.store,vm)
@@ -170,27 +147,36 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                             onAdd={editFavorite=null;favoriteEditor=true},onEdit={editFavorite=it;favoriteEditor=true},
                             onSettings=vm::settings,onGridSize=vm::setGridSize)
                         // 2.4: framed groups; the transport-mode filter moved here from the search screen.
-                        SettingsPage.SEARCH -> ConnectionSearchSettings(settings,vm::settings,ui.store.dismissedNotices.size,vm::restoreAllNotices)
+                        SettingsPage.SEARCH -> ConnectionSearchSettings(settings,vm::settings)
                         SettingsPage.WALKING -> TimelineWalkingSettings(settings,vm::settings)
                         SettingsPage.SEARCH_PRIORITY -> SearchPrioritySettings(settings,vm::settings)
                         // Build 169: one fixed timetable service – its reach instead of a choice; each local delete names its scope.
-                        SettingsPage.SERVICES -> ServicesSettings(settings.engine,ui.store.history.size,ui.cachedSearches.size,
+                        // Build 170: "Daten & Sicherung" – the backup first (moved from the modes), then local data and sources.
+                        SettingsPage.SERVICES -> {
+                            SettingsAnchor("backup") {
+                                ModeFrame("mode-backup",{m->BackupPicture(m)}) {
+                                    FittedText(tr("Sichern & Übertragen"),style=MaterialTheme.typography.titleMedium)
+                                    BackupSettings(vm::updateWidgets)
+                                }
+                            }
+                            ServicesSettings(settings.engine,ui.store.history.size,ui.cachedSearches.size,
                             settings.learnTimetable,vm::setLearnTimetable,vm::clearLearnedTimetable,vm::learnedCounts,
                             if(ui.store.reliability.isEmpty)0 else ui.store.reliability.reports,vm::clearPunctuality,{services=true}) {scope->
                             when(scope) {
                                 LocalDataScope.HISTORY->vm.clearHistory(alsoCache=false)
-                                LocalDataScope.CACHE->vm.clearJourneyCache()
+                                LocalDataScope.CACHE->vm.clearCachedJourneys()
                             }
+                        }
                         }
                         SettingsPage.INFO -> {
                             InfoHelpContent(onDocument={legalDocument=it},onGlossary={glossary=true},
                                 onTutorials={tutorials?.restart();vm.resetTutorials()},
                                 onSetup=vm::restartOnboarding,onEasterEgg={vibecoded=true})
-                            SettingsMenu(SettingsPage.INFO,navigation::open)
                         }
                     }
                 }
             }
+        }
         }
     }
     }
@@ -220,27 +206,3 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
         partnerFor={id->ui.store.connectionPartnerFor(id)},onConnect={a,b->vm.connectNodes(a,b)!=null})
     if(services) ServiceSettingsSheet(settings,{change->vm.settings(change);services=false},{services=false})
 }
-
-@Composable
-private fun SettingSlider(
-    label: String,
-    value: Int,
-    range: ClosedFloatingPointRange<Float>,
-    unit: String,
-    onCommit: (Int) -> Unit,
-) {
-    var draft by remember(value) { mutableFloatStateOf(value.toFloat()) }
-    Column {
-        Text(tr("%1\$s · %2\$s %3\$s", label, draft.roundToInt(), unit), style = MaterialTheme.typography.labelLarge)
-        Slider(
-            draft,
-            { draft = it },
-            valueRange = range,
-            onValueChangeFinished = { onCommit(draft.roundToInt()) },
-            modifier = Modifier.semantics { contentDescription = label },
-        )
-    }
-}
-
-@Composable
-private fun WidgetPreview(store:StoredState)=FavoriteWidgetPreview(store)

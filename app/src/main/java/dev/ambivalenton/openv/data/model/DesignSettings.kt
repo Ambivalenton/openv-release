@@ -189,6 +189,8 @@ data class BoardSettings(
     // Retained to read older settings without losing an enabled 20-second interval.
     val autoRotate:Boolean=false,
     val rotationIntervalSeconds:Int?=null,
+    /** Build 170: the board shows the stop nearest to the person ("In der Nähe") until switched back to the list. */
+    val nearbySource:Boolean=false,
 ) {
     /** Build 162: off, or every 10 to 60 seconds in steps of ten; older free values are rounded to the nearest step. */
     val rotationSeconds:Int get()=boardRotationSeconds(rotationIntervalSeconds ?: if(autoRotate)20 else 0)

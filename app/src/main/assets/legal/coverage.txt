@@ -1,6 +1,11 @@
 # Wo funktioniert Öpen-V?
 
-Öpen-V nutzt VRR OpenService. Der Schwerpunkt liegt auf Rhein-Ruhr und den vom VRR eingebundenen Verkehren. Eine vollständige Abdeckung Nordrhein-Westfalens, Deutschlands oder grenzüberschreitender Wege wird nicht zugesichert. Ein weltweiter Adresstreffer belegt keine verfügbare ÖPNV-Verbindung. Den DELFI-Haltestellenkatalog durchsucht die App direkt auf dem Gerät.
+Öpen-V hat zwei Datenquellen mit unterschiedlicher Reichweite:
+
+- **Haltestellen finden: deutschlandweit.** Den mitgelieferten DELFI-Haltestellenkatalog durchsucht die App direkt auf dem Gerät, auch ohne Internet.
+- **Verbindungen, Abfahrten und Echtzeit: VRR-Gebiet.** Die Fahrplanauskunft kommt von VRR OpenService. Der Schwerpunkt liegt auf Rhein-Ruhr und den vom VRR eingebundenen Verkehren. Eine vollständige Abdeckung Nordrhein-Westfalens, Deutschlands oder grenzüberschreitender Wege wird nicht zugesichert.
+
+Eine gefundene Haltestelle oder ein weltweiter Adresstreffer belegt deshalb keine verfügbare ÖPNV-Verbindung.
 
 ## Ohne Standort und ohne Internet
 

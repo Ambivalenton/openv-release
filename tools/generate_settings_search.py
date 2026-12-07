@@ -18,7 +18,7 @@ TARGET = SOURCE / 'ui/screens/SettingsSearchTexts.kt'
 
 # The composables that draw each page (SettingsScreen.kt); extra literals of a page drawn inline there.
 PAGES = {
-    'MODES': ['AppModesSettings', 'BackupSettings'],
+    'MODES': ['AppModesSettings'],
     'MODES_MORE': ['AppModesMoreSettings'],
     'BUILDER': ['AppBuilderSettings'],
     'DESIGN': ['DayNightFrame'],
@@ -33,7 +33,9 @@ PAGES = {
     'NETWORK_PLAN': ['NetworkPlanDesignSettings'],
     'FAVORITES': ['FavoriteSettingsContent'],
     'SEARCH': ['ConnectionSearchSettings'],
-    'SERVICES': ['ServicesSettings'],
+    'JOURNEY': ['JourneySettings'],
+    'DEPARTURES': ['DeparturesSettings'],
+    'SERVICES': ['ServicesSettings', 'BackupSettings'],
     'INFO': ['InfoHelpContent'],
 }
 # How deep calls are followed from a page's root, and on how many pages a text may appear at most.

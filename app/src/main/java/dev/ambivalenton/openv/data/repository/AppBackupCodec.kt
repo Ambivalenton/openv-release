@@ -8,11 +8,20 @@ import java.io.ByteArrayInputStream
 import java.net.URI
 
 const val MAX_BACKUP_BYTES=16*1024*1024
-/** Newest backup format this build writes; older and newer files are read as far as possible. */
-const val BACKUP_FORMAT_VERSION=1
+/**
+ * Newest backup format this build writes; older and newer files are read as far as possible.
+ * Build 170 · version 2: the file names the app version and build that wrote it.
+ */
+const val BACKUP_FORMAT_VERSION=2
 /** Some editors and cloud services put a UTF-8 byte-order mark in front of the JSON. */
 private val BYTE_ORDER_MARK=Char(0xFEFF).toString()
-@Serializable data class AppBackupDocument(val format:String="openv-backup",val version:Int=1,
+/**
+ * The backup file. Field names stay plain and readable (no renaming): the file is read by older and newer
+ * builds with strict keys, so a name, once written, is part of the format. [appVersion] and [appBuild]
+ * name the build that wrote the file (version 2; empty and 0 in version 1).
+ */
+@Serializable data class AppBackupDocument(val format:String="openv-backup",val version:Int=BACKUP_FORMAT_VERSION,
+    val appVersion:String="",val appBuild:Int=0,
     val exportedAt:Long,val state:StoredState,val launcherLogo:AppLogo,val textHistory:List<SeenEditorialText> = emptyList())
 
 /** A readable backup plus everything that was repaired or skipped on the way (shown before import). */
@@ -28,17 +37,20 @@ class BackupFormatException(message:String,cause:Throwable?=null):IllegalArgumen
  * one non-HTTPS server address rejected the whole file with the same generic message. Now unknown
  * fields are ignored, every list entry is read on its own (a broken entry is skipped and named in the
  * preview), unsafe server addresses fall back to the defaults, and the app's own store invariants are
- * met by repairing instead of rejecting. A raw app store file is accepted as well. Only a file that is
- * empty, cut off, not JSON or clearly not from Öpen-V is refused – with a message saying which.
+ * met by repairing instead of rejecting. Only a file that is empty, cut off, not JSON, not a saved backup
+ * or clearly not from Öpen-V is refused – with a message saying which, before anything is changed.
+ * Build 170: a copy of the app's own store file is no longer taken (it is not a backup and carries
+ * device-only state), and the favourite pairs of very old files are no longer converted.
  */
 object AppBackupCodec{
     val json=Json{encodeDefaults=true;prettyPrint=true;ignoreUnknownKeys=false;coerceInputValues=false}
     private val lenient=Json{ignoreUnknownKeys=true;coerceInputValues=true;isLenient=true;encodeDefaults=true;explicitNulls=false}
 
-    fun encode(state:StoredState,logo:AppLogo,history:List<SeenEditorialText>,now:Long):ByteArray{
+    fun encode(state:StoredState,logo:AppLogo,history:List<SeenEditorialText>,now:Long,
+        appVersion:String=dev.ambivalenton.openv.BuildConfig.VERSION_NAME,appBuild:Int=dev.ambivalenton.openv.BuildConfig.VERSION_CODE):ByteArray{
         val portable=portableBackup(state.copy(presence=null,departureBoard=DepartureBoardState(),launchFeedback=null,lastImportToken=null,
             launcherLogo=logo.currentReplacement()))
-        val bytes=json.encodeToString(AppBackupDocument(exportedAt=now,state=portable,launcherLogo=logo.currentReplacement(),textHistory=history)).encodeToByteArray()
+        val bytes=json.encodeToString(AppBackupDocument(appVersion=appVersion,appBuild=appBuild,exportedAt=now,state=portable,launcherLogo=logo.currentReplacement(),textHistory=history)).encodeToByteArray()
         require(bytes.size<=MAX_BACKUP_BYTES){tr("Die Sicherung ist zu groß.")}
         return bytes
     }
@@ -59,10 +71,9 @@ object AppBackupCodec{
         val wrapped=root["format"]?.jsonPrimitive?.contentOrNull=="openv-backup"
         val stateElement=when {
             wrapped->root["state"] as? JsonObject ?: throw BackupFormatException(tr("In der Sicherung fehlen die App-Daten."))
-            // A copy of the app's own store file (openv-v1.json) carries the same state without wrapper.
-            root.containsKey("favorites")||root.containsKey("settings")||root.containsKey("network")->root.also {
-                notes+=tr("Die Datei ist eine Kopie des App-Speichers, keine gespeicherte Sicherung. Sie wird trotzdem übernommen.")
-            }
+            // A copy of the app's own store file (openv-v1.json) is not a backup.
+            root.containsKey("favorites")||root.containsKey("settings")||root.containsKey("network")->
+                throw BackupFormatException(tr("Die Datei ist eine Kopie des App-Speichers, keine Sicherung. Bitte in Öpen-V eine Sicherung speichern und diese Datei wählen."))
             root.containsKey("format")->throw BackupFormatException(tr("Diese Datei stammt nicht aus Öpen-V."))
             else->throw BackupFormatException(tr("Die Datei ist keine Öpen-V-Sicherung."))
         }
@@ -73,7 +84,9 @@ object AppBackupCodec{
             ?: state.launcherLogo ?: AppLogo.ORIGINAL
         val texts=readTexts(root["textHistory"],notes)
         val exportedAt=root["exportedAt"]?.jsonPrimitive?.longOrNull ?: 0L
-        val document=AppBackupDocument(exportedAt=exportedAt,state=state.copy(launcherLogo=logo.currentReplacement(),
+        val appVersion=root["appVersion"]?.jsonPrimitive?.contentOrNull.orEmpty().take(40)
+        val appBuild=root["appBuild"]?.jsonPrimitive?.intOrNull ?: 0
+        val document=AppBackupDocument(version=version,appVersion=appVersion,appBuild=appBuild,exportedAt=exportedAt,state=state.copy(launcherLogo=logo.currentReplacement(),
             personalThemesIntroduced=state.personalThemesIntroduced||state.personalThemes.isNotEmpty()),
             launcherLogo=logo.currentReplacement(),textHistory=texts)
         return BackupImportPreview(document,notes)
@@ -100,7 +113,9 @@ object AppBackupCodec{
         val history=entries(source["history"],SearchHistory.serializer(),skipped(tr("Suchverlauf")))
         val saved=entries(source["savedJourneys"],SavedJourney.serializer(),skipped(tr("Vorgemerkte Verbindungen")))
         val boardStops=entries(source["boardStops"],Location.serializer(),skipped(tr("Haltestellen-Liste"))).filter {it.routable}.take(MAX_BOARD_PLACES)
-        val pairs=entries(source["favoritePairs"],FavoritePair.serializer(),skipped(tr("Favoritenpaare"))).take(40)
+        // Build 170: pairs predate the network plan (store schema 10); they are no longer converted.
+        if((source["favoritePairs"] as? JsonArray)?.isNotEmpty()==true)
+            notes+=tr("Favoritenpaare aus sehr alten Sicherungen werden nicht mehr übernommen. Die Favoriten selbst sind vollständig.")
         val themes=repairPersonalThemes(entries(source["personalThemes"],PersonalTheme.serializer(),skipped(tr("Persönliche Themes"))),notes)
         val network=(source["network"] as? JsonObject)?.let {net->
             runCatching {lenient.decodeFromJsonElement(TransitNetwork.serializer(),net)}.getOrElse {
@@ -118,7 +133,7 @@ object AppBackupCodec{
         val base=lenient.decodeFromJsonElement(StoredState.serializer(),
             greedy(StoredState.serializer(),JsonObject(rest+listOfNotNull(settings?.let {"settings" to it})),dropped))
         if(dropped.isNotEmpty())notes+=tr("Einige Einstellungen konnten nicht gelesen werden und bleiben auf dem Standard.")
-        var state=portableBackup(base.copy(favorites=favorites,history=history,savedJourneys=saved,boardStops=boardStops,favoritePairs=pairs,
+        var state=portableBackup(base.copy(favorites=favorites,history=history,savedJourneys=saved,boardStops=boardStops,favoritePairs=emptyList(),
             personalThemes=themes,network=network ?: TransitNetwork(),onboardingDraft=null,
             schemaVersion=base.schemaVersion.coerceIn(1,10),boardStopsDecoupled=if(legacyBoard)false else base.boardStopsDecoupled,
             overviewFavoriteIds=base.overviewFavoriteIds.take(MAX_OVERVIEW_FAVORITES),settings=safeEndpoints(base.settings,notes),

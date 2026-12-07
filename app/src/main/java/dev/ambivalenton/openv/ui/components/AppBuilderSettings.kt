@@ -42,7 +42,8 @@ import kotlin.math.min
     // Build 137: the builder opens on the page that stands first (on the left), whichever it is.
     var selectedName by rememberSaveable { mutableStateOf(layout.tabs.first().name) }
     val selected = HomeTab.valueOf(selectedName)
-    var lastPageRefused by remember { mutableIntStateOf(0) }
+    // Build 170: why a switch did not move (the last page, the search page, start and destination).
+    var refused by remember { mutableStateOf<String?>(null) }
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().testTag("app-builder"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(tr("Bau dir deine App: Blende Seiten und Bausteine ein oder aus und ordne sie neu. Gedrückt halten und ziehen verschiebt."),
@@ -57,16 +58,20 @@ import kotlin.math.min
             PageCard(tab, layout, selected = tab == selected, lifted = lifted, actions = actions,
                 onSelect = { selectedName = tab.name },
                 onVisible = { visible ->
-                    if (!visible && layout.visibleTabs == listOf(tab)) lastPageRefused++
-                    else update { it.copy(layout = it.layout.withTab(tab, visible)) }
+                    when {
+                        !visible && !tab.hideable -> refused = tr("„Suchen“ bleibt immer da, damit du in jedem Layout eine Verbindung findest.")
+                        !visible && layout.visibleTabs == listOf(tab) -> refused = tr("Eine Seite bleibt immer sichtbar.")
+                        else -> update { it.copy(layout = it.layout.withTab(tab, visible)) }
+                    }
                 })
         }
-        AnimatedVisibility(lastPageRefused > 0, enter = expandVertically(spring(dampingRatio = .7f, stiffness = 420f)) + fadeIn(),
+        var shownRefusal by remember { mutableStateOf("") }
+        LaunchedEffect(refused) { refused?.let { shownRefusal = it; kotlinx.coroutines.delay(3_500); refused = null } }
+        AnimatedVisibility(refused != null, enter = expandVertically(spring(dampingRatio = .7f, stiffness = 420f)) + fadeIn(),
             exit = shrinkVertically() + fadeOut()) {
-            Text(tr("Eine Seite bleibt immer sichtbar."), Modifier.testTag("builder-last-page"),
+            Text(shownRefusal, Modifier.testTag("builder-last-page").semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = scheme.error)
         }
-        LaunchedEffect(lastPageRefused) { if (lastPageRefused > 0) { kotlinx.coroutines.delay(3_500); lastPageRefused = 0 } }
         Row(verticalAlignment = Alignment.CenterVertically) {
             BuilderHeading(tr("Bausteine: %1\$s", tr(selected.titleKey)), Modifier.weight(1f))
             AnimatedVisibility(layout.blocksOf(selected) != PageBlock.entries.filter { it.tab == selected } ||
@@ -85,14 +90,16 @@ import kotlin.math.min
                 onOrder = { order -> update { it.copy(layout = it.layout.withBlockOrder(tab, order)) } },
                 earlierLabel = tr("Nach oben verschieben"), laterLabel = tr("Nach unten verschieben"),
                 modifier = Modifier.fillMaxWidth().testTag("builder-blocks-${tab.name}"),
-                onTap = { block -> update { it.copy(layout = it.layout.withBlock(block, !it.layout.shows(block))) } }) { block ->
+                onTap = { block -> if (!block.hideable) refused = tr("Start & Ziel bleiben immer sichtbar.")
+                    else update { it.copy(layout = it.layout.withBlock(block, !it.layout.shows(block))) } }) { block ->
                 BlockCard(block, layout.shows(block), lifted, actions, handle) { visible ->
-                    update { it.copy(layout = it.layout.withBlock(block, visible)) }
+                    if (!visible && !block.hideable) refused = tr("Start & Ziel bleiben immer sichtbar.")
+                    else update { it.copy(layout = it.layout.withBlock(block, visible)) }
                 }
             }
         }
-        if (selected == HomeTab.SEARCH && settings.plannerMode)
-            BuilderNote(tr("Start & Ziel bleiben im Planermodus immer sichtbar."))
+        if (selected == HomeTab.SEARCH && !layout.shows(PageBlock.SEARCH_TIME))
+            BuilderNote(tr("Ohne „Datum & Uhrzeit“ sucht die App ab jetzt. Unter Start & Ziel öffnet „Andere Zeit“ die Zeitwahl bei Bedarf."))
         if (settings.minimalistMode)
             BuilderNote(tr("Minimalismus blendet zusätzlich Infotext, Suchchroniken und die Haltestellen in deiner Nähe aus."))
         AnimatedVisibility(!layout.isDefault, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {

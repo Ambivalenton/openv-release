@@ -220,8 +220,8 @@
     "de": "Anzeigetafel",
     "en": "Departure board",
     "category": "Unterwegs",
-    "description_de": "Deine Abfahrtsanzeige im gewählten Design. Die Haltestellen-Liste enthält Favoritenorte und eigene Einträge. Entfernen aus der Tafel löscht keinen Favoriten. Nächstgelegene nutzt den verfügbaren Standort. „In der Nähe“ zeigt fünf Minuten lang die nächstgelegene Haltestelle, unabhängig von der Liste.",
-    "description_en": "Your departures in a chosen design. The stop list contains favourite places and added entries. Removing a place from the board does not delete its favourite. Nearest uses the available location. \"Nearby\" shows the nearest stop for five minutes, independent of the list."
+    "description_de": "Deine Abfahrtsanzeige im gewählten Design. Die Haltestellen-Liste enthält Favoritenorte und eigene Einträge. Entfernen aus der Tafel löscht keinen Favoriten. Nächstgelegene nutzt den verfügbaren Standort. „In der Nähe“ zeigt die nächstgelegene Haltestelle, unabhängig von der Liste, bis du zur Liste zurückwechselst.",
+    "description_en": "Your departures in a chosen design. The stop list contains favourite places and added entries. Removing a place from the board does not delete its favourite. Nearest uses the available location. \"Nearby\" shows the nearest stop, independent of the list, until you switch back to the list."
   },
   {
     "id": "forecast",
@@ -276,8 +276,8 @@
     "de": "Suchverlauf",
     "en": "Search history",
     "category": "Daten & Standort",
-    "description_de": "Frühere Suchwege und die bereits gesuchten Orte auf deinem Gerät. Unter Info & Hilfe → Dienste & Daten löschst du den Verlauf und die zwischengespeicherten Fahrten getrennt; vorher steht jeweils da, was erhalten bleibt.",
-    "description_en": "Previous searches and places you searched for, on your device. Under Info & help → Services & data you delete the history and the cached journeys separately; each says first what is kept."
+    "description_de": "Frühere Suchwege und die bereits gesuchten Orte auf deinem Gerät. Unter Einstellungen → Daten & Sicherung löschst du den Verlauf und die zwischengespeicherten Fahrten getrennt; vorher steht jeweils da, was erhalten bleibt.",
+    "description_en": "Previous searches and places you searched for, on your device. Under Settings → Data & backup you delete the history and the cached journeys separately; each says first what is kept."
   },
   {
     "id": "backup",
@@ -369,11 +369,11 @@
   },
   {
     "id": "modes_extras",
-    "de": "Modi & Verhalten",
-    "en": "Modes & behaviour",
+    "de": "Bedienung & Modi",
+    "en": "Controls & modes",
     "category": "Deine Ansicht",
-    "description_de": "Schwarz/Weiß, Ruhemodus, Stromsparmodus und Minimalismus, Tag & Nacht, die schwebende Reisekarte der angepinnten Fahrt, die Langdruck-Aktion im Balkendiagramm sowie Sichern & Übertragen – jede Einstellung in einem eigenen Rahmen.",
-    "description_en": "Black and white, quiet mode, power saving and minimalism, day & night, the floating journey card of the pinned journey, the long-press action in the bar chart and back up & transfer – each setting in its own frame."
+    "description_de": "Planermodus, Minimalismus, Strom- und Ruhemodus und Schwarz/Weiß, dazu der App-Baukasten und Gesten & Schnellaktion mit der Langdruck-Aktion im Balkendiagramm – jede Einstellung in einem eigenen Rahmen. Die schwebende Reisekarte steht unter Unterwegs, Sichern & Übertragen unter Daten & Sicherung.",
+    "description_en": "Planner mode, minimalism, power saving, quiet mode and black and white, plus the app builder and gestures & quick action with the long-press action in the bar chart – each setting in its own frame. The floating journey card is under On the go, back up & transfer under Data & backup."
   },
   {
     "id": "quiet",

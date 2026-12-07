@@ -62,11 +62,11 @@ class Build92Test {
     }
 
     @Test fun theSettingsAreReordered() {
-        // The former fold-out is a page of its own; services & data live under info & help.
+        // The former fold-out is a page of its own. Build 170: "Daten & Sicherung" is an area on the root again.
         assertEquals(SettingsPage.ROOT, SettingsPage.MODES.parent)
-        assertEquals(SettingsPage.INFO, SettingsPage.SERVICES.parent)
+        assertEquals(SettingsPage.ROOT, SettingsPage.SERVICES.parent)
         assertTrue(SettingsPage.MODES in SettingsPage.ROOT.children)
-        assertFalse(SettingsPage.SERVICES in SettingsPage.ROOT.children)
-        assertTrue(SettingsPage.SERVICES in SettingsPage.INFO.children)
+        assertTrue(SettingsPage.SERVICES in SettingsPage.ROOT.children)
+        assertTrue(SettingsPage.INFO.children.isEmpty())
     }
 }

@@ -26,17 +26,19 @@ data class DepartureBoardState(
     val learned:Boolean=false,
 )
 
-/** Build 159: "In der Nähe" shows this board for at most five minutes, independent of the stop list. */
+/**
+ * Build 170: after this long the nearest stop is looked up again on the next refresh (the person may have
+ * moved on). Until then a later position does not move the board, so it never jumps while being read.
+ */
 const val NEAREST_BOARD_MILLIS = 5L * 60_000
 
 /**
- * Build 159 · the board of the stop nearest to the person, shown instead of the list's board until
- * [until] or until "Zur Liste" is tapped. Held by the screen's view model only: the widget and the
- * stop list stay as they are.
+ * Build 159 · the board of the stop nearest to the person, shown instead of the list's board. Build 170: it
+ * stays until "Zur Liste" is tapped – the chosen source is remembered in [BoardSettings.nearbySource] – and
+ * [startedAt] is when its stop was determined. The widget and the stop list stay as they are.
  */
 data class NearestBoard(
-    val until: Long,
-    val startedAt: Long = until - NEAREST_BOARD_MILLIS,
+    val startedAt: Long,
     val board: DepartureBoardState = DepartureBoardState(),
     val loading: Boolean = true,
 )

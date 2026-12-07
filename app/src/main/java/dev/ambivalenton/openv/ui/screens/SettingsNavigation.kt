@@ -9,6 +9,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.R
 import dev.ambivalenton.openv.localization.tr
@@ -17,42 +19,58 @@ import dev.ambivalenton.openv.ui.components.DynamicSettingsTile
 import dev.ambivalenton.openv.ui.components.SettingsTileKind
 import dev.ambivalenton.openv.ui.components.secretHold
 
+/**
+ * Build 170 · the settings in eight areas, two groups on the root page (see docs/architecture.md):
+ * "Deine Wege" – what the app finds and how it accompanies you (favourites, search & walking, on the way,
+ * departures) – and "Deine App" – how it looks, how it is operated, which data it keeps, help. Every setting
+ * has exactly one home; a page holds what changes the same part of the app. Enum names are only saved
+ * navigation state; an unknown one restores the root.
+ */
 enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     ROOT("Einstellungen"),
-    // Formerly the fold-out "Modi & Extras" on the root page.
-    MODES("Modi & Verhalten","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß und Datensicherung"),
-    /** Build 135: the quieter switches of "Modi & Verhalten" in a page of their own. */
-    MODES_MORE("Weitere Einstellungen","Bedienhinweise, schwebende Reisekarte und Balken gedrückt halten"),
-    /** Build 136: pages and their blocks, shown or hidden, in the person's order. */
-    BUILDER("App-Baukasten","Seiten, Reihenfolge und Bausteine"),
+    FAVORITES("Favoriten & Netzplan","Orte, Symbole, Zeitregeln und Netzplan"),
+    TRAVEL("Suche & Fußwege","Verkehrsmittel, Präferenzen, Suchtreffer und Gehtempo"),
+    SEARCH("Verbindungssuche","Verkehrsmittel, Präferenzen und Vorlauf"),
+    SEARCH_PRIORITY("Reihenfolge der Suchtreffer","Favoriten, bereits gesuchte Orte, Haltestellen und Adressen"),
+    WALKING("Fußwege & Navigation","Gehtempo, Gehzeiten und Navigation"),
+    /** Build 170: the journey companion's settings, formerly spread over search, "Weitere Einstellungen" and walking. */
+    JOURNEY("Unterwegs","Reisebegleitung, Alternativen, Fahrplanhinweise und schwebende Reisekarte"),
+    /** Build 170: what the board and the nearby departures show, formerly in search and in the board's design. */
+    DEPARTURES("Abfahrten & Tafel","Umkreis, Quelle der Tafel, Verkehrsmittel und Wechsel der Haltestellen"),
     DESIGN("Design & Darstellung","App-Design, Anzeigetafel, Tag & Nacht und Schrift"),
     APP_THEME("App-Design","Designs und eigene Farben"),
-    BOARD("Anzeigetafel-Design","Design, Farben und Anzeigeoptionen"),
+    BOARD("Anzeigetafel-Design","Design und Farben der Anzeigetafel"),
     SENTENCES("Übersicht-Design","Wähle, welche Angaben die Übersicht zeigt."),
     TYPOGRAPHY("Schrift & Lesbarkeit","Schriftgröße, Lesbarkeit und Formen"),
     TIMELINE("Balkendiagramm-Design","Formen, Linien und Farben deiner Verbindungen"),
     NETWORK_PLAN("Netzplan-Design","Linien, Stationen und Fahrzeuge im Favoriten-Netzplan"),
-    FAVORITES("Favoriten","Orte, Symbole und Zeitregeln"),
-    TRAVEL("Fahrt & Navigation","Suche, Suchtreffer und Fußwege"),
-    SEARCH("Verbindungssuche","Verbindungswahl, Puffer und Abfahrtsumkreis"),
-    SEARCH_PRIORITY("Reihenfolge der Suchtreffer","Favoriten, bereits gesuchte Orte, Haltestellen und Adressen"),
-    WALKING("Fußwege & Navigation","Gehtempo, Gehzeiten und Navigation"),
-    SERVICES("Dienste & Daten","Fahrplan, Ortssuche, Karten und Suchverlauf"),
-    INFO("Info & Hilfe","Anleitungen, Begriffe und rechtliche Informationen"),
-    APP_LOGO("App-Logo","Dein Symbol auf dem Startbildschirm");
+    APP_LOGO("App-Logo","Dein Symbol auf dem Startbildschirm"),
+    // Formerly the fold-out "Modi & Extras" on the root page; Build 170: with the builder and the gestures.
+    MODES("Bedienung & Modi","Planermodus, Minimalismus, Strom- und Ruhemodus, Schwarz/Weiß, App-Baukasten und Gesten"),
+    /** Build 136: pages and their blocks, shown or hidden, in the person's order. */
+    BUILDER("App-Baukasten","Seiten, Reihenfolge und Bausteine"),
+    /** Build 135: the quieter switches of the modes page ("Weitere Einstellungen" until build 169). */
+    MODES_MORE("Gesten & Schnellaktion","Schnellaktion oben, Bedienhinweise und Balken gedrückt halten"),
+    /** Build 170: backup, local data and data sources, formerly split between the modes and the help. */
+    SERVICES("Daten & Sicherung","Sicherung, Suchverlauf, gemerkter Fahrplan und Datenquellen"),
+    INFO("Info & Hilfe","Anleitungen, Begriffe und rechtliche Informationen");
 
     val parent: SettingsPage? get()=when(this) {
         ROOT -> null
         APP_THEME,BOARD,SENTENCES,TYPOGRAPHY,TIMELINE,NETWORK_PLAN,APP_LOGO -> DESIGN
-        MODES_MORE -> MODES
+        BUILDER,MODES_MORE -> MODES
         // "Startpunkt" is gone: the start field in Suchen offers the manual start and the GPS switch.
         SEARCH,SEARCH_PRIORITY,WALKING -> TRAVEL
-        // Services and data are found under info & help.
-        SERVICES -> INFO
         else -> ROOT
     }
     val kind: SettingsTileKind get()=if(this==SEARCH_PRIORITY) SettingsTileKind.INLINE else SettingsTileKind.PAGE
     val children: List<SettingsPage> get()=entries.filter {it.parent==this}
+    /** Build 170: the heading of the root group a page starts ("Deine Wege", "Deine App"), if it starts one. */
+    val groupKey: String? get()=when(this) {
+        FAVORITES -> "Deine Wege"
+        DESIGN -> "Deine App"
+        else -> null
+    }
 }
 
 @Stable class SettingsNavigationState(initial: SettingsPage=SettingsPage.ROOT) {
@@ -79,6 +97,10 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
 @Composable internal fun SettingsMenu(page:SettingsPage,onOpen:(SettingsPage)->Unit,
     excluded:Set<SettingsPage> = emptySet(),onSecretHold:((SettingsPage)->Unit)?=null,inlineContent:@Composable (SettingsPage)->Unit={}) {
     page.children.filterNot {it in excluded}.forEachIndexed {index,child->
+        child.groupKey?.let {key->
+            Text(tr(key),Modifier.padding(start=4.dp,top=if(index==0) 4.dp else 14.dp).testTag("settings-group-${child.name}")
+                .semantics {heading()},style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)
+        }
         // 2.8: three seconds on "Design & Darstellung" open the hidden window; a tap still opens the page.
         val secret=if(child==SettingsPage.DESIGN && onSecretHold!=null) Modifier.secretHold {onSecretHold(child)} else Modifier
         Box(secret) {

@@ -114,29 +114,3 @@ fun SplitDateTimePicker(
         }
     }
 }
-
-@Composable
-private fun PickerHalf(
-    description: String,
-    value: String,
-    icon: Int,
-    modifier: Modifier,
-    leading: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier
-            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) leading() else AppIcon(icon, null, Modifier.size(20.dp))
-        FittedText(
-            value,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-        )
-    }
-}

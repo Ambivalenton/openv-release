@@ -30,7 +30,7 @@ Im Balkendiagramm steht jede Zeile für eine Verbindung. Farbige Abschnitte zeig
 | --- | --- |
 | Unterwegs begleitet werden | Verbindung anpinnen. |
 | Eine Fahrt für später ablegen | Den Pin gedrückt halten: vormerken. |
-| Einen Balken per Langdruck bedienen | Aktion unter Modi & Verhalten wählen, etwa Kompaktansicht oder Zwischenstopp hinzufügen. |
+| Einen Balken per Langdruck bedienen | Aktion unter Bedienung & Modi → Gesten & Schnellaktion wählen, etwa Kompaktansicht oder Zwischenstopp hinzufügen. |
 
 Eine Vormerkung startet keine Reisebegleitung. Sie bleibt bis zur bekannten Abfahrt oder bis du sie entfernst.
 
@@ -46,7 +46,7 @@ Die optionale **schwebende Reisekarte** zeigt deine nächste Abfahrt, auch wenn 
 
 ## 5 · Fußwege und Gehtempo
 
-Unter Fahrt & Navigation → Fußwege & Navigation passt du dein Gehtempo an. Optional schlägt Öpen-V anhand lokaler Messungen ein Tempo vor; erst Übernehmen ändert deine Einstellung. Messungen lassen sich dort löschen.
+Unter Suche & Fußwege → Fußwege & Navigation passt du dein Gehtempo an. Optional schlägt Öpen-V anhand lokaler Messungen ein Tempo vor; erst Übernehmen ändert deine Einstellung. Messungen lassen sich dort löschen.
 
 Genaue Gehführung zeigt, soweit Kartendaten vorliegen, Straßenhinweise und vergrößerbare Minikarten. Externe Navigation öffnest du bewusst. Fußabdrücke, Größe und Anzeige im Balkendiagramm sind gestaltbar.
 
@@ -66,13 +66,13 @@ Im Abfahrten-Widget heißt die Aktualisieren-Taste **Abfahrten aktualisieren**, 
 
 - **Design & Darstellung:** App-Themes, Farben, lokale Schriften, App-Logo und eigene Designs für Übersicht, Netzplan, Balken und Anzeigetafel. Die Auswahl App-Theme übernimmt dein App-Design.
 - **Persönliche Themes:** Mit der Diskette dein Design speichern, später anwenden oder löschen.
-- **Modi & Verhalten:** Ruhemodus mit eigenem Design, Schwarz/Weiß, Stromsparmodus und Minimalismus. Minimalismus blendet Zusatzinhalte aus und gibt der Anzeigetafel mehr Platz.
+- **Bedienung & Modi:** Planermodus, Ruhemodus mit eigenem Design, Schwarz/Weiß, Stromsparmodus und Minimalismus, dazu der App-Baukasten und Gesten & Schnellaktion. Minimalismus blendet Zusatzinhalte aus und gibt der Anzeigetafel mehr Platz.
 - **Sprüche & Fakten:** Antippen wechselt den Text. Langes Halten öffnet die Textchronik mit bereits gelesenen Beiträgen und Bedienungstipps.
-- **Modi & Verhalten → Sichern & Übertragen:** Einstellungen, Favoriten, Netzplan und weitere gespeicherte Inhalte als JSON sichern. **Sicherung speichern** prüft die gespeicherte Datei. **Sicherung wiederherstellen** zeigt vorher, was die Datei enthält und was übersprungen wird, stellt den aktuellen Stand der Sicherung gegenüber und ersetzt erst nach Bestätigung den vorhandenen Bestand. Bei der Ersteinrichtung gibt es dafür im ersten Schritt **Sicherung importieren**. Sicherungen sind unverschlüsselt.
+- **Daten & Sicherung → Sichern & Übertragen:** Einstellungen, Favoriten, Netzplan und weitere gespeicherte Inhalte als JSON sichern. **Sicherung speichern** prüft die gespeicherte Datei. **Sicherung wiederherstellen** zeigt vorher, was die Datei enthält und was übersprungen wird, stellt den aktuellen Stand der Sicherung gegenüber und ersetzt erst nach Bestätigung den vorhandenen Bestand. Bei der Ersteinrichtung gibt es dafür im ersten Schritt **Sicherung importieren**. Sicherungen sind unverschlüsselt.
 
 ## Wenn etwas fehlt
 
-Kein Standort? Wähle einen manuellen Start. Keine aktuellen Fahrten? Prüfe Internet und Fahrplandienst unter Info & Hilfe → Dienste & Daten. Ein Haltestellentreffer allein garantiert keine Verbindung. Mehr dazu unter Wo funktioniert Öpen-V?.
+Kein Standort? Wähle einen manuellen Start. Keine aktuellen Fahrten? Prüfe Internet und Fahrplandienst unter Daten & Sicherung. Ein Haltestellentreffer allein garantiert keine Verbindung. Mehr dazu unter Wo funktioniert Öpen-V?.
 
 Begriffe kurz erklärt hilft beim Nachschlagen. Bedienhinweise und Einrichtung kannst du in Info & Hilfe erneut öffnen. Alle Hilfetexte und Beispielgrafiken sind offline verfügbar; externe Links öffnen sich erst nach Antippen.
 

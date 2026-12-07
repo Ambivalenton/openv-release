@@ -1,0 +1,4 @@
+• Settings in eight areas and two groups; "On the go" and "Departures & board" gather scattered options.
+• Search hits jump to the right frame and highlight it.
+• The notification marks approximate times and old live data; "Nearby" stays until "To list".
+• Backups name their app version and refuse unsuitable files before overwriting anything.

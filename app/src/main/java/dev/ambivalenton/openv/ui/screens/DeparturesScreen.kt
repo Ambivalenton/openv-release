@@ -70,6 +70,10 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
     val boardHidden=!settings.layout.shows(PageBlock.DEPARTURES_BOARD)
     // Build 159: while the nearest stop is shown, the list's stops do not rotate underneath.
     val nearestShown=ui.nearestBoard!=null
+    // Build 170: "In der Nähe" stays the board's source until "Zur Liste" – also after leaving and restarting the app.
+    LaunchedEffect(active,ui.ready,settings.board.nearbySource) {
+        if(active && ui.ready && settings.board.nearbySource) vm.restoreNearestBoard()
+    }
     LaunchedEffect(active,ui.ready,settings.board.rotationSeconds,boardHidden,settings.board.selectedStop,stopsSheet,designPicker,nearestShown,lifecycle) {
         if(active && ui.ready && !boardHidden && settings.board.rotationSeconds>0 && !stopsSheet && !designPicker && !nearestShown)
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {

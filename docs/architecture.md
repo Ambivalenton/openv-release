@@ -193,7 +193,7 @@ Drei Schichten, jede begrenzt:
 - **Bestätigung und Alterung:** sichtbar ab zwei verschiedenen Tagen (`LEARNED_CONFIRM_DAYS`); zwei Fehltage in Tafeln, die den Zeitraum abdecken (ohne die letzten 20 Minuten), nehmen eine Abfahrt heraus; nach 42 Tagen ohne Beobachtung unsichtbar, nach 120 Tagen gelöscht; höchstens 20.000 Abfahrten und 400 Verbindungen (`prune`).
 - **Verbindungen:** `rememberJourney` speichert die Fahrt nur mit Sollanteil (`plannedOnly`); ein GPS- oder Kartenpunkt als Start oder Ziel wird durch seine Haltestelle und die Fußweglänge ersetzt (`withoutPositions`, Spalten `origin_reach`/`dest_reach`). `journeys` findet sie für denselben Start (Station oder 300 m; ein Punkt innerhalb des gemerkten Fußwegs ×1,25 + 150 m, höchstens 1,5 km), dieselbe Tagesart und drei Stunden ab der gewünschten Zeit, verschiebt sie per Ortszeit auf das Datum (`shiftedByDays`, sommerzeitfest) und setzt den neuen Ort ein (`atPositions`).
 - **Anzeige:** nur wenn keine Live-Antwort da ist: Tafel und Widget nach dem VRR-Sollfahrplan (`DepartureBoardState.learned`, „Gemerkter Fahrplan“), Suche gemeinsam mit dem Sollfahrplan (`mergePlannedJourneys`, gleiche Fahrt nur einmal) als „Gemerkt aus deinen Suchen · ohne Echtzeit“. Live-Antworten ersetzen sie.
-- **Bedienung:** `LearnedTimetableSettings` unter Dienste & Daten („Fahrpläne merken“, Zähler, Löschen); Ausschalten löscht. „Suchverlauf löschen“ lässt ihn seit Build 169 stehen; nur der Suchverlauf-Dialog unter Suchen kann ihn mit dem Cache leeren.
+- **Bedienung:** `LearnedTimetableSettings` unter Daten & Sicherung („Fahrpläne merken“, Zähler, Löschen); Ausschalten löscht. Seit 1.2.4.8 löschen weder Suchverlauf noch Cache ihn mit, nur sein eigener Knopf.
 
 ## Planermodus (ab 1.2.1.1)
 
@@ -202,6 +202,36 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
 `PlannerRouteEditor` ordnet die Felder in einem eigenen Layout an: Jede Zeile steht an ihrem Platz (`plannerSlots`) plus einer federnden Verschiebung. Beim Festschreiben (`commit`) wird jede Zeile zuerst dort gehalten, wo sie zu sehen ist, und federt dann an den neuen Platz; so springt beim Umsortieren, Umdrehen und Loslassen nichts. Neue Stopps wachsen aus dem Plus (`growth`), entfernte schrumpfen. Gedrückthalten (eigene Geste über dem ruhenden Feld; ein Tippen öffnet es, das Löschkreuz bleibt frei) hebt eine Zeile an, die anderen weichen zu ihren Plätzen in der gedachten Reihenfolge aus (`plannerDropIndex`). TalkBack bietet je Zeile „Nach oben/unten verschieben“ und „Start/Zwischenstopp/Ziel entfernen“. Der Pfeil am rechten Rand dreht die Route um; jede Zeile kreist dabei auf einem Bogen an ihren neuen Platz. „Stopps in Fahrtrichtung ordnen“ (`plannerOptimized`, lokal mit `WaypointOrderOptimizer`) erscheint nur, wenn es eine andere Reihenfolge gibt.
 
 `PlannerRouteMap` zeigt Start, Stopps und Ziel mit eigenen Symbolen (`PlannerSymbols.kt`: Punkt im Ring, nummerierte Punkte, Tropfen mit Fähnchen) in den Rollenfarben `plannerRoleColors()` (Start und Ziel aus festen Grundtönen, mit `harmonizeColor` an die Primärfarbe angelehnt und je hell/dunkel getönt, Stopps in der Zweitfarbe; farblose Designs bleiben grau, die Form unterscheidet). Die Felder tragen dieselben Symbole und Töne. Die Karte baut sich entlang der Reihenfolge auf: Ein Symbol springt auf und sendet einen Ring aus, ein gestrichelter Bogen wächst in 420 ms zum nächsten Ort, der beim Ankommen erscheint; neue Stopps ebenso, entfernte schrumpfen. Alle diese Bewegungen laufen in einem eigenen `rememberCoroutineScope`, nicht im `LaunchedEffect`: Ein Neustart des Effekts lässt kein Symbol halb fertig stehen (früher blieb so eine „riesige“ Nadel in der Luft). Sobald die Route vollständig ist und ruht, fragt `AppViewModel.previewPlannerRoute` einmal die nächste Verbindung ab (`PlannerPreview`, Schlüssel `plannerPreviewKey`, fünf Minuten gültig, nicht im Stromsparmodus); deren echter Weg (`plannerRouteLines`: Fahrzeugweg, sonst Halt zu Halt, nie erfunden) zeichnet sich vom Start zum Ziel ein. Die Ansicht gleitet zur passenden Ausschnitt (`plannerMapCamera`), Kacheln anderer Zoomstufen bleiben bis zum Ersatz skaliert stehen. Im Planermodus behält die Karte mindestens 280 dp Höhe (`searchActionPlacement(minimumMap)`). Ab 1.2.1.2 stehen Zeitwahl und Abfahrt/Ankunft im Planermodus über der Route und bleiben beim Netzplan-Bearbeiten stehen (`rememberSearchEditorMotion(withRow = false)`); der Suchknopf `PlannerSearchButton` schwebt über der ganzen Seite über der Navigationsleiste (die Liste endet darüber) und weicht Tastatur und Netzplan-Bearbeitung. Jede Zeile hat im Feld ein „x“, das nach der Wahl eines Orts und geschlossener Tastatur das Feld entfernt (`plannerRemoved`: der Nachbar wird Start bzw. Ziel; bei nur zwei Zeilen wird geleert); beim Tippen leert es nur den Text.
+
+## Einstellungen in acht Bereichen (ab 1.2.4.8)
+
+Ziel: Jede Einstellung hat genau einen Ort, und eine Seite enthält, was denselben Teil der App verändert. Die Startseite zeigt zwei Gruppen (`SettingsPage.groupKey`), darunter höchstens zwei Ebenen.
+
+| Gruppe | Bereich (`SettingsPage`) | Inhalt |
+|---|---|---|
+| Deine Wege | Favoriten & Netzplan (`FAVORITES`) | Orte, Symbole, Zeitregeln, Netzplan |
+| | Suche & Fußwege (`TRAVEL`) | Verbindungssuche (`SEARCH`: Verkehrsmittel, Präferenzen, Vorlauf), Reihenfolge der Suchtreffer (inline), Fußwege & Navigation (`WALKING`) |
+| | Unterwegs (`JOURNEY`) | Alternativen, schwebende Reisekarte, Fahrplanhinweise (`JourneySettings`) |
+| | Abfahrten & Tafel (`DEPARTURES`) | Umkreis, Quelle der Tafel, Verkehrsmittel und Haltestellenwechsel (`DeparturesSettings`) |
+| Deine App | Design & Darstellung (`DESIGN`) | App-Design, Tafel-Design (nur Aussehen, Verweis auf Abfahrten & Tafel), Übersicht, Schrift, Balkendiagramm, Netzplan, App-Logo, Tag & Nacht, Hintergrund |
+| | Bedienung & Modi (`MODES`) | Modi, App-Baukasten (`BUILDER`), Gesten & Schnellaktion (`MODES_MORE`) |
+| | Daten & Sicherung (`SERVICES`) | Sichern & Übertragen, lokale Daten, Fahrplandaten & Reichweite, Server |
+| | Info & Hilfe (`INFO`) | Anleitungen, Begriffe, Rechtliches |
+
+Begründung:
+- Planermodus und App-Baukasten verändern beide den Aufbau der App und stehen deshalb zusammen.
+- Die Sicherung gehört zu den lokalen Daten, nicht zu den Modi.
+- Die Begleitung während der Fahrt war auf Suche, „Weitere Einstellungen“ und Fußwege verteilt.
+- Die Funktion der Tafel (was sie zeigt) ist von ihrem Aussehen getrennt. So ändern Themes nur das Aussehen, passend zu `BoardSettings.lookOnly()`.
+
+Suchtreffer: `SettingsSearchEntry.anchor` zeigt auf einen `SettingsAnchor(id)`. Die Seite holt den Rahmen einmal ins Bild und umrandet ihn 1,1 s in der Primärfarbe (mit „Bewegung reduzieren“ ohne Ausblenden). Danach ist der Anker verbraucht. `LocalSettingsNavigation` reicht den Navigationszustand dafür durch. Enum-Namen sind nur gespeicherter Navigationszustand; ein unbekannter Name öffnet die Startseite.
+
+Weitere Regeln ab 1.2.4.8:
+- **Löschen:** `clearJourneyCache` betrifft nur Fahrten (Suchcache, Übersicht, gemerkte Abfahrten). Wettervorhersage und gemerkter Fahrplan bleiben. Der gemerkte Fahrplan hat seinen eigenen Knopf.
+- **Baukasten:** `AppLayout.normalized()` blendet `HomeTab.SEARCH` und `PageBlock.SEARCH_ROUTE` immer ein (`HomeTab.hideable`).
+- **Sicherung, Format 2:** `AppBackupDocument` trägt `appVersion` und `appBuild`, die Feldnamen bleiben lesbar. Eine Kopie des App-Speichers (`StoredState` ohne Hülle) wird mit `BackupFormatException` abgelehnt. `favoritePairs` werden nicht mehr gelesen, aber als Feld weiter akzeptiert (`ignoreUnknownKeys = false`). `app/src/test/resources/backup/openv-backup-168.json` ist eine mit 1.2.4.6 erzeugte Referenz.
+- **Reisezeiten:** Benachrichtigung und Bubble markieren die Fokuszeit mit „ca.“, wenn das passende `ProjectedEvent` ungefähr ist (`focusTimeApproximate`). Ist eine Echtzeitantwort älter als `STALE_REALTIME_MILLIS`, nennt die Benachrichtigung den Stand (`staleRealtimeSince`).
+- **Tafelquelle:** `BoardSettings.nearbySource` merkt „In der Nähe“ dauerhaft. Es gibt keinen Schließ-Timer mehr; `NEAREST_BOARD_MILLIS` bestimmt nur, wann beim Aktualisieren die nächstgelegene Haltestelle neu gesucht wird.
 
 ## Altlasten bereinigt (ab 1.2.4.7)
 

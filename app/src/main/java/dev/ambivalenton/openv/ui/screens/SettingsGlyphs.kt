@@ -92,6 +92,8 @@ internal val LocalCurrentAppLogo=staticCompositionLocalOf<dev.ambivalenton.openv
                     SettingsPage.SEARCH_PRIORITY->orderGlyph(ink,t,p)
                     SettingsPage.WALKING->walkGlyph(ink,t,p,footprint)
                     SettingsPage.SERVICES->servicesGlyph(ink,t,p)
+                    SettingsPage.JOURNEY->journeyGlyph(ink,t,p)
+                    SettingsPage.DEPARTURES->boardGlyph(ink,t,p)
                     else->infoGlyph(ink,t,p)
                 }
             }
@@ -319,6 +321,40 @@ private fun DrawScope.servicesGlyph(ink:GlyphInk,t:Float,p:Float) {
             Size(size.width*(.32f+.28f*k),size.height*(.2f+.16f*k)),style=Stroke(line,cap=StrokeCap.Round))
     }
     drawCircle(ink.main,line*a,u(.5f,.22f))
+}
+
+/** Build 170 · a pinned journey card: the ride moves along its line, the floating bubble bobs beside it. */
+private fun DrawScope.journeyGlyph(ink:GlyphInk,t:Float,p:Float) {
+    val a=t.coerceAtMost(1f)
+    val card=Rect(u(.02f,.3f),u(.78f,.92f))
+    drawRoundRect(ink.soft,card.topLeft,Size(card.width*a,card.height),CornerRadius(size.minDimension*.1f))
+    val y=card.center.y+size.height*.06f;val from=card.left+card.width*.16f;val to=card.left+card.width*.84f
+    drawLine(ink.ink.copy(alpha=.35f*a),Offset(from,y),Offset(from+(to-from)*a,y),line,StrokeCap.Round)
+    val ride=window(p,.05f,.85f)*a
+    drawLine(ink.main,Offset(from,y),Offset(from+(to-from)*ride,y),line*1.2f,StrokeCap.Round)
+    drawCircle(ink.main,line*1.4f*a,Offset(from+(to-from)*ride,y));drawCircle(Color.White,line*.55f*a,Offset(from+(to-from)*ride,y))
+    drawLine(ink.ink.copy(alpha=.55f*a),Offset(from,card.top+card.height*.26f),Offset(from+(to-from)*.55f*a,card.top+card.height*.26f),line*.8f,StrokeCap.Round)
+    val bob=wave(p)*size.height*.05f;val c=u(.8f,.2f)+Offset(0f,-bob)
+    val r=size.minDimension*.15f*stagger(t,1,2).coerceIn(0f,1f)
+    drawCircle(ink.second,r,c);drawCircle(Color.White,r*.38f,c)
+}
+
+/** Build 170 · a departure board whose top row turns over to the next departure, row after row in calm turns. */
+private fun DrawScope.boardGlyph(ink:GlyphInk,t:Float,p:Float) {
+    val a=t.coerceAtMost(1f)
+    val board=Rect(u(.0f,.12f),u(1f,.88f))
+    drawRoundRect(ink.ink.copy(alpha=.82f),board.topLeft,Size(board.width,board.height*a),CornerRadius(size.minDimension*.1f))
+    for(i in 0..2) {
+        val shown=stagger(t,i,3).coerceAtMost(1f);if(shown<=0f) continue
+        val y=board.top+board.height*(.24f+.26f*i)
+        // The row flips once per loop, one after another: it folds to a line and opens again.
+        val flip=(window(p,.1f+.22f*i,.2f+.22f*i)-window(p,.2f+.22f*i,.3f+.22f*i)).coerceIn(0f,1f)
+        val h=size.height*.075f*(1f-flip*.85f)
+        val color=if(i==0) ink.second else ink.ground.copy(alpha=.85f)
+        drawRoundRect(color,Offset(board.left+board.width*.1f,y-h),Size(board.width*.16f*shown,h*2),CornerRadius(h))
+        drawRoundRect(ink.ground.copy(alpha=.6f),Offset(board.left+board.width*.32f,y-h*.6f),Size(board.width*.4f*shown,h*1.2f),CornerRadius(h))
+        drawRoundRect(color,Offset(board.left+board.width*.78f,y-h),Size(board.width*.12f*shown,h*2),CornerRadius(h))
+    }
 }
 
 /** An "i" in a ring; its dot hops and a ring of light spreads. */

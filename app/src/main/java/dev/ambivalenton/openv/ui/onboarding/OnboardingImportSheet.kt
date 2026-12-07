@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
             Column(Modifier.padding(end=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 Text(tr("Du hast Öpen-V schon benutzt? Mit deiner Sicherungsdatei holst du Favoriten, Netzplan, Suchverlauf, Einstellungen, Designs und persönliche Themes zurück."),
                     style=MaterialTheme.typography.bodyLarge)
-                Text(tr("Die Datei erstellst du in der bisherigen App unter Einstellungen → Modi & Verhalten → Sichern & Übertragen → Sicherung speichern. Nach dem Wiederherstellen ist die Einrichtung abgeschlossen."),
+                Text(tr("Die Datei erstellst du in der bisherigen App unter Einstellungen → Daten & Sicherung → Sichern & Übertragen → Sicherung speichern (bis Version 1.2.4.7 unter Modi & Verhalten). Nach dem Wiederherstellen ist die Einrichtung abgeschlossen."),
                     style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 importer.error?.let {BackupMessage(it,true)}
                 importer.result?.let {BackupMessage(it,false)}

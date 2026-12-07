@@ -141,9 +141,13 @@ fun SearchScreen(
     // The start is a field of its own above the destination.
     val planner = ui.store.settings.plannerMode
     // Build 136: the search page's blocks ("App-Baukasten"); the planner always keeps its route.
-    val searchBlocks = remember(ui.store.settings.layout, planner) {
+    // Build 170: with the time block hidden, "Andere Zeit" brings it back under start and destination for this visit.
+    var timeOnDemand by rememberSaveable { mutableStateOf(false) }
+    val searchBlocks = remember(ui.store.settings.layout, planner, timeOnDemand) {
         ui.store.settings.layout.visibleBlocks(HomeTab.SEARCH).let { b ->
-            if (planner && PageBlock.SEARCH_ROUTE !in b) listOf(PageBlock.SEARCH_ROUTE) + b else b }
+            if (planner && PageBlock.SEARCH_ROUTE !in b) listOf(PageBlock.SEARCH_ROUTE) + b else b }.let { b ->
+            if (timeOnDemand && PageBlock.SEARCH_TIME !in b) b.flatMap { if (it == PageBlock.SEARCH_ROUTE) listOf(it, PageBlock.SEARCH_TIME) else listOf(it) }
+            else b }
     }
     val showTime = PageBlock.SEARCH_TIME in searchBlocks
     val timeAttached = showTime && searchBlocks.getOrNull(searchBlocks.indexOf(PageBlock.SEARCH_ROUTE) + 1) == PageBlock.SEARCH_TIME
@@ -962,7 +966,19 @@ fun SearchScreen(
         // Build 136: the blocks of the "App-Baukasten" in the person's order; time stays inside the route block
         // while it directly follows it (as it always stood), otherwise it is a block of its own.
         for (block in searchBlocks) when (block) {
-            PageBlock.SEARCH_ROUTE -> routeBlock()
+            PageBlock.SEARCH_ROUTE -> {
+                routeBlock()
+                // Build 170: every layout can still search for another time or an arrival.
+                if (!showTime) item(key = "search-time-on-demand") {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        TextButton({ timeOnDemand = true }, Modifier.heightIn(min = 48.dp).testTag("search-time-on-demand")) {
+                            AppIcon(R.drawable.ic_clock, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(tr("Ab jetzt · Andere Zeit"))
+                        }
+                    }
+                }
+            }
             PageBlock.SEARCH_TIME -> if (!timeAttached) timeBlock()
             PageBlock.SEARCH_FAVORITES -> favoritesBlock()
             PageBlock.SEARCH_SAVED -> savedBlock()
@@ -1057,7 +1073,7 @@ fun SearchScreen(
     clearing?.let { scope ->
         ClearHistoryDialog(scope, history.size, cached.size, recoveries.size,
             onConfirm = { alsoCache, alsoPins ->
-                if (scope == ClearScope.CACHE) vm.clearJourneyCache()
+                if (scope == ClearScope.CACHE) vm.clearCachedJourneys()
                 else { vm.clearHistory(alsoCache); if (alsoPins) onClearRecoverable() }
                 clearing = null
             }, onDismiss = { clearing = null })
@@ -1154,9 +1170,9 @@ enum class ClearScope { HISTORY, CACHE }
         title = { Text(if (scope == ClearScope.CACHE) tr("Zwischengespeicherte Fahrten löschen?") else tr("Suchverlauf löschen?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (scope == ClearScope.CACHE) Text(tr("%1\$s gespeicherte Suchen mit ihren Fahrten werden entfernt. Suchverlauf, Vormerkungen und Reisebegleitungen bleiben.", cacheCount))
+                if (scope == ClearScope.CACHE) Text(tr("%1\$s gespeicherte Suchen mit ihren Fahrten werden entfernt, dazu die gespeicherten Verbindungen von Übersicht und Anzeigetafel. Suchverlauf, gemerkter Fahrplan, Vormerkungen und Reisebegleitungen bleiben.", cacheCount))
                 else {
-                    Text(tr("%1\$s Einträge unter „Häufig gesucht“. Vormerkungen bleiben erhalten.", historyCount))
+                    Text(tr("%1\$s Einträge unter „Häufig gesucht“. Vormerkungen und der gemerkte Fahrplan bleiben erhalten.", historyCount))
                     if (pinCount > 0) Row(Modifier.fillMaxWidth().toggleableRow(alsoPins) { alsoPins = it }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(alsoPins, null)
                         Text(tr("Auch %1\$s beendete Reisebegleitungen entfernen", pinCount))
