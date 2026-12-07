@@ -1,0 +1,3 @@
+• Netzplan: Kurven als gleichmäßige Kreisbögen, Linien ohne Schlenker.
+• Zehn neue Netzplan-Designs aus Deutschland, Auswahl in Gruppen.
+• Zurück-Taste nach Designänderung führt direkt zum geänderten Bereich.

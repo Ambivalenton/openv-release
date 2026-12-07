@@ -336,8 +336,11 @@ fun NetworkPlan(
         val lineWidth = baseLineWidth * look.weight
         /** Vehicles keep about the Öpen-V size, also on very thin or very wide lines. */
         val vehicleWidth = baseLineWidth * look.weight.coerceIn(.85f, 1.25f)
-        /** One path for line, ripple-free drawing and vehicles: octilinear bends or free curves. */
-        fun linePath(points: List<Offset>): Path = if (look.smooth) smoothPath(points) else roundedPath(points, pitch * look.corner)
+        /**
+         * One path for line, ripple-free drawing and vehicles. Build 166: always straight runs with arcs of one radius; the
+         * "free" designs get wide arcs instead of a spline through the corners, which bulged beyond the route.
+         */
+        fun linePath(points: List<Offset>): Path = roundedPath(points, pitch * look.bendRadius)
         val routesPx = routes.mapValues { (_, path) -> path.map(geometry::center) }
         fun radiusOf(id: String) = nodePx * (scales[id] ?: 1f) / 2f
         /** Build 162: the favourite with the rings drawn around it (nearby mark, overview pin) – what chips and names keep clear of. */

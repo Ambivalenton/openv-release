@@ -59,19 +59,40 @@ fun smoothPath(points: List<Offset>): Path = Path().apply {
     }
 }
 
-/** Octilinear corner path with rounded bends, like a metro map. */
+/**
+ * Octilinear corner path with rounded bends, like a metro map. Build 166: every bend is a circular arc of the same
+ * [radius] (cubic Bézier), whatever its angle. Before, [radius] was the distance cut from both legs, so a 45° bend got
+ * an arc 2.4 times as wide as a right angle and lines swayed next to the stations. An arc never takes more than half
+ * a leg, so the straight runs between two bends stay straight.
+ */
 fun roundedPath(points: List<Offset>, radius: Float): Path = Path().apply {
     if (points.isEmpty()) return@apply
     moveTo(points[0].x, points[0].y)
     for (i in 1 until points.lastIndex) {
-        val p = points[i]; val a = points[i - 1]; val b = points[i + 1]
-        val da = (a - p).getDistance(); val db = (b - p).getDistance()
-        val r = min(radius, min(da, db) / 2f)
-        if (r <= 0f || da == 0f || db == 0f) { lineTo(p.x, p.y); continue }
-        val s = p + (a - p) * (r / da); val e = p + (b - p) * (r / db)
-        lineTo(s.x, s.y); quadraticTo(p.x, p.y, e.x, e.y)
+        val bend = cornerArc(points[i - 1], points[i], points[i + 1], radius)
+        if (bend == null) { lineTo(points[i].x, points[i].y); continue }
+        lineTo(bend.start.x, bend.start.y)
+        cubicTo(bend.control1.x, bend.control1.y, bend.control2.x, bend.control2.y, bend.end.x, bend.end.y)
     }
-    lineTo(points.last().x, points.last().y)
+    if (points.size > 1) lineTo(points.last().x, points.last().y)
+}
+
+/** One rounded bend: where the arc leaves the first leg, its two Bézier handles and where it joins the second leg. */
+internal data class CornerArc(val start: Offset, val control1: Offset, val control2: Offset, val end: Offset, val radius: Float)
+
+/** The arc of [radius] at the corner [p] between [a] and [b], or null for a sharp or straight corner. */
+internal fun cornerArc(a: Offset, p: Offset, b: Offset, radius: Float): CornerArc? {
+    val da = (p - a).getDistance(); val db = (b - p).getDistance()
+    if (radius <= 0f || da == 0f || db == 0f) return null
+    val u = (p - a) / da; val v = (b - p) / db
+    val turn = kotlin.math.acos((u.x * v.x + u.y * v.y).coerceIn(-1f, 1f))
+    if (turn < 1e-3f) return null
+    val half = kotlin.math.tan(turn / 2f)
+    val cut = min(radius * half, min(da, db) / 2f)
+    val r = cut / half
+    val handle = 4f / 3f * kotlin.math.tan(turn / 4f) * r
+    val s = p - u * cut; val e = p + v * cut
+    return CornerArc(s, s + u * handle, e - v * handle, e, r)
 }
 
 /**

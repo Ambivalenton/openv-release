@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.4.4] (166) · 2026-12-07
+
+- Netzplan-Linien ohne Schlenker: Jede Kurve ist jetzt ein echter Kreisbogen mit demselben Radius, ob 45° oder 90°. Bisher schnitt die App an jedem Knick gleich viel von beiden Strecken ab. Dadurch wurden 45°-Knicke gut doppelt so weit ausgerundet wie rechte Winkel, und die Linien schwangen neben den Stationen aus. Moskau und Lissabon zeichnen statt einer Kurve durch alle Knickpunkte gerade Strecken mit weiten Bögen. Die Linien beulten vorher über ihren Weg hinaus aus. Fahrzeuge folgen denselben Bögen.
+- Zehn neue Netzplan-Designs aus Deutschland in einer eigenen Gruppe: Hamburg, München, Frankfurt, Köln, Stuttgart, Rhein-Ruhr, Hannover, Nürnberg, Leipzig und Karlsruhe. Sie lehnen sich an die bekannten Netzpläne dieser Städte an, mit Linienfarben, Linienstärke, Kurven und Stationsform. Namen und Zeichen der Verkehrsunternehmen tragen sie nicht. Die Farben sind gerundete Annäherungen, keine amtlichen Werte. Die Auswahl steht jetzt in Gruppen mit Überschrift: „Weltstädte“, „Besondere Netzpläne“ und „Deutschland“.
+- Zurück-Taste nach einer Designänderung: Wer in „Design & Darstellung“ wirklich etwas geändert hat, landet mit der System-Zurück-Taste direkt im betroffenen Bereich. Die Anzeigetafel führt zu „Abfahrten“, der Netzplan zu „Suchen“ und das Übersicht-Design zur „Übersicht“. Das Balkendiagramm führt zu den Suchtreffern, falls welche da sind, sonst zu „Suchen“. App-Design, Farben und Schrift führen zur ersten Seite der App. Auch ein offenes Design-Fenster springt so direkt dorthin. Ohne Änderung, oder wenn eine Änderung zurückgenommen wurde, geht Zurück wie bisher eine Ebene nach oben.
+
 ## [1.2.4.3] (165) · 2026-12-06
 
 - Übersicht mit Netzplan lädt nicht mehr bei jedem Start und Tab-Wechsel neu: Steht man an einem Favoriten des Netzplans, heißen die Zeilen „Start>Ziel“ (etwa Hbf>Zuhause). Beim Wiederherstellen und Weiterzeigen suchte die App sie aber unter dem Namen eines einzelnen Favoriten, fand nichts und leerte die Übersicht, bis der Standort neu gemessen war. Solche Zeilen bleiben jetzt stehen, und der gespeicherte Stand kommt beim Start sofort wieder.

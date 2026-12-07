@@ -776,6 +776,23 @@ private fun OpenVNavigation(
             withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
         vm.clearScheduleNotice()
     }
+    // Build 166: after a real change in "Design & Darstellung" the system back key opens the part of the app that changed.
+    val designBack = remember { dev.ambivalenton.openv.ui.screens.DesignBackState() }
+    val onDesignPage = route == "settings" && settingsNavigation.page.isDesign
+    LaunchedEffect(onDesignPage, ui.store.settings) { designBack.observe(ui.store.settings, onDesignPage) }
+    designBack.onJump = { area ->
+        overlays.dismissForTab()
+        settingsNavigation.reset()
+        when (area) {
+            dev.ambivalenton.openv.ui.screens.DesignArea.APP -> openHome(currentHomeTabs.firstOrNull() ?: HomeTab.SEARCH)
+            dev.ambivalenton.openv.ui.screens.DesignArea.BOARD -> openHome(HomeTab.DEPARTURES)
+            dev.ambivalenton.openv.ui.screens.DesignArea.NETWORK -> openHome(HomeTab.SEARCH)
+            dev.ambivalenton.openv.ui.screens.DesignArea.OVERVIEW -> openHome(HomeTab.OVERVIEW)
+            dev.ambivalenton.openv.ui.screens.DesignArea.TIMELINE ->
+                if (ui.query != null && !ui.trips.value.isNullOrEmpty()) nav.navigate("results") { popUpTo("search"); launchSingleTop = true }
+                else openHome(HomeTab.SEARCH)
+        }
+    }
     LaunchedEffect(lifecycle, needsIntroduction, isPinned, route, settingsNavigation.page) {
         val designPreview=route=="settings" && settingsNavigation.page==dev.ambivalenton.openv.ui.screens.SettingsPage.SENTENCES
         if (needsIntroduction || (isPinned && !designPreview) || (route != "overview" && !designPreview)) {
@@ -863,7 +880,8 @@ private fun OpenVNavigation(
                 }
             }
     }
-    CompositionLocalProvider(LocalAppOverlay provides overlays, LocalJourneyNotices provides noticeActions) {
+    CompositionLocalProvider(LocalAppOverlay provides overlays, LocalJourneyNotices provides noticeActions,
+        dev.ambivalenton.openv.ui.screens.LocalDesignBack provides designBack) {
     // Build 101: after the setup is finished it stays a moment longer and fades out over the app.
     var introductionShown by remember { mutableStateOf(false) }
     LaunchedEffect(needsIntroduction) { if (needsIntroduction) introductionShown = true }

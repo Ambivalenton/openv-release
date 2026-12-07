@@ -79,9 +79,9 @@ internal data class NetworkPlanLook(
     val palette: List<Long>?,
     /** Line weight relative to the Öpen-V line. */
     val weight: Float,
-    /** Corner radius in grid fields (0 = sharp corner). */
+    /** Radius of every bend in grid fields (0 = sharp corner); the same for 45° and 90° bends. */
     val corner: Float,
-    /** Free-flowing curves through the corners instead of octilinear bends. */
+    /** Wide sweeping bends (Moscow, Lisbon): the lines stay straight between them. */
     val smooth: Boolean = false,
     val casing: LineCasing = LineCasing.NONE,
     val sheen: Boolean = false,
@@ -101,7 +101,10 @@ internal data class NetworkPlanLook(
     val motif: Boolean = false,
     /** Build 110 · material of sheet and stations (App-Theme design only). */
     val finish: PlanFinish = PlanFinish.PLAIN,
-)
+) {
+    /** The bend radius drawn, in grid fields: sweeping designs bend over more than a field. */
+    val bendRadius: Float get() = if (smooth) maxOf(corner, 1.25f) else corner
+}
 
 /* Line colours as published by the operators (rounded to sRGB); order = assignment order. */
 private val londonColors = listOf(0xFFDC241F, 0xFF0019A8, 0xFF007D32, 0xFFFFD329, 0xFF000000, 0xFF0098D4, 0xFFB36305,
@@ -145,6 +148,18 @@ private val istanbulColors = listOf(0xFFE32D30, 0xFF009B48, 0xFF00A8E1, 0xFFF29F
 private val budapestColors = listOf(0xFFFFD800, 0xFFE41F18, 0xFF005CA5, 0xFF4CA22F, 0xFF821066, 0xFF884200, 0xFFEE7203, 0xFFE50D6E)
 private val osakaColors = listOf(0xFFE5171F, 0xFF522886, 0xFF0078BA, 0xFF019A66, 0xFFE44D93, 0xFF814721, 0xFFA9CC51,
     0xFFEE7B1A, 0xFF00B2E5)
+
+/* Build 166 · German maps: tones close to the public network maps of each city (rounded, not exact operator values). */
+private val hamburgColors = listOf(0xFF0067B4, 0xFFE2001A, 0xFFFFDD00, 0xFF009AA3, 0xFF31A936, 0xFF622A81, 0xFFB61F4B, 0xFF009FE3)
+private val munichColors = listOf(0xFF16C0E9, 0xFF71BF44, 0xFF7B107F, 0xFFEE1C25, 0xFF008A51, 0xFF963833, 0xFFED6720, 0xFF0065AE, 0xFF333333)
+private val frankfurtColors = listOf(0xFF0080C8, 0xFFEE1C25, 0xFF00A099, 0xFFFFD500, 0xFF8B5E3C, 0xFFF39200, 0xFF1E5631, 0xFF8CC63F, 0xFF8E3D8F)
+private val cologneColors = listOf(0xFFE30613, 0xFFE95CA1, 0xFF9A82B9, 0xFFF39200, 0xFF7CBA5A, 0xFF8D6E4B, 0xFF00A0D2, 0xFF0068B4)
+private val stuttgartColors = listOf(0xFF5CB035, 0xFFE4002B, 0xFFF39200, 0xFF0069B4, 0xFF00A6DD, 0xFF8C5D2E, 0xFF8F9B26, 0xFFFFD500)
+private val rhineRuhrColors = listOf(0xFF46A23A, 0xFF2A6EB7, 0xFFF2B600, 0xFFE5007D, 0xFF8B4F9E, 0xFFE2001A, 0xFF00A1DE, 0xFF8C6239, 0xFFF07D00)
+private val hanoverColors = listOf(0xFF0069B4, 0xFFE30613, 0xFFF8B800, 0xFF4BA34D, 0xFF7D4F9D, 0xFFF39200, 0xFFE4007C, 0xFF8C5A2B)
+private val nurembergColors = listOf(0xFF1E5AA8, 0xFFE30613, 0xFF36A9A5, 0xFFC9002F, 0xFF6AB023, 0xFFF39200, 0xFF0F4C8A, 0xFF8A64A7)
+private val leipzigColors = listOf(0xFF00A5E3, 0xFF009640, 0xFFE2001A, 0xFF97BF0D, 0xFFFFCC00, 0xFFF39200, 0xFF8E3A8C, 0xFF00508C)
+private val karlsruheColors = listOf(0xFF00A76C, 0xFFA068AA, 0xFFFFDD00, 0xFF9F184C, 0xFFF29AB2, 0xFF282268, 0xFFED1C24, 0xFF0071BC, 0xFF947139, 0xFF00C0F3)
 
 /** The look as drawn: the App-Theme design is derived from the active theme, all others are fixed. */
 internal fun NetworkPlanDesign.lookFor(theme: AppTheme?): NetworkPlanLook =
@@ -260,6 +275,16 @@ internal val NetworkPlanDesign.look: NetworkPlanLook get() = when (this) {
     NetworkPlanDesign.BUDAPEST -> NetworkPlanLook(0xFFFFFFFF, budapestColors, 1.25f, .1f, butt = true, station = StationMark.INK,
         stationShape = StationShape.CIRCLE, ink = 0xFF111111)
     NetworkPlanDesign.OSAKA -> NetworkPlanLook(0xFFFFFFFF, osakaColors, 1.2f, .25f, line = LineStyle.RAIL)
+    NetworkPlanDesign.HAMBURG -> NetworkPlanLook(0xFFFFFFFF, hamburgColors, 1.1f, .35f, casing = LineCasing.PAPER, stationShape = StationShape.CIRCLE)
+    NetworkPlanDesign.MUNICH -> NetworkPlanLook(0xFFFFFFFF, munichColors, .9f, .15f, ink = 0xFF1A1A1A)
+    NetworkPlanDesign.FRANKFURT -> NetworkPlanLook(0xFFFFFFFF, frankfurtColors, 1.05f, .45f, station = StationMark.ACCENT_RING, stationShape = StationShape.CIRCLE)
+    NetworkPlanDesign.COLOGNE -> NetworkPlanLook(0xFFFFFFFF, cologneColors, 1.35f, .3f, casing = LineCasing.PAPER, station = StationMark.INK, stationShape = StationShape.CIRCLE, ink = 0xFF1A1A1A)
+    NetworkPlanDesign.STUTTGART -> NetworkPlanLook(0xFFFFFFFF, stuttgartColors, 1.25f, .6f, stationShape = StationShape.CIRCLE)
+    NetworkPlanDesign.RHINE_RUHR -> NetworkPlanLook(0xFFFFFFFF, rhineRuhrColors, .8f, .2f, stationShape = StationShape.SQUARE, grid = true)
+    NetworkPlanDesign.HANOVER -> NetworkPlanLook(0xFFFFFFFF, hanoverColors, 1.35f, .2f, butt = true, stationShape = StationShape.SQUARE, ink = 0xFF111111)
+    NetworkPlanDesign.NUREMBERG -> NetworkPlanLook(0xFFFFFFFF, nurembergColors, 1.2f, .3f, casing = LineCasing.PAPER, station = StationMark.ACCENT_RING, stationShape = StationShape.CIRCLE)
+    NetworkPlanDesign.LEIPZIG -> NetworkPlanLook(0xFFFFFFFF, leipzigColors, 1.3f, .55f, line = LineStyle.HOLLOW, stationShape = StationShape.TILE)
+    NetworkPlanDesign.KARLSRUHE -> NetworkPlanLook(0xFFFFFFFF, karlsruheColors, .75f, .35f, station = StationMark.RING, stationShape = StationShape.CIRCLE)
 }
 
 /**

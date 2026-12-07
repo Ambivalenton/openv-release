@@ -63,6 +63,9 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
     var vibecoded by rememberSaveable {mutableStateOf(false)}
     var legalDocument by rememberSaveable {mutableStateOf<String?>(null)}
     BackHandler(page!=SettingsPage.ROOT) {navigation.back()}
+    // Build 166: a real design change sends back straight to the part of the app that changed (registered last, so first).
+    val designBack=LocalDesignBack.current
+    BackHandler(designBack?.target!=null) {if(designBack?.consume()!=true) navigation.back()}
     CompositionLocalProvider(LocalCurrentAppLogo provides currentLogo) {
     Column(Modifier.fillMaxSize()) {
         if(renderHeader) SettingsAppBar(navigation,{},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,

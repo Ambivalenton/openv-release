@@ -123,7 +123,9 @@ private class DirectSheetWindow {
             }
             DisposableEffect(motion) {onDispose {motion.dispose()}}
             val dismiss:()->Unit={motion.close(scope,complete)}
-            BackHandler(gesturesEnabled) {dismiss()}
+            // Build 166: over the design pages, back after a real change also opens the part of the app that changed.
+            val designBack=dev.ambivalenton.openv.ui.screens.LocalDesignBack.current
+            BackHandler(gesturesEnabled) {dismiss();designBack?.consume()}
             Box(Modifier.fillMaxSize().journeySheetWindowGestures(motion,gesturesEnabled && !motion.closing,
                 sheetTop,with(density) {headerHeight.toPx()},scrollTarget,complete)) {
                 Box(Modifier.fillMaxSize().graphicsLayer {alpha=(1f-motion.offset/motion.height).coerceIn(0f,1f)}

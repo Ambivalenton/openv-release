@@ -196,19 +196,28 @@ internal fun vehicleSpeedName(speed: Float?): String = when {
         item(key = "network-design-heading") {
             FittedText(tr("Netzplan-Design"), Modifier.padding(top = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         }
-        items(NetworkPlanDesign.entries, key = { it.name }) { design ->
-            val selected = settings.networkPlanDesign == design
-            Surface(Modifier.fillMaxWidth().testTag("network-design-${design.name}")
-                .selectable(selected, role = Role.RadioButton, onClick = { update { it.copy(networkPlanDesign = design) } }),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FittedText(design.title, style = MaterialTheme.typography.titleMedium)
-                    // Only the chosen design moves its vehicles: the slider above shows its effect there.
-                    CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalAppSettings provides shown) {
-                        NetworkPlanDesignPreview(design, shown.networkVehicles, animate = selected)
+        // Build 166: the designs in their groups (own, world cities, unusual maps, Germany), each with a heading.
+        NetworkPlanDesign.entries.groupBy { it.group }.forEach { (group, designs) ->
+            group.title?.let { title ->
+                item(key = "network-design-group-${group.name}") {
+                    FittedText(title, Modifier.padding(top = 10.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            items(designs, key = { it.name }) { design ->
+                val selected = settings.networkPlanDesign == design
+                Surface(Modifier.fillMaxWidth().testTag("network-design-${design.name}")
+                    .selectable(selected, role = Role.RadioButton, onClick = { update { it.copy(networkPlanDesign = design) } }),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FittedText(design.title, style = MaterialTheme.typography.titleMedium)
+                        // Only the chosen design moves its vehicles: the slider above shows its effect there.
+                        CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalAppSettings provides shown) {
+                            NetworkPlanDesignPreview(design, shown.networkVehicles, animate = selected)
+                        }
+                        Text(design.description, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(design.description, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

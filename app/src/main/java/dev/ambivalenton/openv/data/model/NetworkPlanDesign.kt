@@ -39,8 +39,33 @@ enum class NetworkPlanDesign(internal val titleKey: String, internal val descrip
     DUBAI("Dubai", "Leuchtröhren auf nachtblauem Blatt, auch im hellen Modus"),
     ISTANBUL("Istanbul", "Viele Farben zwischen zwei Kontinenten, Rauten als Stationen"),
     BUDAPEST("Budapest", "Gerade Enden, kräftige Grundfarben und schwarze Stationspunkte"),
-    OSAKA("Osaka", "Bahnsignatur: farbige Linien mit hellen Schwellen wie auf japanischen Bahnkarten");
+    OSAKA("Osaka", "Bahnsignatur: farbige Linien mit hellen Schwellen wie auf japanischen Bahnkarten"),
+    // Build 166 · well-known German network maps; city names only, no operator names or logos.
+    HAMBURG("Hamburg", "Schnellbahnplan mit klaren 45°-Linien, weißen Kanten und runden Umsteigestationen"),
+    MUNICH("München", "Knappe Ecken, schlanke Linien und das Farbspektrum des Münchner Schnellbahnnetzes"),
+    FRANKFURT("Frankfurt", "Weich gerundete S-Bahn-Linien und weiße Stationen mit farbigem Ring"),
+    COLOGNE("Köln", "Kräftige Stadtbahnbänder in Rot, Rosa, Flieder und Orange mit weißem Rand"),
+    STUTTGART("Stuttgart", "Der S-Bahn-Stern: breite Linien, große Bögen und weiße Ringstationen"),
+    RHINE_RUHR("Rhein-Ruhr", "Dichtes Netz vieler Städte: feine S-Bahn-Linien, kantige Stationen und Sachlichkeit"),
+    HANOVER("Hannover", "Stadtbahnstrecken in Blau, Rot, Gelb und Grün, gerade Enden und eckige Stationen"),
+    NUREMBERG("Nürnberg", "U-Bahn in Blau, Rot und Türkis zwischen S-Bahn-Farben, weiße Kanten und Ringstationen"),
+    LEIPZIG("Leipzig", "S-Bahn durch den City-Tunnel: hohle Linien mit hellem Kern und abgerundete Stationskacheln"),
+    KARLSRUHE("Karlsruhe", "Stadtbahn bis ins Umland: viele feine bunte Linien, die sich in der Stadt bündeln");
+
+    /** The group the design picker lists it under. */
+    val group: NetworkPlanGroup get() = when {
+        ordinal <= OPENV.ordinal -> NetworkPlanGroup.OWN
+        ordinal <= SINGAPORE.ordinal -> NetworkPlanGroup.CLASSIC
+        ordinal <= OSAKA.ordinal -> NetworkPlanGroup.UNUSUAL
+        else -> NetworkPlanGroup.GERMANY
+    }
 
     val title: String get() = tr(titleKey)
     val description: String get() = tr(descriptionKey)
+}
+
+/** Build 166 · headings of the design picker; the own designs stand on top without one. */
+enum class NetworkPlanGroup(internal val titleKey: String?) {
+    OWN(null), CLASSIC("Weltstädte"), UNUSUAL("Besondere Netzpläne"), GERMANY("Deutschland");
+    val title: String? get() = titleKey?.let { tr(it) }
 }
