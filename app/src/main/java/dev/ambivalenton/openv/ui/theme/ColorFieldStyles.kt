@@ -320,13 +320,15 @@ private class FieldMixer(spots: List<WallpaperDot>, softness: Float, private val
                 }
             }
             FieldTexture.GRAPH -> {
-                // Graph paper: fine lines every quarter field, a stronger one every field.
+                // Graph paper: fine lines every quarter field, a stronger one every field. The lines are about two pixels of
+                // the field wide (thinner ones would vanish between its pixels) and the grid sits where the seed puts it.
                 mix(x, y, out)
-                fun lineAt(v: Float, pitch: Float, width: Float): Float { val t = fract(v / pitch); return 1f - smoothstep(width * .4f, width, minOf(t, 1f - t) * pitch) }
-                val fine = maxOf(lineAt(x, .25f, .022f), lineAt(y, .25f, .022f))
-                val bold = maxOf(lineAt(x, 1f, .04f), lineAt(y, 1f, .04f))
+                fun lineAt(v: Float, pitch: Float, width: Float): Float { val t = fract(v / pitch); return 1f - smoothstep(width * .45f, width, minOf(t, 1f - t) * pitch) }
+                val gx = x + hash(style.seed, 5, 1) * .25f; val gy = y + hash(7, style.seed, 2) * .25f
+                val fine = maxOf(lineAt(gx, .25f, .045f), lineAt(gy, .25f, .045f))
+                val bold = maxOf(lineAt(gx, 1f, .07f), lineAt(gy, 1f, .07f))
                 val ink = if (out[0] > .6f) -1f else 1f
-                out[0] = (out[0] + ink * (.06f * fine + .1f * bold)).coerceIn(0f, 1f)
+                out[0] = (out[0] + ink * maxOf(.07f * fine, .13f * bold)).coerceIn(0f, 1f)
             }
             FieldTexture.SCALES -> {
                 // Scales of waves (seigaiha): rows of half-overlapping circles, each with three rings, lit at its crown.
