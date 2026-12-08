@@ -61,6 +61,25 @@ fun boardChoiceSignature(state: StoredState, now: Long = System.currentTimeMilli
 internal fun boardPosition(state: StoredState, now: Long): Location? =
     state.routingPosition(now) ?: state.routingPresence(now)?.location?.takeIf { it.hasCoordinates }
 
+/**
+ * Build 174 · "Nur erreichbare Abfahrten" (off by default): the earliest departure time at [stop] the person can still
+ * reach on foot from a current position (at most 15 minutes old), or null – setting off, walking times ignored, no
+ * current position, or within the 200-metre station tolerance, where an inaccurate fix must not hide anything. Without
+ * this setting the board shows every departure; the position never removes a row.
+ */
+fun boardReachableFrom(state: StoredState, stop: Location?, now: Long): Long? {
+    val settings = state.settings
+    if (!settings.board.reachableOnly || settings.ignoreWalking || stop == null || !stop.hasCoordinates) return null
+    val here = state.routingPresence(now)?.takeIf { now - it.capturedAt in 0..BOARD_REACH_FIX_MILLIS }?.location
+        ?.takeIf { it.hasCoordinates } ?: return null
+    val meters = distanceMeters(here, stop) ?: return null
+    if (meters <= BOARD_REACH_TOLERANCE_METERS) return null
+    return now + kotlin.math.ceil(meters / settings.walkingSpeed.metersPerSecond * 1000).toLong()
+}
+
+internal const val BOARD_REACH_FIX_MILLIS = 15 * 60_000L
+internal const val BOARD_REACH_TOLERANCE_METERS = 200.0
+
 internal fun nearestBoardStop(origin: Location, stops: List<Location>): Location? =
     stops
         .filter { it.kind == LocationKind.STOP && it.hasCoordinates && !it.id.isNullOrBlank() }

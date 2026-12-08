@@ -1,0 +1,6 @@
+• One wave across the app: calmer loading wave with a shadow, imprinted in the top bar.
+• A still reddish wave replaces the red crosses; tap it to retry.
+• Headings centred on a wave that the word cuts out.
+• Walks drawn as a wave; footprints remain available via a switch.
+• Board: no missing departures of the current minute; optionally only reachable departures.
+• Search result order on its own page.

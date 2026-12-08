@@ -645,8 +645,10 @@ private fun DrawScope.drawRailMark(mark: RailMark, color: Color, at: Offset, sca
                 clipRect(bottom = limit - top) { this@drawWithContent.drawContent() }
             }
         }) {
-        WalkingFootprintTrack(color, Modifier.fillMaxSize().testTag("route-walk-footprints-$segmentId"),
+        // Build 174: without footprints the walk is the app's wave.
+        if (settings.footprints.shown) WalkingFootprintTrack(color, Modifier.fillMaxSize().testTag("route-walk-footprints-$segmentId"),
             trackKey = "detail:$segmentId:${link.from}", glyphScale = settings.footprints.normalized().barScale, straight = true)
+        else WalkWave(color, Modifier.fillMaxSize().testTag("route-walk-wave-$segmentId"))
     }
 }
 

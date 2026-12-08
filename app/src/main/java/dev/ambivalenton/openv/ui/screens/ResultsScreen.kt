@@ -136,7 +136,10 @@ fun ResultsScreen(
     // Build 173: one loading wave for the band; while it shows, the chart below gives way and springs back after it.
     val bandLoading = ui.trips.loading || ui.historyLoading || ui.pastLoading || ui.futureLoading
     val bandRetry = pagingRetry(ui)
-    val waveMotion = dev.ambivalenton.openv.ui.components.rememberLoadingWaveMotion(bandLoading, ui.trips.error != null || bandRetry != null)
+    // Build 174: earlier or later connections that could not be loaded keep a still, reddish wave in the band (tap: retry).
+    val bandStanding = bandRetry != null && !bandLoading
+    val waveMotion = dev.ambivalenton.openv.ui.components.rememberLoadingWaveMotion(bandLoading, ui.trips.error != null || bandRetry != null, bandStanding)
+    val waveImprint = dev.ambivalenton.openv.ui.components.LocalWaveImprint.current
     val followWave = Modifier.followsLoadingWave(waveMotion)
     val window = ui.journeyWindow
     var areaTop by remember { mutableFloatStateOf(0f) }
@@ -180,11 +183,22 @@ fun ResultsScreen(
                 // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
                 Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else 22.dp),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
-                    LoadingWave(waveMotion, if (waveMotion.visible) Modifier.testTag("results-loading") else Modifier)
-                    if (retry != null && !bandLoading && !waveMotion.visible) PagingErrorRail(retry) {
-                        if (retry.past) onHistoricalConnections()
-                        if (retry.future) onFutureConnections()
-                    }
+                    LoadingWave(waveMotion,
+                        when {
+                            bandStanding -> Modifier.testTag("results-paging-error")
+                            waveMotion.visible -> Modifier.testTag("results-loading")
+                            else -> Modifier
+                        },
+                        onRetry = retry?.let { r -> {
+                            if (r.past) onHistoricalConnections()
+                            if (r.future) onFutureConnections()
+                        } },
+                        troubleDescription = when {
+                            retry == null || retry.past && retry.future -> tr("Weitere Verbindungen nicht geladen")
+                            retry.past -> tr("Frühere Verbindungen nicht geladen")
+                            else -> tr("Spätere Verbindungen nicht geladen")
+                        },
+                        imprint = waveImprint)
                 }
             }
             ui.trips.error?.let { error ->
@@ -380,41 +394,6 @@ internal fun pagingRetry(ui: AppUiState): PagingRetry? {
     return retry.takeIf { it.past || it.future }
 }
 
-/** Replaces the loading wave in the same band and keeps retry available by tap and by TalkBack. */
-@Composable
-private fun PagingErrorRail(retry: PagingRetry, onRetry: () -> Unit) {
-    val quiet = LocalAppSettings.current.reduceMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()
-    val ink = MaterialTheme.colorScheme.error
-    val opened = remember { Animatable(if (quiet) 1f else 0f) }
-    LaunchedEffect(quiet) {
-        if (quiet) opened.snapTo(1f)
-        else opened.animateTo(1f, tween(GRID_MARK_ENTRY_MILLIS))
-    }
-    val pulse = if (quiet) null else rememberInfiniteTransition(label = "paging-error").animateFloat(
-        initialValue = .7f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(GRID_MARK_ENTRY_MILLIS), RepeatMode.Reverse),
-        label = "paging-cross-pulse",
-    )
-    val description = when {
-        retry.past && retry.future -> tr("Weitere Verbindungen nicht geladen")
-        retry.past -> tr("Frühere Verbindungen nicht geladen")
-        else -> tr("Spätere Verbindungen nicht geladen")
-    }
-    Canvas(Modifier.fillMaxWidth().height(22.dp)
-        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = tr("Erneut versuchen"), onClick = onRetry)
-        .semantics { contentDescription = description; liveRegion = LiveRegionMode.Polite }
-        .testTag("results-paging-error")) {
-        val spacing = 8.dp.toPx()
-        val count = (((size.width * .6f - 2.dp.toPx()).coerceAtLeast(0f) / spacing).toInt() + 1).coerceAtLeast(2)
-        val left = (size.width - (count - 1) * spacing) / 2f
-        val progress = opened.value * (pulse?.value ?: 1f)
-        repeat(count) { index ->
-            val x = left + index * spacing
-            drawGrowingGridMark(Offset(x, size.height / 2f), ink, 2.3.dp.toPx(), progress, diagonal = true)
-        }
-    }
-}
 
 /**
  * The text above the comparison chart. Collapsed: the destination (a favourite's name) in

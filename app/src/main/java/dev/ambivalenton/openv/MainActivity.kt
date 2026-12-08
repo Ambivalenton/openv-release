@@ -4,6 +4,7 @@
 
 package dev.ambivalenton.openv
 
+import dev.ambivalenton.openv.ui.components.waveImprintedSurface
 import dev.ambivalenton.openv.ui.hints.gestureHint
 
 import kotlinx.coroutines.flow.collectLatest
@@ -1050,7 +1051,9 @@ private fun OpenVNavigation(
     val frost=dev.ambivalenton.openv.ui.theme.rememberFrostSource(frostDrift)
     val frostChrome=frost.supported && frostTheme?.frostedChrome==true &&
         frostVisuals.readability.contrast!=dev.ambivalenton.openv.data.model.AppContrast.HIGH
+    val waveImprint=remember { dev.ambivalenton.openv.ui.components.WaveImprint() }
     CompositionLocalProvider(LocalNavigationClearance provides clearance,
+        dev.ambivalenton.openv.ui.components.LocalWaveImprint provides waveImprint,
         dev.ambivalenton.openv.ui.components.LocalLiquidStage provides liquidStage,
         dev.ambivalenton.openv.ui.theme.LocalFrostSource provides frost) {
     Box(Modifier.fillMaxSize().appThemeBackground().imePadding().testTag("floating-navigation-root")) {
@@ -1068,9 +1071,13 @@ private fun OpenVNavigation(
         topBar = {
             if(route=="settings") SettingsAppBar(settingsNavigation,{nav.popBackStack()},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
                 settings=ui.store.settings.withSessionTheme(dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle().value),
-                onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings) else TopAppBar(
-                modifier=Modifier.appSystemHeader(),
-                colors=appTopBarColors(),
+                onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings) else {
+                // Build 174: on the connections page the bar takes the imprint of the loading wave below it.
+                val barSurface=dev.ambivalenton.openv.ui.theme.appTopBarSurface()
+                val imprinted=route=="results" && barSurface.alpha>0f
+                TopAppBar(
+                modifier=(if(imprinted) Modifier.waveImprintedSurface(waveImprint,barSurface) else Modifier).appSystemHeader(),
+                colors=appTopBarColors(surfaceDrawn=imprinted),
                 title = {
                     Column(Modifier.onGloballyPositioned {titleBottom=it.boundsInRoot().bottom}) {
                     FittedText(
@@ -1110,6 +1117,7 @@ private fun OpenVNavigation(
                             Modifier.gestureHint(dev.ambivalenton.openv.data.model.GestureHintKeys.SETTINGS, dev.ambivalenton.openv.ui.hints.HintKind.PULSE, 2600L))
                 },
             )
+            }
         },
     ) { padding ->
         val titleGap=with(LocalDensity.current) {

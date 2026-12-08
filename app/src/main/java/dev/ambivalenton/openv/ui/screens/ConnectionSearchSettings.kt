@@ -149,6 +149,12 @@ fun productRestrictionLine(products: Set<LineType>): String? {
                 tr("Die Tafel zeigt die Haltestelle in deiner Nähe statt deiner Liste, bis du unter Abfahrten „Zur Liste“ tippst."),
                 settings.board.nearbySource, onNearbySource)
         }
+        // Build 174: the board shows every departure; hiding the ones out of reach on foot is a choice, off by default.
+        SettingsFrame(tr("Erreichbarkeit"), "settings-board-reachable") {
+            ToggleRow(tr("Nur erreichbare Abfahrten"),
+                tr("Blendet Abfahrten aus, die du zu Fuß von deinem Standort nicht mehr rechtzeitig erreichst. Ohne aktuellen Standort und im Umkreis von 200 m zeigt die Tafel alle Abfahrten."),
+                settings.board.reachableOnly) { on -> update { it.copy(board = it.board.copy(reachableOnly = on)) } }
+        }
         SettingsAnchor("board-options") { BoardOptionsFrame(state, update) }
     }
 }

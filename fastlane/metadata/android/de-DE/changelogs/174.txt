@@ -1,0 +1,6 @@
+• Eine Welle für die ganze App: ruhigere Ladewelle mit Schatten, Abdruck in der Kopfleiste.
+• Stehende rötliche Welle statt roter Kreuze; Tippen lädt erneut.
+• Überschriften zentriert mit Welle, die das Wort ausschneidet.
+• Fußwege als Welle; Fußabdrücke per Schalter wählbar.
+• Tafel: keine fehlenden Abfahrten der laufenden Minute; optional nur erreichbare Abfahrten.
+• Suchtreffer-Reihenfolge als eigene Seite.

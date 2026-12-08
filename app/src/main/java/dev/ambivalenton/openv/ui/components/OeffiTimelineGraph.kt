@@ -498,6 +498,20 @@ private fun OeffiTimelineGraphBody(
                                 val top = { yPx(segment.startTime) + topConstant * d }
                                 val length = { (yPx(segment.endTime) + bottomConstant * d - top()).coerceAtLeast(d) }
                                 val xPx = with(density) { x.toPx() }
+                                // Build 174: without footprints the walk is the app's wave. It reaches into the bars it
+                                // joins (at most half a bar, 12 dp), so it runs across the time chips between them.
+                                if (!footprints.shown) {
+                                    val above = trip.segments.getOrNull(track.segmentIndex - 1)?.takeIf { !it.isWalk }
+                                    val below = trip.segments.getOrNull(track.segmentIndex + 1)?.takeIf { !it.isWalk }
+                                    val into = 12f * d
+                                    val waveTop = { above?.let { bar -> yPx(bar.endTime) - minOf(into, (yPx(bar.endTime) - yPx(bar.startTime)) / 2f) }
+                                        ?: yPx(segment.startTime) }
+                                    val waveBottom = { below?.let { bar -> yPx(bar.startTime) + minOf(into, (yPx(bar.endTime) - yPx(bar.startTime)) / 2f) }
+                                        ?: yPx(segment.endTime) }
+                                    WalkWave(footprintAccent, Modifier.offset(x = x).liveSpan(waveTop, { (waveBottom() - waveTop()).coerceAtLeast(d) })
+                                        .width(barWidth).clearAndSetSemantics { testTag = "timeline-walk-wave-${trip.id}-${track.segmentIndex}" })
+                                    return@key
+                                }
                                 Box(Modifier.offset(x = x).liveSpan(top, length).width(barWidth)
                                     .clearAndSetSemantics { testTag = "timeline-footprints-${trip.id}-${track.segmentIndex}" }) {
                                     // The layout follows the walk. The still pattern draws from a stable

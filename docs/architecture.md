@@ -215,6 +215,22 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
   - `FieldStyle` hat neu `textureStrength`, `lightness` und `vignette`, mit Standardwerten, damit alte Felder gleich bleiben.
   - `FieldTexture` wächst um zwölf Strukturen; neue Einträge immer am Ende anfügen.
 
+## Eine Welle für die App, Tafel-Abfrage (ab 1.2.5.2)
+
+- **Gemeinsame Welle:** `ui/components/WaveLine.kt` enthält die Form (`waveDisplacement`, `waveEnds`, `headingEnvelope`, `waveThrough`) und das Zeichnen mit runden Enden und Schlagschatten (`drawWave`: zwei dunkle, breitere Striche etwas tiefer). Ladewelle, Überschriften und Fußwege (`WalkWave`) nutzen sie. Nur die Ladewelle bewegt sich; Überschriften und Fußwege sind statisch.
+- **Ladewelle:**
+  - Längere Wellen (32 dp), eine Wellenlänge je 2,6 s. Die Phase läuft nur, solange geladen wird.
+  - `rememberLoadingWaveMotion(isLoading, trouble, standing)`: `standing` hält die rötliche Störungsform (dicker, 44 dp lang) ohne Bewegung stehen. `LoadingWave(onRetry=…)` macht sie dann zum Knopf („Erneut versuchen“). Sie ersetzt `PagingErrorRail`.
+  - Der Rücksprung federt mit Dämpfung 0,3 und Steifigkeit 300.
+  - `LoadingWaveMotion.shape()` liefert die aktuelle Form als `WaveShape`. Linie und Abdruck rechnen damit dieselbe Höhe.
+- **Abdruck in der Kopfleiste:** `WaveImprint` (über `LocalWaveImprint` aus `MainActivity`) verbindet die Welle der Verbindungsseite mit der Kopfleiste. Auf `results` zeichnet `Modifier.waveImprintedSurface` die Fläche der Leiste selbst (`appTopBarColors(surfaceDrawn = true)`): Der untere Rand folgt der Wellenhöhe an jeder Stelle, also mit gleichem Abstand. Die Leiste darf dafür unter ihre Grenze zeichnen, weil `Scaffold` sie über dem Inhalt platziert. Gewichtet wird mit der Präsenz der Welle und ihrem Abstand (voll bis 96 dp, aus ab 120 dp). Designs, die ihre Kopfleiste selbst zeichnen (`appTopBarSurface()` transparent), bleiben gerade.
+- **Überschriften:** `WaveHeading` setzt das Wort mittig. Dahinter liegt in einer Offscreen-Ebene eine Welle in Textfarbe über die ganze Breite (Hüllkurve `headingEnvelope`). Das Wort löscht sie mit `drawText(…, BlendMode.Clear)` als Strich (Abstand je Buchstabe) und Füllung. Es nutzt das echte Textlayout aus `onTextLayout`. Die Welle wächst federnd aus der Mitte und steht danach still.
+- **Fußwege:** `FootprintPreferences.shown` (Standard aus). Ist es aus, zeichnen Balkendiagramm und Zeitstrahl `WalkWave` statt Fußabdrücken. Im Balkendiagramm reicht die Welle bis zu 12 dp (höchstens eine halbe Balkenhöhe) in die angrenzenden Balken und läuft über die Uhrzeit-Chips. Der Schalter steht oben rechts im Rahmen „Fußabdrücke“; ist er aus, wird der Rahmen ausgegraut.
+- **Anzeigetafel:**
+  - `EfaTransitRepository.departures` fragt mit `itdDate`/`itdTime` ab `DEPARTURE_LOOKBACK_MILLIS` (1 min) vor jetzt und mit zwei Zeilen mehr. Damit fehlt keine Abfahrt der laufenden Minute, nur weil die Anfrage den Dienst ein paar Sekunden später erreicht. Die Tafel selbst zeigt Zeilen bis eine Minute nach Abfahrt.
+  - Einen Fußweg-Filter gab es nicht. Neu ist `BoardSettings.reachableOnly` (Standard aus): `boardReachableFrom` blendet in `boardPresentation` Abfahrten aus, die zu Fuß vom aktuellen Standort (höchstens 15 min alt) nicht mehr erreichbar sind. Innerhalb von 200 m, ohne Standort oder mit „Gehzeiten ignorieren“ gibt es keinen Filter.
+- **Reihenfolge der Suchtreffer** ist eine eigene Unterseite (`SettingsTileKind.PAGE`).
+
 ## Ladewelle, Überschriften, Kartenlayouts (ab 1.2.5.1)
 
 - **Ladewelle:**

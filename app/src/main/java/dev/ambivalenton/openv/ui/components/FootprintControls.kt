@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -33,20 +34,29 @@ import kotlinx.coroutines.launch
     val chosen=p.atSlider(speed)
     var sizeControl by rememberSaveable(settings.quietMode,p.barScale) {mutableFloatStateOf(barFootprintControl(p.barScale))}
     var shapes by rememberSaveable {mutableStateOf(false)}
+    // Build 174: the prints are an option, off by default (walks are then the app's wave). The switch at the top right of
+    // the frame turns them on; while off, everything in the frame is greyed out and cannot be changed.
+    val shown=p.shown
     SettingsCard(Modifier.testTag("footprint-controls")) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            FittedText(tr("Fußabdrücke"),style=MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                FittedText(tr("Fußabdrücke"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                Switch(shown,{on->update {it.copy(footprints=it.footprints.copy(shown=on))}},
+                    Modifier.testTag("footprint-shown").semantics {contentDescription=tr("Fußabdrücke statt Welle zeigen")})
+            }
+            if(!shown) Text(tr("Aus: Fußwege erscheinen als Welle."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.testTag("footprint-off-note"))
+            Column(Modifier.alpha(if(shown)1f else .38f).testTag("footprint-options"),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(settings.quietMode) Text(tr("Im Ruhemodus bleiben Fußwege als ruhige Punktlinie sichtbar."),style=MaterialTheme.typography.bodyMedium)
             Text(when {
                 chosen.still->tr("Feste Spur · ohne Bewegung")
                 chosen.speed==0f->tr("Fußabdrücke aus · Punktlinie")
                 else->tr("Laufgeschwindigkeit · %1\$s %%",(chosen.speed*100).roundToInt())
             },style=MaterialTheme.typography.labelLarge,modifier=Modifier.testTag("footprint-speed-label"))
-            Slider(speed,{speed=it},valueRange=0f..FOOTPRINT_STILL_STOP,steps=8,enabled=!settings.quietMode,
+            Slider(speed,{speed=it},valueRange=0f..FOOTPRINT_STILL_STOP,steps=8,enabled=shown && !settings.quietMode,
                 onValueChangeFinished={update {it.copy(footprints=it.footprints.atSlider(speed))}},modifier=Modifier.testTag("footprint-speed"))
             Text(tr("Ganz links eine Punktlinie, ganz rechts eine feste, gerade Spur ohne Bewegung."),style=MaterialTheme.typography.bodySmall)
             Text(tr("Fußabdruck-Größe"),style=MaterialTheme.typography.labelLarge)
-            Slider(sizeControl,{sizeControl=it},valueRange=0f..1f,steps=0,
+            Slider(sizeControl,{sizeControl=it},valueRange=0f..1f,steps=0,enabled=shown,
                 onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(barScale=barFootprintScale(sizeControl)))}},
                 modifier=Modifier.testTag("footprint-bar-size").semantics {contentDescription=tr("Fußabdruck-Größe")})
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -55,17 +65,18 @@ import kotlinx.coroutines.launch
             }
             FlowRow(Modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 FilterChip(p.path==FootprintPathMode.STRAIGHT,{update {it.copy(footprints=it.footprints.copy(path=FootprintPathMode.STRAIGHT))}},
-                    label={Text(tr("Gerade"))},enabled=!settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-straight"))
+                    label={Text(tr("Gerade"))},enabled=shown && !settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-straight"))
                 FilterChip(p.path==FootprintPathMode.RANDOM,{update {it.copy(footprints=it.footprints.copy(path=FootprintPathMode.RANDOM))}},
-                    label={Text(tr("Zufällig"))},enabled=!settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-random"))
+                    label={Text(tr("Zufällig"))},enabled=shown && !settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-random"))
             }
-            ThemedOutlinedButton({shapes=true},Modifier.fillMaxWidth().testTag("footprint-shape-open"),enabled=!settings.quietMode) {
+            ThemedOutlinedButton({shapes=true},Modifier.fillMaxWidth().testTag("footprint-shape-open"),enabled=shown && !settings.quietMode) {
                 FootprintSample(p.style,Modifier.size(48.dp),barFootprintScale(sizeControl));Spacer(Modifier.width(12.dp));Text(tr("Form · %1\$s",p.style.title))
             }
             CompositionLocalProvider(LocalAppSettings provides settings.copy(footprints=chosen)) {
                 Box(Modifier.fillMaxWidth().height(54.dp).testTag("footprint-speed-preview")) {
                     WalkingFootprintTrack(MaterialTheme.colorScheme.primary,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=barFootprintScale(sizeControl))
                 }
+            }
             }
         }
     }

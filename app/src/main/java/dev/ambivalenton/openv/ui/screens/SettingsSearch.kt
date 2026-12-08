@@ -64,7 +64,7 @@ fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         listOf("abfahrten", "in der nähe", "nächstgelegene", "umkreis", "radius", "tafel", "anzeigetafel", "quelle", "nearby", "departures", "board")),
     SettingsSearchEntry("Haltestellen automatisch wechseln", SettingsPage.DEPARTURES,
         listOf("tafel verkehrsmittel", "verkehrsmittel der anzeigetafel", "wechseln", "wechsel", "haltestellen wechseln", "automatisch", "rotation", "rotate", "board modes"), anchor = "board-options"),
-    SettingsSearchEntry("Reihenfolge der Suchtreffer", SettingsPage.TRAVEL, listOf("reihenfolge", "suchtreffer", "sortierung", "priority", "order")),
+    SettingsSearchEntry("Reihenfolge der Suchtreffer", SettingsPage.SEARCH_PRIORITY, listOf("reihenfolge", "suchtreffer", "sortierung", "priority", "order")),
     SettingsSearchEntry("Favoriten", SettingsPage.FAVORITES, listOf("favorit", "favoriten", "netzplan", "raster", "umkreis", "grid", "favourite", "favorite")),
     SettingsSearchEntry("App-Design", SettingsPage.APP_THEME,
         listOf("design", "theme", "farbe", "farben", "dunkel", "hell", "nacht", "tag", "dark", "light", "color", "colour")),

@@ -191,6 +191,8 @@ data class BoardSettings(
     val rotationIntervalSeconds:Int?=null,
     /** Build 170: the board shows the stop nearest to the person ("In der Nähe") until switched back to the list. */
     val nearbySource:Boolean=false,
+    /** Build 174: hides departures that cannot be reached on foot from the current position any more (off by default). */
+    val reachableOnly:Boolean=false,
 ) {
     /** Build 162: off, or every 10 to 60 seconds in steps of ten; older free values are rounded to the nearest step. */
     val rotationSeconds:Int get()=boardRotationSeconds(rotationIntervalSeconds ?: if(autoRotate)20 else 0)

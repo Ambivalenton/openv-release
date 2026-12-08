@@ -64,7 +64,8 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
         SEARCH,SEARCH_PRIORITY,WALKING -> TRAVEL
         else -> ROOT
     }
-    val kind: SettingsTileKind get()=if(this==SEARCH_PRIORITY) SettingsTileKind.INLINE else SettingsTileKind.PAGE
+    /** Build 174: every tile opens a page of its own – "Reihenfolge der Suchtreffer" no longer folds out in place. */
+    val kind: SettingsTileKind get()=SettingsTileKind.PAGE
     val children: List<SettingsPage> get()=entries.filter {it.parent==this}
     /** Build 171: the heading of the root group a page starts ("Deine App", "Deine Wege", "Deine Daten & Hilfe"), if any. */
     val groupKey: String? get()=when(this) {

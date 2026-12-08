@@ -103,13 +103,7 @@ fun SettingsScreen(ui: AppUiState, vm: AppViewModel,navigation: SettingsNavigati
                         SettingsPage.DEPARTURES -> DeparturesSettings(ui.store,vm::settings,vm::setBoardNearbySource)
                         SettingsPage.MODES_MORE -> AppModesMoreSettings(settings, vm::settings)
                         SettingsPage.BUILDER -> AppBuilderSettings(settings,vm::settings)
-                        SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open,inlineContent={child->
-                            when(child) {
-                                SettingsPage.WALKING->TimelineWalkingSettings(settings,vm::settings)
-                                SettingsPage.SEARCH_PRIORITY->SearchPrioritySettings(settings,vm::settings)
-                                else->Unit
-                            }
-                        })
+                        SettingsPage.TRAVEL -> SettingsMenu(destination,navigation::open)
                         SettingsPage.DESIGN -> {
                             PersonalThemesMenu(ui.store,personalThemeUi,currentLogo,onApply={theme->
                                 if(theme.design.logo.currentReplacement()!=currentLogo)pendingPersonalTheme=theme

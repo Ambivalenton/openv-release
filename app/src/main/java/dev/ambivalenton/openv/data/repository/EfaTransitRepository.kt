@@ -203,15 +203,21 @@ class EfaTransitRepository(
 
     override suspend fun departures(stop: Location, limit: Int): List<Departure> {
         val resolved = resolveStop(stop)
+        // Build 174: asked from one minute ago, so a departure of the current minute is never missing because the
+        // request reached the service a few seconds after it (the board itself keeps a row until one minute past).
+        val from = Instant.ofEpochMilli(System.currentTimeMillis() - DEPARTURE_LOOKBACK_MILLIS).atZone(efaZone)
         val data =
             request(
                 "XML_DM_REQUEST",
                 mapOf(
                     "type_dm" to "stop",
                     "name_dm" to resolved.id!!,
+                    "itdDate" to from.format(DateTimeFormatter.ofPattern("yyyyMMdd")),
+                    "itdTime" to from.format(DateTimeFormatter.ofPattern("HHmm")),
+                    "itdDateTimeDepArr" to "dep",
                     "useRealtime" to "1",
                     "mode" to "direct",
-                    "limit" to limit.coerceIn(1, 30).toString(),
+                    "limit" to (limit + 2).coerceIn(1, 30).toString(),
                     "deleteAssignedStops_dm" to "0",
                 ),
             )
@@ -227,6 +233,9 @@ class EfaTransitRepository(
     override suspend fun refresh(trip: Trip): Trip =
         throw TransitException(tr("Verbindung über die Suche aktualisieren."))
 }
+
+/** Build 174 · how far back a departure board is asked (see [EfaTransitRepository.departures]). */
+internal const val DEPARTURE_LOOKBACK_MILLIS = 60_000L
 
 internal val efaZone: ZoneId = dev.ambivalenton.openv.data.model.transitZone
 

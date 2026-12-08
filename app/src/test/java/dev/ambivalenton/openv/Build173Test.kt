@@ -103,7 +103,7 @@ class Build173Test {
         compose.onNodeWithTag("loading-wave", useUnmergedTree = true).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ProgressBarRangeInfo))
     }
 
-    @Test fun troubleGivesTheAccentARedCastShorterWavesAndAThickerLine() {
+    @Test fun troubleGivesTheAccentARedCastLongerWavesAndAThickerLine() {
         var trouble by mutableStateOf(false)
         var loading by mutableStateOf(true)
         compose.mainClock.autoAdvance = false
@@ -115,7 +115,8 @@ class Build173Test {
         compose.mainClock.advanceTimeBy(2_000)
         assertEquals(1f, motion().red.value, .02f)
         assertTrue(motion().stroke.value > calmStroke + 1f)
-        assertTrue(motion().wavelength.value < calmLength - 5f)
+        // Build 174: the trouble wave runs with a longer wavelength (was shorter in 173).
+        assertTrue(motion().wavelength.value > calmLength + 5f)
         // A failed ending never turns green and draws the wave together instead of stretching it.
         loading = false; Snapshot.sendApplyNotifications()
         var greenest = 0f; var widest = 0f

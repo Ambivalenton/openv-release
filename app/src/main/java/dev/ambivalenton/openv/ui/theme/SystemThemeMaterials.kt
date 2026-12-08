@@ -39,9 +39,21 @@ fun ColorScheme.systemSurfacePalette()=SystemSurfacePalette(background.toArgb(),
     }}
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun appTopBarColors():TopAppBarColors {
+/**
+ * Build 174 · the colour of the top bar's own surface: the page background, or transparent where a design draws its
+ * header itself (operating-system and other design languages, the ten ThemeLanguage collections with their rule).
+ */
+@Composable fun appTopBarSurface():Color {
     val theme=LocalAppVisuals.current.theme
-    val os=theme?.isOperatingSystem==true || theme!=null && theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL
+    val own=theme?.isOperatingSystem==true || theme!=null && theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL ||
+        theme!=null && theme.themeLanguage!=dev.ambivalenton.openv.data.model.ThemeLanguage.STANDARD
+    return if(own)Color.Transparent else MaterialTheme.colorScheme.background
+}
+
+/** [surfaceDrawn]: the bar's surface is drawn by its modifier (Build 174, the wave's imprint), the bar itself stays clear. */
+@Composable fun appTopBarColors(surfaceDrawn:Boolean=false):TopAppBarColors {
+    val theme=LocalAppVisuals.current.theme
+    val os=surfaceDrawn || theme?.isOperatingSystem==true || theme!=null && theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL
     val ink=systemHeaderInk()
     return TopAppBarDefaults.topAppBarColors(containerColor=if(os)Color.Transparent else MaterialTheme.colorScheme.background,
         scrolledContainerColor=if(os)Color.Transparent else MaterialTheme.colorScheme.background,

@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.2] (174) · 2026-12-08
+
+- Eine Welle für die ganze App: Ladewelle, Überschriften und Fußwege zeichnen dieselbe Linie mit abgerundeten Enden und weichem Schlagschatten.
+- Ladewelle:
+  - Sie fließt gemächlicher, mit längeren Wellen, und erscheint sanfter.
+  - Die verschobenen Inhalte federn nach dem Verschwinden etwas langsamer und mit mehr Schwung zurück.
+  - Bei Problemen wird sie rötlich, dicker und langwelliger. Konnten frühere oder spätere Verbindungen nicht geladen werden, bleibt diese rötliche Welle ruhig stehen; ein Tippen auf sie versucht es erneut. Die Reihe kleiner roter Kreuze entfällt.
+  - Auf der Seite „Verbindungen“ nimmt die Kopfleiste den Abdruck der Welle auf: Ihr unterer Rand folgt der Welle mit gleichbleibendem Abstand, wie eine Flüssigkeit, die von den Wellenbergen eingedrückt wird.
+- Überschriften wie „Favoriten“, „Vorgemerkt“ und die Gruppen der Einstellungen stehen zentriert. Links und rechts läuft eine Welle in der Textfarbe von Rand zu Rand, die zur Mitte hin höher wird. Das Wort schneidet sie mit einem freien Rand um jeden Buchstaben aus. Blüte und auslaufende Linie entfallen.
+- Fußwege im Balkendiagramm und im Zeitstrahl erscheinen als Welle. Im Balkendiagramm reicht sie bis in die Balken hinein und läuft über die Uhrzeiten dazwischen. Die Fußabdrücke bleiben wählbar: Ein Schalter oben rechts im Rahmen „Fußabdrücke“ schaltet sie ein; ausgeschaltet ist der Rahmen ausgegraut. Standard ist aus.
+- Anzeigetafel:
+  - Abfahrten werden jetzt ab einer Minute vor der aktuellen Uhrzeit abgefragt. So fehlt keine Abfahrt der laufenden Minute mehr, nur weil die Anfrage den Fahrplandienst ein paar Sekunden später erreicht hat.
+  - Neu unter „Abfahrten & Tafel“: „Nur erreichbare Abfahrten“ (standardmäßig aus). Eingeschaltet blendet die Tafel Abfahrten aus, die du zu Fuß von deinem aktuellen Standort nicht mehr rechtzeitig erreichst, und nennt in der Fußzeile, ab wann sie zeigt. Ohne aktuellen Standort und im Umkreis von 200 m zeigt sie alle Abfahrten.
+- „Reihenfolge der Suchtreffer“ öffnet eine eigene Unterseite statt eines Ausklappmenüs.
+
 ## [1.2.5.1] (173) · 2026-12-08
 
 - Neue Ladewelle im Stil von Material 3 Expressive. Sie ist eine kräftige Welle in der Akzentfarbe, federt aus der Mitte auf und fließt wie eine Flüssigkeit. Solange sie zu sehen ist, schiebt sie die Inhalte darunter in einer weichen Bewegung etwas nach unten, etwa die Minuten und Balken im Balkendiagramm oder die Verbindungen der Übersicht.

@@ -28,8 +28,12 @@ enum class FootprintGroup(val titleKey:String) {HUMAN("Menschen"),BIPED("Zweibei
  * way once and the prints had stayed – nothing moves. It is the setting of a new installation ([FIRST_START_FOOTPRINTS]);
  * settings saved before keep their pace, since the field is missing there and reads as false.
  */
+/**
+ * Build 174: [shown] – the prints are an option now, off by default: walks are drawn as the app's wave (the same line
+ * as the loading wave and the headings). Switched on, everything below applies as before.
+ */
 @Serializable data class FootprintPreferences(val speed:Float=1f,val path:FootprintPathMode=FootprintPathMode.RANDOM,
-    val style:FootprintStyle=FootprintStyle.SHOE,val barScale:Float=1f,val still:Boolean=false) {
+    val style:FootprintStyle=FootprintStyle.SHOE,val barScale:Float=1f,val still:Boolean=false,val shown:Boolean=false) {
     fun normalized()=copy(speed=if(speed.isFinite()) speed.coerceIn(0f,2f) else 1f,
         barScale=if(barScale.isFinite())barScale.coerceIn(.7f,2f)else 1f)
     val enabled get()=still || speed>0f

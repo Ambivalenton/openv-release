@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.createBitmap
 import dev.ambivalenton.openv.data.model.*
+import dev.ambivalenton.openv.data.repository.boardReachableFrom
 import dev.ambivalenton.openv.data.repository.boardCandidates
 import dev.ambivalenton.openv.data.repository.activeBoardSelection
 import dev.ambivalenton.openv.data.repository.boardConfigurationKey
@@ -136,8 +137,10 @@ fun boardPresentation(
             foreground = readableForeground(raw.foreground, raw.background),
             accent = readableForeground(stopAccent ?: raw.accent, raw.background),
         )
+    // Build 174: only with "Nur erreichbare Abfahrten" switched on; the caption then says from when the rows start.
+    val reach = boardReachableFrom(state, cached.stop, now)
     // Build 159: the nearest stop's board says what it is, in the caption every design prints.
-    val stand =
+    val standText =
         when {
             // H05: the cause in a few words, then the stand of the rows that are still shown.
             cached.error != null -> {
@@ -160,11 +163,12 @@ fun boardPresentation(
                 tr("Stand %1\$s · aktualisieren", clockTime(cached.fetchedAt))
             else -> tr("Stand %1\$s", clockTime(cached.fetchedAt))
         }
+    val stand = if (reach == null) standText else tr("Erreichbar ab %1\$s · %2\$s", clockTime(reach), standText)
     return BoardPresentation(
         cached.stop?.name ?: if (nearest != null) tr("In der Nähe") else tr("Öpen-V"),
         cached.departures
             .filter {
-                it.time >= now - 60_000 &&
+                it.time >= now - 60_000 && (reach == null || it.time >= reach) &&
                     it.lineType in options.products &&
                     (state.settings.includeLongDistance || LineType.ICE in it.journeyQuery?.products.orEmpty() ||
                         !dev.ambivalenton.openv.data.model.isLongDistance(it.lineType, it.lineName))
