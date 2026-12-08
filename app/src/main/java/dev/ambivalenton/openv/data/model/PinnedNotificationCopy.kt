@@ -16,8 +16,9 @@ fun compactPinnedNotification(session:PinnedJourneySession,now:Long,presence:Dev
     val focus=display?:assistantDisplayFocus(PinnedJourneyState(session=session,presence=presence),now)!!
     val place=pinnedStopLabel(focus,session.trip).first
     val approximate=if(focusTimeApproximate(session,focus,now))tr("ca.")+" " else ""
+    val earlier = earlierConnectionAlert(session, now, presence)?.let { "${it.title} · ${it.message}" }.orEmpty()
     return CompactPinnedNotification(focus.line.ifBlank {session.favorite.label}+" · "+place,
-        listOf(focus.heading(),tr("%1\$s %2\$s",focus.timeLabel,approximate+clockTime(focus.nextTime)),
+        listOf(earlier,focus.heading(),tr("%1\$s %2\$s",focus.timeLabel,approximate+clockTime(focus.nextTime)),
             nextBoardingInstruction(session,focus),assistantStepDetail(focus),focus.delay.orEmpty(),
             staleRealtimeSince(session,now)?.let {tr("Live-Stand %1\$s",clockTime(it))}.orEmpty())
             .filter {it.isNotBlank()}.joinToString(" · "))

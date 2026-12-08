@@ -53,12 +53,14 @@ internal fun Trip.withBoardDepartures(departures: List<Departure>, received: Lon
         val start = if (delay == null) leg.startTime else leg.plannedStartTime + delay*1000L
         // Keep a real arrival forecast. When it conflicts with the new departure, a new route
         // answer is needed. A carried arrival, on the other hand, can be recomputed from the delay.
-        val carry = delay != null && leg.arrivalSource in setOf(TimeSource.PLANNED,TimeSource.CARRIED)
+        val carry = delay != null && (leg.arrivalSource in setOf(TimeSource.PLANNED, TimeSource.CARRIED) ||
+            (leg.arrivalSource == TimeSource.UNKNOWN && leg.delay.arrivalSeconds == null && leg.endTime == leg.plannedEndTime))
         val end = if (carry) leg.plannedEndTime + maxOf(0,delay ?: 0)*1000L else leg.endTime
         if (end < start && !row.delay.cancelled) return@map leg
         changed = true
         leg.copy(startTime=if(end < start) leg.startTime else start, endTime=end,
-            delay=leg.delay.copy(departureSeconds=delay ?: leg.delay.departureSeconds,cancelled=row.delay.cancelled),
+            delay=leg.delay.copy(departureSeconds=delay ?: leg.delay.departureSeconds,
+                arrivalSeconds=if(carry)null else leg.delay.arrivalSeconds,cancelled=row.delay.cancelled),
             departurePlatform=row.platform ?: leg.departurePlatform,
             plannedDeparturePlatform=if (row.platform != null && row.platform != leg.departurePlatform)
                 leg.plannedDeparturePlatform ?: leg.departurePlatform else leg.plannedDeparturePlatform,

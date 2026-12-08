@@ -372,8 +372,7 @@ class PinnedJourneyController(
         }catch(e:CancellationException){throw e}catch(_:Exception){}
         val timestamp=now()
         val presence=if(session.usesServerProgress)null else currentJourneyGps(positions.lastPresence,timestamp)
-        var next=session.copy(trip=trip,lastSuccessAt=if(refreshed.fresh && refreshed.complete)timestamp else session.lastSuccessAt,
-            alternative=availablePinnedAlternative(session,timestamp,presence))
+        var next=session.copy(trip=trip,lastSuccessAt=if(refreshed.fresh && refreshed.complete)timestamp else session.lastSuccessAt)
         if(!samePinnedJourney(session.trip,trip))next=next.copy(routeRevision=session.routeRevision+1,
             assistantNotice=AssistantNotice(tr("Anschluss angepasst · Ankunft %1\$s",clockTime(trip.effectiveArrival())),timestamp))
         if(!session.usesServerProgress)next=advanceAssistantJourney(next,presence,observations+listOfNotNull(presence),positions.lastActivity,timestamp)
@@ -391,16 +390,19 @@ class PinnedJourneyController(
                 catch(e:CancellationException) {throw e} catch(_:Exception) {null}
         }
         val sinceSearch=lastAlternativeSearchAt?.let {timestamp-it}
+        val approachingTransfer = upcomingAssistantTransfer(next, timestamp) != null
         // Build 156: while a missed boarding is being confirmed, the next best connection is looked up at every check.
         val searchInterval=if(next.missedBoarding!=null && !session.usesServerProgress)MISSED_BOARDING_SEARCH_MILLIS
-            else if(needsRecovery && !session.usesServerProgress)45_000L else alternativeSearchIntervalMillis(session.routing.powerSaving)
+            else if ((!session.usesServerProgress && needsRecovery) || (approachingTransfer && !session.routing.powerSaving)) 45_000L
+            else alternativeSearchIntervalMillis(session.routing.powerSaving)
         var searchResult:AlternativeSearchResult?=null
-        if(deviation==null && liveFailureCount<=1 && (sinceSearch==null || sinceSearch<0 || sinceSearch>=searchInterval)) {
+        // A missing answer for the pinned chain does not mean the station board or onward search has failed.
+        if(deviation==null && (sinceSearch==null || sinceSearch<0 || sinceSearch>=searchInterval)) {
             lastAlternativeSearchAt=timestamp
             val query=pinnedRecoveryQuery(next,timestamp,presence)
             try {
-                searchResult=withContext(FreshTransitResponse) {engine.findReachableAlternative(next,timestamp,presence,query,
-                    maxRequests=if(needsRecovery)5 else if(session.routing.powerSaving)2 else 3)}
+                searchResult=withContext(FreshTransitResponse) {engine.findReachableAlternative(next,now,presence,query,
+                    maxRequests=if(needsRecovery)5 else if(session.routing.powerSaving && !approachingTransfer)2 else 3)}
             } catch(e:CancellationException) {throw e} catch(_:Exception) { /* Retry with bounded cadence; keep useful travel information. */ }
         }
         val forecast = if (session.routing.overview.showWeather && !powerSavingEnabled && timestamp-lastWeatherAt>=15*60_000 && elapsed()-refreshStarted<35_000) try {
@@ -434,10 +436,21 @@ class PinnedJourneyController(
                 committed=advanceAssistantJourney(adoptObservedRide(committed,match,timestamp),latest,observations,positions.lastActivity,timestamp)
                 searchResult=null
             }
-            searchResult?.let {result->
-                val candidate=result.trip?.let {reachableAssistantAlternative(committed,result.query,it,timestamp,latest)}
-                val complete=candidate?.let {adoptPinnedAlternative(committed,result.query,it,timestamp)}
-                if(candidate!=null && complete!=null) {
+            val result = searchResult
+            result?.boardReceivedAt?.takeIf { timestamp - it in 0..180_000 }?.let { received ->
+                // The board confirms boarding times for both the pinned train and its competitors.
+                committed = committed.copy(trip = committed.trip.withBoardDepartures(result.board, received),
+                    alternative = committed.alternative?.withBoardDepartures(result.board, received))
+            }
+            val available = availablePinnedAlternative(committed, timestamp, latest)
+            committed = committed.copy(alternative = available, alternativeQuery = committed.alternativeQuery.takeIf { available != null })
+            val reachable = result?.choices?.mapNotNull { reachableAssistantAlternative(committed, result.query, it, timestamp, latest) }
+                .orEmpty().filterNot { samePinnedJourney(it, committed.trip) }
+            if (result != null) {
+                if (!result.incomplete) committed = committed.copy(alternative = null, alternativeQuery = null)
+                // The first choice may have expired while location, the pinned route or time changed.
+                for (candidate in reachable) {
+                    val complete = adoptPinnedAlternative(committed, result.query, candidate, timestamp) ?: continue
                     val first=candidate.segments.firstOrNull {!it.isWalk}
                     val frequent=first?.let {frequentLocalService(it,result.board)}==true
                     when(assistantRouteDecision(committed,complete.trip,timestamp,frequent)) {
@@ -450,9 +463,10 @@ class PinnedJourneyController(
                             committed=advanceAssistantJourney(committed,latest,observations,positions.lastActivity,timestamp)
                         }
                         AssistantRouteDecision.OFFER->committed=committed.copy(alternative=candidate,alternativeQuery=result.query)
-                        AssistantRouteDecision.KEEP->committed=committed.copy(alternative=null,alternativeQuery=null)
+                        AssistantRouteDecision.KEEP->continue
                     }
-                }else if(!result.incomplete)committed=committed.copy(alternative=null,alternativeQuery=null)
+                    break
+                }
             }
             // Build 156: the vehicle has certainly left without the passenger. The best reachable connection from where
             // they are now takes its place at once (the old one stays restorable), instead of waiting for a tap.
@@ -473,8 +487,7 @@ class PinnedJourneyController(
                 }
             }
             // Build 117: the other reachable connections of the same search, for the choice buttons (no extra request).
-            val choices=searchResult?.let {result->JourneyChoices(committed.id,result.query,result.choices.mapNotNull {
-                reachableAssistantAlternative(committed,result.query,it,timestamp,latest)}.filterNot {samePinnedJourney(it,committed.trip)})}
+            val choices=result?.let { JourneyChoices(committed.id,it.query,reachable.filterNot {trip->samePinnedJourney(trip,committed.trip)}) }
             if (completeArrival(committed, timestamp)) return@commit
             val progress=resolvedJourneyProgress(committed,timestamp,latest)
             val storageError = save(committed)
@@ -515,6 +528,8 @@ class PinnedJourneyController(
             if(upcomingRideUnreachableFromGps(updated,timestamp,fix) && timestamp-lastPollAttemptAt>=30_000) wakeup.trySend(Unit)
             // Build 156: a vehicle that seems to have left without the passenger is confirmed by the provider within seconds.
             else if(missedBoardingRide(updated,timestamp,fix)!=null && timestamp-lastPollAttemptAt>=MISSED_BOARDING_SEARCH_MILLIS) wakeup.trySend(Unit)
+            else if (timestamp-lastPollAttemptAt>=45_000 && updated.completedRideKeys != current.completedRideKeys &&
+                upcomingAssistantTransfer(updated,timestamp)!=null) wakeup.trySend(Unit)
             val deviationConfirmed=confirmedRideDeviation(updated,timestamp)!=null && confirmedRideDeviation(current,timestamp)==null
             if(deviationConfirmed) wakeup.trySend(Unit)
             val transition=updated.gpsCursor?.legKey!=current.gpsCursor?.legKey || updated.gpsCursor?.departed!=current.gpsCursor?.departed || updated.completedRideKeys!=current.completedRideKeys ||

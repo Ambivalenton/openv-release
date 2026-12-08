@@ -31,6 +31,15 @@ class JourneyBoardUpdatesTest {
         assertSame(trip,trip.withBoardDepartures(listOf(board.copy(destination="Andere Richtung")),119_900_000))
         assertSame(trip,trip.withBoardDepartures(listOf(board.copy(platform=null,delay=DelayInfo())),119_900_000))
     }
+
+    @Test fun aRecoveredDepartureDelayAlsoClearsTheCarriedArrivalDelay() {
+        val late = leg.copy(startTime = leg.startTime + 120_000L, endTime = leg.endTime + 120_000L,
+            delay = DelayInfo(120, 120), departureSource = TimeSource.PROGNOSIS, arrivalSource = TimeSource.CARRIED)
+        val onTime = board.copy(time = board.plannedTime, delay = DelayInfo(0))
+        val updated = trip.copy(segments = listOf(late)).withBoardDepartures(listOf(onTime), 119_900_000L).segments.single()
+        assertEquals(leg.plannedStartTime, updated.effectiveDeparture())
+        assertEquals(leg.plannedEndTime, updated.effectiveArrival())
+    }
     @Test fun cacheReuseNeedsRecentCoverageForThreeUpcomingConnections() {
         val now=119_000_000L
         val query=JourneyQuery(stop,end,now)

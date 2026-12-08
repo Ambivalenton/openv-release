@@ -1,0 +1,2 @@
+• Der Reisebegleiter erkennt bei Umstiegen früher geplante Fahrten, die durch Verspätung noch erreichbar sind.
+• Die Reisebenachrichtigung nennt Abfahrtszeit, Einstiegshaltestelle und das bekannte Gleis einer früheren Alternative.

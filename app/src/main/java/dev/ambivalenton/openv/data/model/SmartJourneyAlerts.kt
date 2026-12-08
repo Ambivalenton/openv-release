@@ -43,6 +43,30 @@ data class JourneyAlert(val key:String,val kind:JourneyAlertKind,val evidence:Al
 fun smartJourneyAlert(session:PinnedJourneySession,now:Long,presence:DevicePresence?,progress:VisualJourneyProgress?=null):JourneyAlert? =
     movementAlert(session,now,presence,progress) ?: platformChangeAlert(session,now)
 
+/** A time-sensitive offer on a real, reachable onward connection, keyed to its planned service. */
+internal fun earlierConnectionAlert(session: PinnedJourneySession, now: Long, presence: DevicePresence?): JourneyAlert? {
+    val alternative = availablePinnedAlternative(session, now, presence) ?: return null
+    val key = alternativeJourneyKey(alternative)
+    if (key in session.dismissedAlternativeKeys) return null
+    val boarding = alternative.segments.firstOrNull { !it.isWalk } ?: return null
+    val departure = boarding.effectiveDeparture()
+    if (departure - now !in 0..10 * 60_000L) return null
+    val riding = assistantCurrentRide(session, now)
+    val next = session.trip.segments.drop((riding?.index ?: -1) + 1).firstOrNull {
+        !it.isWalk && stationRideKey(it) !in session.completedRideKeys && it.effectiveDeparture() >= now
+    } ?: return null
+    if (departure >= next.effectiveDeparture()) return null
+    val line = boarding.lineName.ifBlank { boarding.lineType.label }
+    val message = listOfNotNull(
+        tr("%1\$s ab %2\$s", line, clockTime(departure)),
+        boarding.origin.name.takeIf { it.isNotBlank() },
+        platformName(boarding.departurePlatform, boarding.lineType),
+        tr("Ankunft %1\$s", clockTime(alternative.effectiveArrival())),
+    ).joinToString(" · ")
+    return JourneyAlert("${session.id}:alternative:$key", JourneyAlertKind.TRANSFER, AlertEvidence.TIMETABLE,
+        tr("Frühere Verbindung möglich"), message)
+}
+
 /** Build 154: how long before a boarding a changed platform is announced on its own. */
 const val PLATFORM_CHANGE_ALERT_MILLIS=60*60_000L
 

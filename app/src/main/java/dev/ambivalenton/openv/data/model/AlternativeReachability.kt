@@ -7,7 +7,7 @@ import kotlin.math.ceil
  * Rebase the approach walk to the present; an old walking start is not a missed train. */
 fun reachableAlternative(candidate:Trip,query:JourneyQuery,now:Long,presence:DevicePresence?,
     speed:WalkingSpeed=WalkingSpeed.AVERAGE):Trip? {
-    if(candidate.segments.isEmpty() || candidate.cancelled || candidate.segments.any {leg->!leg.isWalk &&
+    if(candidate.segments.isEmpty() || tripImpossibility(candidate,now,currentSearch=false)!=null || candidate.segments.any {leg->!leg.isWalk &&
         (leg.lineType !in query.products || (LineType.ICE !in query.products && leg.isLongDistance()))}) return null
     // Some compatible responses expose delay seconds without replacing their planned timestamp.
     val segments=candidate.segments.map {leg->leg.copy(

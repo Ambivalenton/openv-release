@@ -4,6 +4,11 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.5] (177) · 2026-12-08
+
+- Der Reisebegleiter prüft anstehende Umstiege mit der Haltestellentafel. Verspätete frühere Fahrten können dadurch als erreichbare Alternativen erscheinen.
+- Bei einer früheren erreichbaren Verbindung nennt die Reisebenachrichtigung Abfahrtszeit, Einstiegshaltestelle und das bekannte Gleis.
+
 ## [1.2.5.4] (176) · 2026-12-08
 
 - Die Wellen neben Überschriften wie „Favoriten“ und „Deine Wege“ erreichen ein Viertel ihrer bisherigen Höhe. Im Ruhemodus stehen dort gerade Linien.

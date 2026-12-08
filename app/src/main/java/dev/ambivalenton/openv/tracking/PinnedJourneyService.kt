@@ -68,9 +68,12 @@ class PinnedJourneyService : Service() {
     }
 
     /** Persist once per session/leg/action across service restarts; content updates remain silent. */
-    internal fun showAlert(state:PinnedJourneyState) {
+    internal fun showAlert(state:PinnedJourneyState, suggestAlternatives:Boolean) {
         val manager=getSystemService(NotificationManager::class.java)
-        val alert=state.alert?.takeIf {state.status==PinnedTrackingStatus.RUNNING}
+        val alert = if (state.status == PinnedTrackingStatus.RUNNING) {
+            state.alert ?: state.session?.takeIf { suggestAlternatives }
+                ?.let { earlierConnectionAlert(it, System.currentTimeMillis(), state.presence) }
+        } else null
         if(alert==null) {manager.cancel(ALERT_NOTIFICATION);return}
         if(!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return
         if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED) return
@@ -139,7 +142,11 @@ class PinnedJourneyService : Service() {
                     }
             }
             alerts?.cancel()
-            alerts=launch {controller.state.map {it}.collectLatest {showAlert(it)}}
+            alerts=launch {
+                val suggestions = (application as OpenVApp).locations.state.map { it.settings.alternativeSuggestions }.distinctUntilChanged()
+                combine(controller.state, suggestions) { state, enabled -> state to enabled }
+                    .collectLatest { (state, enabled) -> showAlert(state, enabled) }
+            }
             telemetry?.cancel()
             telemetry=launch {
                 controller.powerMode.collectLatest {saving->
@@ -193,6 +200,7 @@ class PinnedJourneyService : Service() {
             .setSmallIcon(R.drawable.ic_train)
             .setContentTitle(copy?.title ?: tr("Reisebegleiter"))
             .setContentText(copy?.text ?: tr("Live-Tracking wird gestartet …"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(copy?.text ?: tr("Live-Tracking wird gestartet …")))
             .apply {if(TimetableProfile.sourceNotice) setSubText(tr(dev.ambivalenton.openv.data.model.TimetableServices.active.attribution))}
             .setContentIntent(pending)
             .setOngoing(true)

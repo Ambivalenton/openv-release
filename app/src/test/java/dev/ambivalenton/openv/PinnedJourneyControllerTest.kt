@@ -191,4 +191,104 @@ class PinnedJourneyControllerTest {
         assertNull(controller.state.value.session)
     }
 
+    @Test fun anAlternativeReceivedDuringTheRequestIsFreshWhenItIsEvaluated() = runTest {
+        var clock = now
+        val faster = trip.copy(id = "faster", segments = listOf(
+            TripSegment("fast-leg", a, b, now + 720_000L, now + 960_000L, LineType.BUS, "391"),
+        ))
+        val engine = object : Engine(trip) {
+            override suspend fun journeyPage(query: JourneyQuery, cursor: String?): JourneyPage {
+                clock += 1_000L
+                return JourneyPage(listOf(faster.copy(fetchedAt = clock)))
+            }
+        }
+        val controller = PinnedJourneyController(RuntimeEnvironment.getApplication(), { engine }, positions, now = { clock })
+        controller.close()
+        controller.pin(favorite, query, trip, AppSettings())
+        controller.refreshOnce()
+        assertEquals("faster", controller.state.value.session!!.alternative?.id)
+        assertEquals("original", controller.state.value.session!!.trip.id)
+        controller.close()
+    }
+
+    @Test fun aDelayedEarlierTrainAppearsOnTheNextTransferCheckAndDisappearsWhenCancelled() = runTest {
+        val minute = 60_000L
+        val arrival = java.time.Instant.parse("2026-12-08T16:30:00Z").toEpochMilli()
+        val subwayStop = Location("Hauptbahnhof U", "subway", 51.55, 7.25, "Test")
+        val railStop = Location("Hauptbahnhof", "rail", 51.5506, 7.25, "Test")
+        val subway = TripSegment("subway", a, subwayStop, arrival - 12 * minute, arrival, LineType.SUBWAY, "U1")
+        val walk = TripSegment("walk", subwayStop, railStop, arrival, arrival + 3 * minute, LineType.WALK, "Fußweg")
+        val later = TripSegment("later", railStop, b, arrival + 15 * minute, arrival + 50 * minute,
+            LineType.REGIONAL, "RE 2", direction = b.name, departureSource = TimeSource.PLANNED, arrivalSource = TimeSource.PLANNED)
+        val earlier = later.copy(id = "earlier", lineName = "RE 1", startTime = arrival + 2 * minute,
+            plannedStartTime = arrival + 2 * minute, endTime = arrival + 22 * minute, plannedEndTime = arrival + 22 * minute)
+        var clock = arrival + 2 * minute
+        val original = Trip("transfer", listOf(subway, walk, later), "Test", clock, refreshToken = "token")
+        var earlyDelay = 0
+        var cancelled = false
+        val boards = mutableListOf<Location>()
+        val searchedAt = mutableListOf<Long>()
+        val engine = object : Engine(original) {
+            override suspend fun journeyPage(query: JourneyQuery, cursor: String?): JourneyPage {
+                searchedAt += query.time
+                clock += 1_000L
+                // The normal trip search skips this service after its scheduled departure.
+                return JourneyPage(if (query.time == arrival)
+                    listOf(Trip("earlier-train", listOf(earlier), "Test", clock)) else emptyList())
+            }
+            override suspend fun departures(stop: Location): List<Departure> {
+                boards += stop
+                return if (stop == railStop) listOf(
+                    Departure("earlier", railStop, earlier.lineName, earlier.lineType, b.name,
+                        earlier.plannedStartTime, earlier.plannedStartTime + earlyDelay * 1_000L, DelayInfo(earlyDelay, cancelled = cancelled), "4"),
+                    Departure("later", railStop, later.lineName, later.lineType, b.name,
+                        later.plannedStartTime, later.plannedStartTime + 4 * minute, DelayInfo(240), "8"),
+                ) else emptyList()
+            }
+        }
+        val controller = PinnedJourneyController(RuntimeEnvironment.getApplication(), { engine }, positions, now = { clock })
+        controller.close()
+        controller.pin(favorite, query, original, AppSettings())
+        controller.refreshOnce()
+        assertNull(controller.state.value.session!!.alternative)
+
+        earlyDelay = 300
+        clock = arrival + 3 * minute
+        controller.refreshOnce()
+        val session = controller.state.value.session!!
+        assertEquals(arrival + 19 * minute, session.trip.segments.last().effectiveDeparture())
+        val offer = availablePinnedAlternative(session, clock, null)!!
+        assertEquals(arrival + 7 * minute, offer.firstBoardingTime())
+        assertEquals("4", offer.segments.first().departurePlatform)
+        assertTrue("The targeted search starts before the nominal departure", arrival in searchedAt)
+        assertEquals(listOf(railStop, railStop), boards)
+        val alert = earlierConnectionAlert(session, clock, null)!!
+        assertTrue(alert.message.contains("RE 1"))
+        assertTrue(alert.message.contains("17:37"))
+        assertTrue(alert.message.contains(clockTime(offer.effectiveArrival())))
+        assertTrue(compactPinnedNotification(session, clock).text.contains(alert.message))
+
+        val beforeArrival = arrival - minute
+        val underway = session.copy(trip = original, alternative = null, alternativeQuery = null)
+        val recovery = pinnedRecoveryQuery(underway, beforeArrival, null)
+        assertEquals(subwayStop, recovery.origin)
+        val nominal = offer.copy(segments = listOf(walk, earlier), fetchedAt = beforeArrival)
+        val predicted = offer.copy(segments = listOf(walk) + offer.segments, fetchedAt = beforeArrival)
+        assertNull(reachableAssistantAlternative(underway, recovery, nominal, beforeArrival, null))
+        assertNotNull(reachableAssistantAlternative(underway, recovery, predicted, beforeArrival, null))
+
+        val tooLate = arrival + 6 * minute + 30_000L
+        assertNull(reachableAssistantAlternative(session, session.alternativeQuery!!,
+            offer.copy(fetchedAt = tooLate), tooLate, null))
+
+        cancelled = true
+        clock = arrival + 4 * minute
+        controller.refreshOnce()
+        assertNull(availablePinnedAlternative(controller.state.value.session!!, clock, null))
+        assertNull(earlierConnectionAlert(controller.state.value.session!!, clock, null))
+        assertEquals("RE 2", controller.state.value.session!!.trip.segments.last().lineName)
+        assertEquals(3, boards.size)
+        controller.close()
+    }
+
 }

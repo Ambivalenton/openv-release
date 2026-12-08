@@ -1,0 +1,2 @@
+• The journey companion detects earlier scheduled services that are still reachable because of delays at transfers.
+• The journey notification gives the departure time, boarding stop and known platform for an earlier connection.

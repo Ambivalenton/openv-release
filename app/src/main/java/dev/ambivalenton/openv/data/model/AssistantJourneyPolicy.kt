@@ -69,6 +69,21 @@ fun assistantCurrentRide(session:PinnedJourneySession,now:Long):IndexedValue<Tri
         stationRideKey(leg)!=missed}
 }
 
+/** Use the existing live poll for an approaching transfer or the first minutes of waiting there. */
+internal fun upcomingAssistantTransfer(session: PinnedJourneySession, now: Long): TripSegment? {
+    val active = assistantCurrentRide(session, now)
+    val rides = session.trip.segments.withIndex().filterNot { it.value.isWalk }
+    return rides.zipWithNext().firstNotNullOfOrNull { (incoming, onward) ->
+        if (active != null && active.index != incoming.index) return@firstNotNullOfOrNull null
+        val arrival = if (active == null) incoming.value.effectiveArrival() else assistantRideArrival(session, active, now)
+        val departure = onward.value.effectiveDeparture()
+        onward.value.takeIf {
+            stationRideKey(it) !in session.completedRideKeys &&
+                now in (arrival - 5 * 60_000L)..minOf(arrival + 20 * 60_000L, departure)
+        }
+    }
+}
+
 fun reachableAssistantAlternative(session:PinnedJourneySession,query:JourneyQuery,candidate:Trip,now:Long,presence:DevicePresence?):Trip? {
     if(now-candidate.fetchedAt !in 0..180_000)return null
     if(!sameLocation(query.destination,session.query.destination))return null
