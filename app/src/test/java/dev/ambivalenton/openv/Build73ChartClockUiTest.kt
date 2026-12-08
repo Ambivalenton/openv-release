@@ -85,7 +85,7 @@ class Build73ChartClockUiTest {
     @Test fun footprintsCrossTheChipInTheAccentColourAndKeepItsDigitsReadable() {
         compose.mainClock.autoAdvance = false
         // Build 147: new installations show still prints; walking ones are what crosses the chip here.
-        show(listOf(connection(0, 2), connection(1, 9)), AppSettings(footprints = FootprintPreferences(speed = 1f)))
+        show(listOf(connection(0, 2), connection(1, 9)), AppSettings(footprints = FootprintPreferences(speed = 1f, shown = true)))
         compose.mainClock.advanceTimeBy(64)
         val chip = bounds("timeline-ride-start-1-c0")
         val accent = primary.toArgb()

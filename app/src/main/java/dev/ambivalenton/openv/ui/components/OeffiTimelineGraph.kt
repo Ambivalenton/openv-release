@@ -510,8 +510,7 @@ private fun OeffiTimelineGraphBody(
                                         ?: yPx(segment.endTime) }
                                     WalkWave(footprintAccent, Modifier.offset(x = x).liveSpan(waveTop, { (waveBottom() - waveTop()).coerceAtLeast(d) })
                                         .width(barWidth).clearAndSetSemantics { testTag = "timeline-walk-wave-${trip.id}-${track.segmentIndex}" })
-                                    return@key
-                                }
+                                } else {
                                 Box(Modifier.offset(x = x).liveSpan(top, length).width(barWidth)
                                     .clearAndSetSemantics { testTag = "timeline-footprints-${trip.id}-${track.segmentIndex}" }) {
                                     // The layout follows the walk. The still pattern draws from a stable
@@ -530,6 +529,7 @@ private fun OeffiTimelineGraphBody(
                                             }
                                             if (fixedTrail) clocks.filter { it.bounds.top < length() } else clocks
                                         })
+                                }
                                 }
                             } }
                         }

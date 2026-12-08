@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.ui.components
 
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -73,7 +74,7 @@ internal fun DrawScope.drawWave(path: Path, colour: Color, width: Float, shadow:
  * drop shadow, still (it never animates). Used by the bar chart and the timeline while the footprints are switched off.
  */
 @androidx.compose.runtime.Composable
-fun WalkWave(colour: Color, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+fun WalkWave(colour: Color, modifier: Modifier = Modifier) {
     val path = androidx.compose.runtime.remember { Path() }
     androidx.compose.foundation.Canvas(modifier) {
         val stroke = 3.4.dp.toPx()

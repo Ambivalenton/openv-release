@@ -187,7 +187,8 @@ class Build114ChartTest {
         compose.setContent {
             scope = rememberCoroutineScope()
             val columnWidth = with(LocalDensity.current) { 110.dp.roundToPx() }
-            val settings = if (fixed) AppSettings(quietMode = true) else AppSettings(footprints = FootprintPreferences(speed = 1f))
+            // Build 174: footprints are switched off by default; these checks concern them, so they switch them on.
+            val settings = if (fixed) AppSettings(quietMode = true, footprints = FootprintPreferences(shown = true)) else AppSettings(footprints = FootprintPreferences(speed = 1f, shown = true))
             OpenVTheme(settings) {
                 OeffiTimelineGraph(trips, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
             }
