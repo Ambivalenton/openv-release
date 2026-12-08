@@ -4,14 +4,9 @@ package dev.ambivalenton.openv.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -29,6 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
@@ -47,6 +48,31 @@ import kotlinx.coroutines.launch
  * middle, a little larger) and on the way back (a little past its corner, a little smaller) before it settles. Only
  * the layer moves: nothing is laid out or composed again per frame. Reduced motion jumps without springs.
  */
+
+/** Build 173 · a rounded card with a small tail on its right side pointing at the preview – one outline. */
+internal class SpeechBubbleShape(private val corner: androidx.compose.ui.unit.Dp, private val tail: androidx.compose.ui.unit.Dp) :
+    androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val t = with(density) { tail.toPx() }
+        val r = with(density) { corner.toPx() }.coerceAtMost((size.height) / 2f)
+        val right = size.width - t
+        val cy = size.height / 2f
+        val path = Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, right, size.height, androidx.compose.ui.geometry.CornerRadius(r)))
+            // The tail grows out of the right edge with soft shoulders and a rounded tip.
+            val tailPath = Path().apply {
+                moveTo(right - 1f, cy - t)
+                quadraticTo(right + t * .15f, cy - t * .55f, right + t * .85f, cy - t * .12f)
+                quadraticTo(right + t, cy, right + t * .85f, cy + t * .12f)
+                quadraticTo(right + t * .15f, cy + t * .55f, right - 1f, cy + t)
+                close()
+            }
+            op(this, tailPath, androidx.compose.ui.graphics.PathOperation.Union)
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
 
 /** How long the enlarged preview stays in the middle. */
 internal const val PREVIEW_ZOOM_HOLD_MS = 2000L
@@ -82,6 +108,9 @@ internal fun previewZoomScale(preview: Rect, page: Rect): Float {
             }
         }
     }
+
+    /** Build 173: a tap on the enlarged preview (or beside it) sends it back at once instead of after the hold. */
+    fun hide() { job?.cancel() }
 
     private companion object {
         val out = spring<Float>(dampingRatio = .56f, stiffness = 240f)
@@ -125,8 +154,11 @@ internal fun Modifier.previewZoom(zoom: PreviewZoom): Modifier =
     }
     var left by remember { mutableFloatStateOf(0f) }
     val scheme = MaterialTheme.colorScheme
-    val tail = 8.dp
-    Row(modifier
+    // Build 173: body and tail are one outline with one opaque fill. Before, a translucent surface of a glass design
+    // let the shadow under it shine through as a dark rectangle inside the bubble, and the tail had no shadow at all.
+    val fill = scheme.surfaceContainerHighest.compositeOver(scheme.surface.compositeOver(scheme.background))
+    val bubble = remember { SpeechBubbleShape(corner = 16.dp, tail = 9.dp) }
+    Column(modifier
         .onGloballyPositioned { left = it.positionInRoot().x }
         .graphicsLayer {
             val t = shift.value
@@ -135,19 +167,14 @@ internal fun Modifier.previewZoom(zoom: PreviewZoom): Modifier =
             rotationZ = -7f * t
             alpha = (1f - .35f * t.coerceIn(0f, 1f))
         }
+        .shadow(5.dp, bubble, clip = false)
+        .background(fill, bubble)
+        .clip(bubble)
+        .clickable(role = Role.Button, onClick = onTap)
+        .padding(start = 14.dp, top = 9.dp, bottom = 9.dp, end = 14.dp + 9.dp)
         .testTag("overview-preview-caption"),
-        verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(14.dp), color = scheme.surfaceContainerHighest, shadowElevation = 4.dp,
-            onClick = onTap) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.End) {
-                Text(tr("Vorschau"), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
-                Text(tr("Zum Vergrößern antippen"), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-            }
-        }
-        // The tail: a small triangle pointing right, at the preview.
-        Canvas(Modifier.size(tail, tail * 2)) {
-            val path = Path().apply { moveTo(0f, 0f); lineTo(size.width, size.height / 2f); lineTo(0f, size.height); close() }
-            drawPath(path, scheme.surfaceContainerHighest)
-        }
+        horizontalAlignment = Alignment.End) {
+        Text(tr("Vorschau"), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+        Text(tr("Zum Vergrößern antippen"), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
     }
 }

@@ -34,11 +34,19 @@ import dev.ambivalenton.openv.ui.theme.appCorner
     val accent=if(!style.colored)ink else entry.favorite.accentSeed?.let {Color(it)}?:MaterialTheme.colorScheme.primary
     val originAccent=if(!style.colored)ink else (if(entry.favorite.counterpole!=null)entry.favorite.originAccentSeed else entry.favorite.accentSeed)?.let {Color(it)}?:MaterialTheme.colorScheme.primary
     val compact=style.layout==OverviewCardLayout.COMPACT
-    AppCard(shape=appCorner(28.dp),elevation=CardDefaults.cardElevation(defaultElevation=3.dp),
-        colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow),
+    // Build 173: five more layouts draw their own content; the ticket has real notches, the poster the favourite's colour.
+    val designed=trip!=null && style.layout in DESIGNED_CARD_LAYOUTS
+    val ticket=designed && style.layout==OverviewCardLayout.TICKET
+    val cardShape=if(ticket) androidx.compose.runtime.remember {TicketShape()} else appCorner(28.dp)
+    val surface=MaterialTheme.colorScheme.surfaceContainerLow
+    val container=if(designed && style.layout==OverviewCardLayout.POSTER && style.colored)
+        androidx.compose.ui.graphics.lerp(surface,accent.copy(alpha=surface.alpha),.16f) else surface
+    AppCard(shape=cardShape,elevation=CardDefaults.cardElevation(defaultElevation=3.dp),
+        colors=CardDefaults.cardColors(containerColor=container),
         modifier=modifier.fillMaxWidth().testTag("overview-card-${entry.favorite.id}")
             .combinedClickable(enabled=trip!=null,role=androidx.compose.ui.semantics.Role.Button,
                 onLongClickLabel=tr("Weitere Verbindungen suchen"),onLongClick=onSearchConnections,onClick=onOpen)) {
+        if(designed && trip!=null) {DesignedCardContent(style.layout,entry,trip,fields,style,accent,originAccent);return@AppCard}
         Column(Modifier.padding(if(compact)14.dp else 20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(style.icon)FavoriteBadge(entry.favorite,size=(if(compact)34.dp else 42.dp)*dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.shownFavoriteIconScale,singleShape=true,shadow=true)

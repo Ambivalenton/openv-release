@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -109,7 +110,8 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
             if(pinned){
                 // While the preview is large the options step back under a light scrim (drawn only, never in the way).
                 val scrim=MaterialTheme.colorScheme.scrim
-                Spacer(Modifier.fillMaxSize().drawBehind{val t=zoom.progress.value.coerceIn(0f,1f);if(t>0f)drawRect(scrim,alpha=.28f*t)})
+                Spacer(Modifier.fillMaxSize().drawBehind{val t=zoom.progress.value.coerceIn(0f,1f);if(t>0f)drawRect(scrim,alpha=.28f*t)}
+                    .then(if(zoom.open)Modifier.clickable(interactionSource=null,indication=null,onClickLabel=tr("Vorschau verkleinern")){zoom.hide()} else Modifier))
                 stage(Modifier.align(Alignment.TopCenter).padding(top=12.dp,start=20.dp,end=20.dp))
             }
         }
@@ -136,7 +138,10 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
             .testTag("overview-design-preview"),shape=shape,
             color=MaterialTheme.colorScheme.background,shadowElevation=12.dp,tonalElevation=2.dp,
             border=BorderStroke(1.dp,MaterialTheme.colorScheme.outlineVariant)){
+            // Build 173: no frosted glass inside the miniature. The blur samples the real page by screen position, which
+            // a shrunk copy cannot line up with (it showed hard edges and black patches in the cards).
             Box(Modifier.fillMaxSize().clipToBounds()){
+                CompositionLocalProvider(dev.ambivalenton.openv.ui.theme.LocalFrostSource provides null){
                 Column(Modifier.miniature(page.width,page.height,scale).padding(start=24.dp,end=24.dp,top=20.dp),
                     verticalArrangement=Arrangement.spacedBy(24.dp)){
                     if(quotes)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth().testTag("overview-preview-frame").clickable(role=Role.Button,onClick=onFrame)){ink->
@@ -157,9 +162,12 @@ internal fun overviewDesignExample(store:StoredState,overview:OverviewUiState):O
                     }else Text(overview.error?:tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     if(example.fictional)Text(tr("Fiktives Beispiel · Reise nach Mordor"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                // Small, the whole miniature is one button that enlarges it; large, its frame can be tapped as before.
+                }
+                // Small, the whole miniature is one button that enlarges it; large, a tap sends it straight back (build 173).
                 if(zoom!=null&&!zoom.open)Box(Modifier.matchParentSize().clickable(role=Role.Button,onClickLabel=tr("Vorschau vergrößern")){zoom.show()}
                     .testTag("overview-preview-zoom"))
+                if(zoom!=null&&zoom.open)Box(Modifier.matchParentSize().clickable(role=Role.Button,onClickLabel=tr("Vorschau verkleinern")){zoom.hide()}
+                    .testTag("overview-preview-unzoom"))
             }
         }
     }
@@ -258,10 +266,12 @@ internal fun overviewMiniatureScale(pageWidth:Float,pageHeight:Float,width:Float
                 }
                 AppIcon(R.drawable.ic_chevron_right,tr("Übersicht-Design öffnen"))
             }
-            // The preview sits on the app's own background, as the overview itself.
+            // The preview sits on the app's own background, as the overview itself. Build 173: it is a picture, not a set
+            // of buttons – a tap anywhere on it opens the page (before, the card inside caught the tap and nothing happened).
             Surface(Modifier.fillMaxWidth().testTag("overview-design-selector-preview"),shape=appCorner(18.dp),
                 color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onSurface){
-                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Box{
+                Column(Modifier.padding(14.dp).clearAndSetSemantics{},verticalArrangement=Arrangement.spacedBy(10.dp)){
                     if(app.layout.shows(PageBlock.OVERVIEW_HEADER) && !app.quietMode && !app.minimalistMode)QuoteFrame(settings.quoteDecoration,Modifier.fillMaxWidth()){ink->
                         Box(Modifier.fillMaxWidth().heightIn(min=40.dp),contentAlignment=Alignment.Center){
                             FittedText(tr("Sprüche & Fakten"),Modifier.fillMaxWidth(),color=ink,
@@ -277,6 +287,8 @@ internal fun overviewMiniatureScale(pageWidth:Float,pageHeight:Float,width:Float
                         }
                     }else Text(tr("Aktuell sind keine Favoriten in deiner Übersicht sichtbar."),style=MaterialTheme.typography.bodyMedium,
                         color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box(Modifier.matchParentSize().clickable(onClickLabel=tr("Übersicht-Design öffnen"),onClick=onClick).testTag("overview-design-selector-open"))
                 }
             }
         }

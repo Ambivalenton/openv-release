@@ -133,6 +133,11 @@ fun ResultsScreen(
         if (waitingForRestore && !restoreAttempted) restoreToken?.let(ResultsRestore::decode)?.let { restoreAttempted = true; onRestore(it) }
     }
     val headerAnchor=remember {ChartHeaderAnchor()}
+    // Build 173: one loading wave for the band; while it shows, the chart below gives way and springs back after it.
+    val bandLoading = ui.trips.loading || ui.historyLoading || ui.pastLoading || ui.futureLoading
+    val bandRetry = pagingRetry(ui)
+    val waveMotion = dev.ambivalenton.openv.ui.components.rememberLoadingWaveMotion(bandLoading, ui.trips.error != null || bandRetry != null)
+    val followWave = Modifier.followsLoadingWave(waveMotion)
     val window = ui.journeyWindow
     var areaTop by remember { mutableFloatStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { areaTop = it.positionInRoot().y }) {
@@ -171,13 +176,12 @@ fun ResultsScreen(
                 }
             }
             item(key = "results-status-band") {
-                val loading = ui.trips.loading || ui.historyLoading || ui.pastLoading || ui.futureLoading
-                val retry = pagingRetry(ui)
+                val retry = bandRetry
                 // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
                 Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else 22.dp),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
-                    if (loading) LoadingWave(Modifier.testTag("results-loading"), isLoading = true, trouble = ui.trips.error != null || retry != null)
-                    else if (retry != null) PagingErrorRail(retry) {
+                    LoadingWave(waveMotion, if (waveMotion.visible) Modifier.testTag("results-loading") else Modifier)
+                    if (retry != null && !bandLoading && !waveMotion.visible) PagingErrorRail(retry) {
                         if (retry.past) onHistoricalConnections()
                         if (retry.future) onFutureConnections()
                     }
@@ -185,7 +189,7 @@ fun ResultsScreen(
             }
             ui.trips.error?.let { error ->
                 item(key = "results-error") {
-                    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(followWave.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val failure = ui.searchFailure
                         // H05: cause and matching step; bars that are already shown stay above.
                         if (failure != null) FailurePanel(failure, FailureContext.RESULTS, onFailureStep,
@@ -206,12 +210,12 @@ fun ResultsScreen(
                 }
             }
             if (timetableSource!=null) item(key = "regional-timetable-source") {
-                Text(timetableSource,Modifier.padding(horizontal=20.dp).testTag("regional-timetable-source"),
+                Text(timetableSource,followWave.padding(horizontal=20.dp).testTag("regional-timetable-source"),
                     style=MaterialTheme.typography.bodySmall)
             }
             if (trips.isNotEmpty()) {
                 item(key = COMPARISON_CHART_KEY) {
-                    Column(Modifier.fillMaxWidth().height(chartHeight).testTag("comparison-chart-container").semantics {
+                    Column(followWave.fillMaxWidth().height(chartHeight).testTag("comparison-chart-container").semantics {
                         customActions=buildList {
                             if(!ui.showingRegionalPlan && !ui.pastLoading && ui.canLoadPast)add(CustomAccessibilityAction(tr("Frühere Verbindungen laden")){onHistoricalConnections();true})
                             if(!ui.showingRegionalPlan && !ui.futureLoading && ui.canLoadFuture)add(CustomAccessibilityAction(tr("Weitere Verbindungen laden")){onFutureConnections();true})
@@ -242,7 +246,7 @@ fun ResultsScreen(
                 }
             }
             ui.sameLocationMessage?.let { index -> item(key = "same-location") {
-                SameLocationEasterEgg(index, Modifier.padding(horizontal = 20.dp), onChange = onChangeDestination) } }
+                SameLocationEasterEgg(index, followWave.padding(horizontal = 20.dp), onChange = onChangeDestination) } }
             if (
                 trips.isEmpty() &&
                     !ui.trips.loading &&
@@ -250,7 +254,7 @@ fun ResultsScreen(
                     ui.sameLocationMessage == null &&
                     !waitingForRestore
             )
-                item(key = "results-empty") { Text(tr("Keine passenden Verbindungen in diesem Zeitraum."), Modifier.padding(horizontal = 20.dp)) }
+                item(key = "results-empty") { Text(tr("Keine passenden Verbindungen in diesem Zeitraum."), followWave.padding(horizontal = 20.dp)) }
         }
     }
     }

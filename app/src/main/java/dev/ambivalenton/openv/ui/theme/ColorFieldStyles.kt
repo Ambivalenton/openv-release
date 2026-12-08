@@ -291,8 +291,185 @@ private class FieldMixer(spots: List<WallpaperDot>, softness: Float, private val
                 val fibre = 1f - abs(noise(x * 2.6f + 1.7f * cloud, y * .7f + s))
                 out[0] = (out[0] + .03f * cloud + .035f * fibre.let { it * it * it * it * it * it } - .01f).coerceIn(0f, 1f)
             }
+            FieldTexture.NETWORK -> network(x, y, out)
+            FieldTexture.TERRAZZO -> {
+                // Terrazzo: chips of stone in the colours of the spots (and a few light and dark ones) set into a calm ground.
+                mix(x, y, out)
+                out[0] = (out[0] * .9f + .07f).coerceIn(0f, 1f); out[1] *= .75f; out[2] *= .75f
+                val size = .62f
+                val gx = x / size; val gy = y / size
+                val ix = floor(gx).toInt(); val iy = floor(gy).toInt()
+                for (oy in -1..1) for (ox in -1..1) {
+                    val cxCell = ix + ox; val cyCell = iy + oy
+                    if (hash(cxCell, cyCell, style.seed + 23) < .3f) continue
+                    val px = cxCell + .5f + .6f * (hash(cxCell * 3, cyCell, style.seed) - .5f)
+                    val py = cyCell + .5f + .6f * (hash(cyCell * 5, cxCell, style.seed) - .5f)
+                    val dx = gx - px; val dy = gy - py
+                    val angle = kotlin.math.atan2(dy, dx)
+                    val k = hash(cxCell + 101, cyCell - 7, style.seed)
+                    // An irregular stone: its radius wobbles with the angle.
+                    val radius = (.13f + .2f * k) * (1f + .22f * sin(angle * 3f + k * 9f) + .12f * sin(angle * 5f - k * 4f))
+                    if (sqrt(dx * dx + dy * dy) < radius) {
+                        val pick = hash(cxCell - 13, cyCell + 29, style.seed)
+                        when {
+                            pick < .14f -> { out[0] = .95f; out[1] = 0f; out[2] = 0f }
+                            pick < .26f -> { out[0] = .26f; out[1] *= .4f; out[2] *= .4f }
+                            n > 0 -> { val i = (pick * n * 7).toInt().mod(n); out[0] = (l[i] * .92f + .04f).coerceIn(0f, 1f); out[1] = a[i] * 1.1f; out[2] = b[i] * 1.1f }
+                        }
+                    }
+                }
+            }
+            FieldTexture.GRAPH -> {
+                // Graph paper: fine lines every quarter field, a stronger one every field.
+                mix(x, y, out)
+                fun lineAt(v: Float, pitch: Float, width: Float): Float { val t = fract(v / pitch); return 1f - smoothstep(width * .4f, width, minOf(t, 1f - t) * pitch) }
+                val fine = maxOf(lineAt(x, .25f, .022f), lineAt(y, .25f, .022f))
+                val bold = maxOf(lineAt(x, 1f, .04f), lineAt(y, 1f, .04f))
+                val ink = if (out[0] > .6f) -1f else 1f
+                out[0] = (out[0] + ink * (.06f * fine + .1f * bold)).coerceIn(0f, 1f)
+            }
+            FieldTexture.SCALES -> {
+                // Scales of waves (seigaiha): rows of half-overlapping circles, each with three rings, lit at its crown.
+                val r = .62f
+                val row = floor(y / (r * .5f)).toInt()
+                var cxBest = 0f; var cyBest = 0f; var dBest = -1f
+                // The circle drawn last (lowest row, in front) that holds the point wins.
+                for (rr in row + 2 downTo row - 1) {
+                    val shift = if (rr and 1 == 0) 0f else r
+                    val cyRow = rr * r * .5f
+                    val col = floor((x - shift) / (2f * r) + .5f)
+                    val cxRow = col * 2f * r + shift
+                    val d = sqrt((x - cxRow).let { it * it } + (y - cyRow).let { it * it })
+                    if (d < r && y <= cyRow) { cxBest = cxRow; cyBest = cyRow; dBest = d; break }
+                }
+                if (dBest < 0f) { mix(x, y, out); return }
+                mix(cxBest, cyBest - r * .4f, out)
+                val ring = fract(dBest / r * 3f)
+                val line = 1f - smoothstep(.06f, .2f, abs(ring - .5f))
+                val crown = (cyBest - y) / r
+                out[0] = (out[0] + .05f * crown - .09f * line + (if (dBest > r * .94f) -.06f else 0f)).coerceIn(0f, 1f)
+            }
+            FieldTexture.ARCS -> {
+                // Arcs (Truchet tiles): each tile joins its edges with two quarter circles, turned by the seed – the
+                // bands run on and on like tracks through the field.
+                mix(x, y, out)
+                val size = .8f
+                val gx = x / size; val gy = y / size
+                val ix = floor(gx).toInt(); val iy = floor(gy).toInt()
+                var u = gx - ix; val v = gy - iy
+                if (hash(ix, iy, style.seed + 3) < .5f) u = 1f - u
+                val d = minOf(abs(sqrt(u * u + v * v) - .5f), abs(sqrt((1f - u) * (1f - u) + (1f - v) * (1f - v)) - .5f))
+                val band = 1f - smoothstep(.1f, .14f, d)
+                val core = 1f - smoothstep(.0f, .05f, d)
+                out[0] = (out[0] + .09f * band + .05f * core - .03f).coerceIn(0f, 1f)
+                out[1] *= 1f + .15f * band; out[2] *= 1f + .15f * band
+            }
+            FieldTexture.BANDS -> {
+                // Retro bands: broad parallel bands that bend once across the field, as on a seventies wall.
+                mix(x, y, out)
+                val bendX = (hash(style.seed, 2, 9) - .5f) * 2f
+                val t = (x * .55f + y * .8f + 1.3f * sin(y * .38f + bendX * 2f + s * .1f)) * .9f
+                val k = floor(t).toInt().mod(4)
+                val u = fract(t)
+                val edge = 1f - smoothstep(.0f, .04f, minOf(u, 1f - u))
+                val shade = when (k) { 0 -> .08f; 1 -> .02f; 2 -> -.05f; else -> -.1f }
+                out[0] = (out[0] + shade - .03f * edge).coerceIn(0f, 1f)
+                out[1] *= 1f + .25f * (k - 1.5f) / 1.5f; out[2] *= 1f + .25f * (k - 1.5f) / 1.5f
+            }
         }
     }
+
+    /**
+     * Build 173 · Netzplan: a little transit map over the field. Four lines run in steps of 45° from the edges through
+     * the field, each in the colour of one of the spots (stronger and evened in lightness, as on a real map), with a
+     * light casing; their bends and a few points between them are stations, white with a dark ring. The ground pales
+     * a little, like the paper of a map. Where the lines lie depends on the seed.
+     */
+    private fun network(x: Float, y: Float, out: FloatArray) {
+        mix(x, y, out)
+        out[0] = (out[0] * .88f + .1f).coerceIn(0f, 1f); out[1] *= .7f; out[2] *= .7f
+        val half = .1f; val casing = .05f; val aa = .035f
+        for (k in mapLines.indices) {
+            val line = mapLines[k]
+            var d = Float.MAX_VALUE
+            var i = 0
+            while (i + 3 < line.size) { d = minOf(d, segmentDistance(x, y, line[i], line[i + 1], line[i + 2], line[i + 3])); i += 2 }
+            if (d > half + casing + aa) continue
+            val c = lineColour[k]
+            val cased = 1f - smoothstep(half + casing - aa, half + casing, d)
+            out[0] = out[0] + (.97f - out[0]) * cased; out[1] *= 1f - cased; out[2] *= 1f - cased
+            val inside = 1f - smoothstep(half - aa, half, d)
+            out[0] += (c[0] - out[0]) * inside; out[1] += (c[1] - out[1]) * inside; out[2] += (c[2] - out[2]) * inside
+        }
+        for (st in stations.indices step 2) {
+            val d = sqrt((x - stations[st]).let { it * it } + (y - stations[st + 1]).let { it * it })
+            if (d > .2f) continue
+            val ring = 1f - smoothstep(.17f - aa, .17f, d)
+            val fill = 1f - smoothstep(.11f - aa, .11f, d)
+            out[0] += (.18f - out[0]) * ring; out[1] *= 1f - ring; out[2] *= 1f - ring
+            out[0] += (.98f - out[0]) * fill
+        }
+        out[0] = out[0].coerceIn(0f, 1f)
+    }
+
+    /** The network's lines as flat lists of points (x0, y0, x1, y1, …) and its stations, built once per field. */
+    private val mapLines: List<FloatArray>
+    private val stations: FloatArray
+    private val lineColour: List<FloatArray>
+
+    init {
+        val lines = ArrayList<FloatArray>(); val stops = ArrayList<Float>()
+        val cols = WALLPAPER_GRID_COLUMNS.toFloat(); val rows = WALLPAPER_GRID_ROWS.toFloat()
+        val dirX = floatArrayOf(1f, .70710677f, 0f, -.70710677f, -1f, -.70710677f, 0f, .70710677f)
+        val dirY = floatArrayOf(0f, .70710677f, 1f, .70710677f, 0f, -.70710677f, -1f, -.70710677f)
+        val seed = style.seed
+        for (k in 0 until 4) {
+            // Start on one side (each line on another), heading into the field.
+            var px: Float; var py: Float; var dir: Int
+            when (k) {
+                0 -> { px = -.5f; py = 1.5f + hash(k, 1, seed) * (rows * .45f); dir = 0 }
+                1 -> { px = .8f + hash(k, 2, seed) * (cols - 1.6f); py = -.5f; dir = 2 }
+                2 -> { px = cols + .5f; py = rows * .5f + hash(k, 3, seed) * (rows * .4f); dir = 4 }
+                else -> { px = .8f + hash(k, 4, seed) * (cols - 1.6f); py = rows + .5f; dir = 6 }
+            }
+            val points = ArrayList<Float>(); points.add(px); points.add(py)
+            for (step in 0 until 9) {
+                val length = 1.2f + 2.6f * hash(k * 31 + step, step * 7 + 1, seed)
+                px += dirX[dir] * length; py += dirY[dir] * length
+                points.add(px); points.add(py)
+                val inside = px in 0f..cols && py in 0f..rows
+                if (inside && step % 2 == 0) { stops.add(px); stops.add(py) }
+                if (px < -1f || py < -1f || px > cols + 1f || py > rows + 1f) break
+                // Turn by 45° now and then; never back into itself.
+                val turn = hash(k * 17 + step, step * 13 + 5, seed)
+                dir = (dir + when { turn < .3f -> -1; turn > .7f -> 1; else -> 0 }).mod(8)
+                // Keep heading into the field when close to an edge.
+                if (px < .6f && dirX[dir] < 0f) dir = 0
+                if (px > cols - .6f && dirX[dir] > 0f) dir = 4
+                if (py < .6f && dirY[dir] < 0f) dir = 2
+                if (py > rows - .6f && dirY[dir] > 0f) dir = 6
+            }
+            lines.add(points.toFloatArray())
+        }
+        mapLines = lines; stations = stops.toFloatArray()
+        // Each line in the colour of a spot; with fewer spots the hue turns on. Lightness evened, chroma raised.
+        lineColour = (0 until 4).map { k ->
+            val i = k % n.coerceAtLeast(1)
+            var la = if (n > 0) a[i] else .1f; var lb = if (n > 0) b[i] else .05f
+            if (k >= n) { val turn = (k / n.coerceAtLeast(1)) * 1.9f; val c = cos(turn); val sn = sin(turn); val ta = la * c - lb * sn; lb = la * sn + lb * c; la = ta }
+            val chroma = hypot2(la, lb)
+            val wanted = maxOf(chroma * 1.25f, .11f)
+            if (chroma < .001f) { la = wanted; lb = 0f } else { la *= wanted / chroma; lb *= wanted / chroma }
+            floatArrayOf(((if (n > 0) l[i] else .6f) * .4f + .36f).coerceIn(.42f, .7f), la, lb)
+        }
+    }
+}
+
+/** Distance from (x, y) to the segment (x0, y0)–(x1, y1). */
+private fun segmentDistance(x: Float, y: Float, x0: Float, y0: Float, x1: Float, y1: Float): Float {
+    val vx = x1 - x0; val vy = y1 - y0
+    val t = (((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy).coerceAtLeast(1e-6f)).coerceIn(0f, 1f)
+    return hypot2(x - (x0 + t * vx), y - (y0 + t * vy))
 }
 
 private const val PI_F = 3.1415927f

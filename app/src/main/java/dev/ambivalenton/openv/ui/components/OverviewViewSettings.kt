@@ -137,11 +137,15 @@ internal fun overviewViewSummary(settings: OverviewSettings): String = when (set
  * small spring; every tile shows what it does (a font, a size, a colour) instead of only naming it.
  */
 @Composable internal fun <T> ChoiceTiles(options: List<T>, selected: T, onSelect: (T) -> Unit, tag: (T) -> String, label: (T) -> String,
-    modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 64.dp, content: @Composable ColumnScope.(T, Boolean) -> Unit) {
+    modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 64.dp, columns: Int = options.size,
+    content: @Composable ColumnScope.(T, Boolean) -> Unit) {
     val calm = calmMotion()
     val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
+    // Build 173: more options than fit in a row wrap into rows of [columns]; the last row keeps the same tile width.
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    options.chunked(columns.coerceAtLeast(1)).forEach { row ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        row.forEach { option ->
             val chosen = option == selected
             val scale by animateFloatAsState(if (chosen) 1f else .96f,
                 if (calm) snap() else spring(dampingRatio = .45f, stiffness = Spring.StiffnessMediumLow), label = "choice-scale")
@@ -158,6 +162,9 @@ internal fun overviewViewSummary(settings: OverviewSettings): String = when (set
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) { content(option, chosen) }
             }
         }
+        repeat(columns.coerceAtLeast(1) - row.size) { Spacer(Modifier.weight(1f)) }
+    }
+    }
     }
 }
 
@@ -281,7 +288,7 @@ internal fun overviewViewSummary(settings: OverviewSettings): String = when (set
     val colors = MaterialTheme.colorScheme
     OptionHeading(tr("Layout"))
     ChoiceTiles(OverviewCardLayout.entries, style.layout, { l -> change { it.copy(layout = l) } }, { "overview-card-layout-${it.name}" },
-        { it.title }, height = 84.dp) { layout, chosen ->
+        { it.title }, height = 84.dp, columns = 4) { layout, chosen ->
         val ink = if (chosen) colors.primary else colors.onSurfaceVariant
         val soft = ink.copy(alpha = .35f)
         Canvas(Modifier.size(52.dp, 36.dp)) {
@@ -302,6 +309,49 @@ internal fun overviewViewSummary(settings: OverviewSettings): String = when (set
                     drawRoundRect(soft, Offset(6f, 25f), Size(size.width - 12f, 2f), r)
                     drawRoundRect(ink, Offset(10f, 22f), Size(size.width * .32f, 8f), CornerRadius(4f))
                     drawRoundRect(ink.copy(alpha = .7f), Offset(size.width * .55f, 22f), Size(size.width * .3f, 8f), CornerRadius(4f))
+                }
+                OverviewCardLayout.COUNTDOWN -> {
+                    // A big number, a rule, two short lines.
+                    drawRoundRect(ink, Offset(6f, 8f), Size(11f, 14f), r); drawRoundRect(soft, Offset(6f, 25f), Size(11f, 3f), r)
+                    drawRoundRect(soft, Offset(21f, 7f), Size(1.6f, size.height - 14f), r)
+                    drawRoundRect(ink, Offset(26f, 9f), Size(size.width - 32f, 5f), r)
+                    drawRoundRect(soft, Offset(26f, 18f), Size(size.width * .3f, 4f), r)
+                    drawRoundRect(ink.copy(alpha = .7f), Offset(26f, 25f), Size(10f, 4f), CornerRadius(2f))
+                }
+                OverviewCardLayout.TICKET -> {
+                    // Stub and perforation with its two notches.
+                    val x = size.width * .36f
+                    drawCircle(soft, 4f, Offset(x, 0f)); drawCircle(soft, 4f, Offset(x, size.height))
+                    var y = 6f; while (y < size.height - 6f) { drawRect(soft, Offset(x - .8f, y), Size(1.6f, 3f)); y += 6f }
+                    drawRoundRect(ink, Offset(5f, 11f), Size(x - 10f, 7f), r); drawRoundRect(soft, Offset(5f, 21f), Size(x - 12f, 3f), r)
+                    drawRoundRect(ink, Offset(x + 5f, 9f), Size(size.width - x - 11f, 5f), r)
+                    drawRoundRect(soft, Offset(x + 5f, 18f), Size((size.width - x) * .5f, 4f), r)
+                    drawRoundRect(ink.copy(alpha = .7f), Offset(x + 5f, 25f), Size(9f, 4f), CornerRadius(2f))
+                }
+                OverviewCardLayout.STATIONS -> {
+                    // Three stops on a line with their names.
+                    drawLine(ink.copy(alpha = .7f), Offset(10f, 8f), Offset(10f, size.height - 8f), 2f)
+                    for (i in 0..2) {
+                        val y = 8f + i * (size.height - 16f) / 2f
+                        drawCircle(ink, if (i == 1) 2.6f else 3.4f, Offset(10f, y))
+                        drawRoundRect(if (i == 1) soft else ink, Offset(17f, y - 2f), Size(size.width * (if (i == 1) .4f else .55f), 4f), r)
+                    }
+                }
+                OverviewCardLayout.POSTER -> {
+                    // A tinted card, a big headline and a watermark.
+                    drawRoundRect(ink.copy(alpha = .14f), Offset(2f, 2f), Size(size.width - 4f, size.height - 4f), CornerRadius(7f))
+                    drawCircle(ink.copy(alpha = .22f), 11f, Offset(size.width - 7f, 7f))
+                    drawRoundRect(ink, Offset(6f, 8f), Size(size.width * .58f, 7f), r)
+                    drawRoundRect(ink, Offset(6f, 22f), Size(size.width * .3f, 8f), r)
+                    drawRoundRect(soft, Offset(size.width - 18f, 25f), Size(12f, 5f), r)
+                }
+                OverviewCardLayout.SIGNS -> {
+                    // Line signs with chevrons between them.
+                    drawRoundRect(soft, Offset(6f, 6f), Size(size.width * .45f, 4f), r)
+                    drawRoundRect(ink, Offset(6f, 15f), Size(13f, 9f), CornerRadius(3f))
+                    drawRoundRect(ink.copy(alpha = .7f), Offset(25f, 15f), Size(13f, 9f), CornerRadius(3f))
+                    drawLine(soft, Offset(20.5f, 17f), Offset(23f, 19.5f), 1.4f); drawLine(soft, Offset(23f, 19.5f), Offset(20.5f, 22f), 1.4f)
+                    drawRoundRect(soft, Offset(6f, 28f), Size(size.width * .5f, 3f), r)
                 }
             }
         }

@@ -100,8 +100,9 @@ enum class SettingsPage(val titleKey: String, val detailKey: String="") {
     excluded:Set<SettingsPage> = emptySet(),onSecretHold:((SettingsPage)->Unit)?=null,inlineContent:@Composable (SettingsPage)->Unit={}) {
     page.children.filterNot {it in excluded}.forEachIndexed {index,child->
         child.groupKey?.let {key->
-            Text(tr(key),Modifier.padding(start=4.dp,top=if(index==0) 4.dp else 14.dp).testTag("settings-group-${child.name}")
-                .semantics {heading()},style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)
+            // Build 173: in the language of the page headings – a small bloom, the name, a hairline that fades out.
+            dev.ambivalenton.openv.ui.components.GroupHeading(tr(key),Modifier.padding(start=4.dp,top=if(index==0) 4.dp else 14.dp)
+                .testTag("settings-group-${child.name}"))
         }
         // 2.8: three seconds on "Design & Darstellung" open the hidden window; a tap still opens the page.
         val secret=if(child==SettingsPage.DESIGN && onSecretHold!=null) Modifier.secretHold {onSecretHold(child)} else Modifier

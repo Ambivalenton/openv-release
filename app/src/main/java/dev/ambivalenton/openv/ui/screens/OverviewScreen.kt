@@ -150,6 +150,8 @@ fun OverviewScreen(
     // Build 164: a check in the background, while connections are on screen, shows nothing (no loading line that pushes
     // the rows down and pulls them up again); only an overview with nothing to show yet says that it is searching.
     val searching = overviewSearching(ui)
+    // Build 173: the header's loading wave pushes the connections below it down while it shows (only when they follow it).
+    val waveMotion = dev.ambivalenton.openv.ui.components.rememberLoadingWaveMotion(searching, ui.error != null)
     val introVisible = remember { MutableTransitionState(showHeader || searching) }
     introVisible.targetState = showHeader || searching
     val uri = LocalUriHandler.current
@@ -237,17 +239,18 @@ fun OverviewScreen(
                                     onOpenHistory={chronicle=true},
                                 )
                             }
-                        LoadingWave(isLoading = searching, trouble = ui.error != null)
+                        LoadingWave(waveMotion)
                     }
                 }
             }
         }
+        val followWave = if (journeysFirst) Modifier else Modifier.followsLoadingWave(waveMotion)
         fun journeysBlock() {
         // Build 161: "Bildschirmansicht" – all connections as rows of one display.
         if (settings.shownView == OverviewView.SCREEN && store != null) {
             item(key = "overview-screen") {
                 OverviewScreenBoard(store, ui.entries, settings.screen, onOpenConnection, searching = searching || !ui.ready,
-                    Modifier.then(if (firstReadyIndex >= 0) Modifier.tutorialTarget("overview-connection") else Modifier))
+                    followWave.then(if (firstReadyIndex >= 0) Modifier.tutorialTarget("overview-connection") else Modifier))
             }
             return
         }
@@ -264,6 +267,7 @@ fun OverviewScreen(
                     placementSpec = androidx.compose.animation.core.spring(dampingRatio = .86f, stiffness = 380f,
                         visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold),
                     fadeOutSpec = tween(160)))
+                    .then(followWave)
                     .graphicsLayer { alpha = dim }
                     .then(if (settled) Modifier else Modifier.semantics { stateDescription = savedState }),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {

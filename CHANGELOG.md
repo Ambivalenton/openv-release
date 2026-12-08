@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.1] (173) · 2026-12-08
+
+- Neue Ladewelle im Stil von Material 3 Expressive. Sie ist eine kräftige Welle in der Akzentfarbe, federt aus der Mitte auf und fließt wie eine Flüssigkeit. Solange sie zu sehen ist, schiebt sie die Inhalte darunter in einer weichen Bewegung etwas nach unten, etwa die Minuten und Balken im Balkendiagramm oder die Verbindungen der Übersicht.
+  - Bei einem Ladefehler bekommt die Akzentfarbe einen Rotstich, die Wellen rücken enger zusammen und die Linie wird dicker.
+  - Klappt alles, schimmert sie kurz grün, streckt sich zu einer geraden Linie und wird dünner, bis sie verschwindet.
+  - Erst danach federn die Inhalte mit etwas Schwung zurück an ihren Platz. Mit „Bewegung reduzieren“ steht die Welle still und schiebt nichts.
+- Überschriften wie „Favoriten“ oder die Gruppen der Einstellungen stehen jetzt ohne Kontur frei auf dem Hintergrund. Vor dem Titel sitzt eine kleine Blüte in der Designfarbe, die sich beim Erscheinen federnd entfaltet. Hinter dem Titel läuft eine feine Linie aus, die nach rechts verblasst. Ein weicher Schein in der Gegenfarbe hält die Schrift auch auf Bildern lesbar.
+- Übersicht-Design:
+  - Fünf neue Kartenlayouts: Countdown (große Minutenzahl bis zum Losgehen), Fahrkarte (mit Abriss und Perforation), Stationen (Umstiege als Linie mit Halten), Plakat (großer Titel mit Symbol als Wasserzeichen) und Linienschilder (die Linien der Fahrt als Schilderkette).
+  - Die Sprechblase „Vorschau“ zeigt kein Rechteck mehr in sich.
+  - Die Miniatur stellt Kartenhintergründe ohne harte Kante und dunklen Rand dar.
+  - Ein Tippen auf die vergrößerte Vorschau oder daneben verkleinert sie sofort.
+- Design & Darstellung: Ein Tippen auf die Vorschau der Übersicht öffnet „Übersicht-Design“.
+- Hintergrund-Generator: Es gibt sechs neue Strukturen, nämlich Netzplan (Linien im 45°-Raster mit Haltestellen in den Farben des Felds), Terrazzo, Karopapier, Schuppen, Bögen und Retro-Bänder.
+
 ## [1.2.5.0] (172) · 2026-12-07
 
 - Die Ladewelle ist jetzt eine gleichmäßig dünne, wirklich wellenförmige Linie. Vorher schwoll sie in der Mitte an und wirkte wie ein Wurm. Leichte Unregelmäßigkeiten bleiben: Die Wellenkämme rücken etwas auseinander und zusammen und sind unterschiedlich hoch. An den Enden läuft sie ruhig aus. Sie zeichnet sich in einer eigenen Ebene neu, sodass Diagramm und Listen um sie herum dabei nicht mitgezeichnet werden.

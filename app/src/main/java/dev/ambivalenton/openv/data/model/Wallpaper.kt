@@ -120,7 +120,8 @@ fun isWallpaperName(name: String?): Boolean = name != null && Regex("wall-[0-9]{
  */
 /** Build 167: the first five; build 171: twelve more (stored by name, so the order may grow at the end). */
 @Serializable enum class FieldTexture { SMOOTH, FLUTED, CONTOURS, FACETS, SILK,
-    RIPPLES, DUNES, WEAVE, MOSAIC, HONEYCOMB, HALFTONE, BRUSHED, CRACKLE, CAUSTICS, PINSTRIPE, SHIMMER, PAPER }
+    RIPPLES, DUNES, WEAVE, MOSAIC, HONEYCOMB, HALFTONE, BRUSHED, CRACKLE, CAUSTICS, PINSTRIPE, SHIMMER, PAPER,
+    /** Build 173. */ NETWORK, TERRAZZO, GRAPH, SCALES, ARCS, BANDS }
 
 @Serializable data class FieldStyle(
     /** 0 = no flowing; else 0.25 (as calm as the middle of the slider) … 1 (strongly marbled). */

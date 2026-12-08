@@ -215,6 +215,26 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
   - `FieldStyle` hat neu `textureStrength`, `lightness` und `vignette`, mit Standardwerten, damit alte Felder gleich bleiben.
   - `FieldTexture` wächst um zwölf Strukturen; neue Einträge immer am Ende anfügen.
 
+## Ladewelle, Überschriften, Kartenlayouts (ab 1.2.5.1)
+
+- **Ladewelle:**
+  - `LoadingWaveMotion` (`rememberLoadingWaveMotion(isLoading, trouble)`) hält Spannweite, Wellenhöhe, Strichstärke, Wellenlänge, Rot- und Grünstich und die Verdrängung als `Animatable`s.
+  - `load` federt die Welle auf und schiebt Folgeinhalte um `LoadingWaveDrop` (14 dp) ohne Überschwingen nach unten. `leave` beendet sie entweder als Erfolg (grün, gerade, volle Breite) oder als Fehler (rötlich, zur Mitte). Danach wird der Strich dünner, und erst dann federt die Verdrängung mit Überschwingen (Dämpfung 0,38) auf 0 zurück.
+  - `Modifier.followsLoadingWave` verschiebt nur die Grafikebene, sodass nichts neu angeordnet wird. Genutzt wird es im Balkendiagramm (`ResultsScreen`) und in der Übersicht, wenn die Verbindungen unter dem Kopf stehen.
+  - Mit „Bewegung reduzieren“ oder ohne Systemanimationen werden alle Werte direkt gesetzt, und es gibt keine Verdrängung.
+- **Überschriften:**
+  - `SectionHeading` und `GroupHeading` (Gruppen der Einstellungen) teilen `OrganicHeading`: eine Blüte (abgerundete Vierblattform), den Titel in `headingInk` mit weichem `Shadow`-Schein in der Gegenfarbe und eine auslaufende Linie (höchstens 160 dp).
+  - Es gibt keinen Konturstrich mehr. TalkBack liest einen Text und erkennt ihn als Überschrift.
+- **Kartenlayouts:**
+  - `OverviewCardLayout` hat zusätzlich COUNTDOWN, TICKET, STATIONS, POSTER und SIGNS. `DesignedCardContent` (`OverviewCardLayouts.kt`) zeichnet sie.
+  - Die Fahrkarte nutzt `TicketShape`: ein abgerundetes Rechteck mit zwei Kerben am Abriss, das RTL berücksichtigt.
+- **Übersicht-Design-Vorschau:**
+  - Die Miniatur setzt `LocalFrostSource` auf null. Milchglas tastet den Bildschirm nach Position ab und passt deshalb in der skalierten Ebene nicht.
+  - `PreviewZoom.hide()` bricht das Halten ab.
+  - `SpeechBubbleShape` ist eine einzige Kontur mit deckender Füllung.
+  - `OverviewDesignSelector` legt eine Tippfläche über die Vorschau, damit die innere Karte den Tipp nicht abfängt.
+- **Generator:** Neu sind die Strukturen `NETWORK` (Netzplan), `TERRAZZO`, `GRAPH`, `SCALES`, `ARCS` und `BANDS`. Der Netzplan baut seine vier Linien einmal je Feld im `FieldMixer`-Konstruktor aus dem Seed auf, in Schritten von 45°, mit Haltestellen an jeder zweiten Biegung.
+
 ## Einstellungen in acht Bereichen (ab 1.2.4.8)
 
 Ziel: Jede Einstellung hat genau einen Ort, und eine Seite enthält, was denselben Teil der App verändert. Die Startseite zeigt drei Gruppen (`SettingsPage.groupKey`, ab 1.2.4.9), darunter höchstens zwei Ebenen. Die Reihenfolge der Enum-Einträge ist die Reihenfolge auf den Seiten.

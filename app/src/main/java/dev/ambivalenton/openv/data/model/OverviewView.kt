@@ -47,12 +47,27 @@ enum class OverviewCardLayout {
     /** One line: destination, departure and arrival. */
     COMPACT,
     /** The journey as a bar of its parts between departure and arrival. */
-    TIMELINE;
+    TIMELINE,
+    /** Build 173: the minutes until it is time to go, large, beside destination and lines. */
+    COUNTDOWN,
+    /** Build 173: a ticket – departure on the stub, destination and arrival behind the perforation. */
+    TICKET,
+    /** Build 173: the stations of the journey one below the other on a line in the colours of the rides. */
+    STATIONS,
+    /** Build 173: a poster – the destination as a large headline on the favourite's colour, the times below. */
+    POSTER,
+    /** Build 173: the rides as line signs one after another, each with its departure. */
+    SIGNS;
 
     val title: String get() = when (this) {
         DETAILED -> tr("Ausführlich")
         COMPACT -> tr("Kompakt")
         TIMELINE -> tr("Zeitleiste")
+        COUNTDOWN -> tr("Countdown")
+        TICKET -> tr("Fahrkarte")
+        STATIONS -> tr("Stationen")
+        POSTER -> tr("Plakat")
+        SIGNS -> tr("Linienschilder")
     }
 }
 

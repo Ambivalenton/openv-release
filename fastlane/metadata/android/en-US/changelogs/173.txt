@@ -1,0 +1,5 @@
+• New loading wave: bold, fluid, pushes content aside; red tint on errors, green exit on success.
+• Headings stand free with a small bloom and a fading line.
+• Five new card layouts for the overview.
+• Overview design: cleaner preview that closes at once when tapped.
+• Six new generator textures, including a network map.

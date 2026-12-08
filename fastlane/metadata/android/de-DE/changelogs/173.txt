@@ -1,0 +1,5 @@
+• Neue Ladewelle: kräftig, flüssig, schiebt Inhalte beiseite; Rotstich bei Fehlern, grüner Abgang bei Erfolg.
+• Überschriften frei mit kleiner Blüte und auslaufender Linie.
+• Fünf neue Kartenlayouts für die Übersicht.
+• Übersicht-Design: Vorschau sauberer, schließt beim Tippen sofort.
+• Sechs neue Generator-Strukturen, darunter Netzplan.
