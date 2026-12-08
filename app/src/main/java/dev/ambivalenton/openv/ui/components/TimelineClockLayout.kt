@@ -113,9 +113,10 @@ fun timelineColumnLayout(trip:Trip,minuteDp:Float,fontScale:Float):TimelineColum
                 walking=true,placement=TimelineClockPlacement.WALK_BOTTOM,walkIndex=index)
             else -> null
         }
+        // A small tolerance: a frame grown to exactly one clock height must not lose its time to rounding.
         when {
-            upper!=null && lower!=null && room>=height*2+2f -> {walkLabels+=upper;walkLabels+=lower}
-            room<height -> Unit
+            upper!=null && lower!=null && room>=height*2+2f-.01f -> {walkLabels+=upper;walkLabels+=lower}
+            room<height-.01f -> Unit
             upper!=null && lower!=null -> walkLabels+=if(upper.walking && !lower.walking) lower
                 else if(lower.walking && !upper.walking) upper else if(upper.walking) upper else lower
             else -> listOfNotNull(upper,lower).forEach {walkLabels+=it}

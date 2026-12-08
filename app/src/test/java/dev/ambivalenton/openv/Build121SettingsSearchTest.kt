@@ -18,15 +18,16 @@ class Build121SettingsSearchTest {
 
     @Test fun fussFindsTheFootprintsAndTheWalkingPace() {
         val hits = hits("Fuß")
-        assertTrue(hits.joinToString { "${it.page}:${it.titleKey}" }, hits.any { it.page == SettingsPage.TIMELINE && it.titleKey == "Fußabdrücke" })
+        // Build 175: the footprints only belong to the timeline and live on "Fußwege & Navigation".
+        assertTrue(hits.joinToString { "${it.page}:${it.titleKey}" }, hits.any { it.page == SettingsPage.WALKING && it.titleKey.startsWith("Fußabdr") })
         assertTrue(hits.any { it.page == SettingsPage.WALKING })
         // Spelled without ß, too.
-        assertTrue(hits("fuss").any { it.page == SettingsPage.TIMELINE })
+        assertTrue(hits("fuss").any { it.page == SettingsPage.WALKING })
     }
 
     @Test fun wordsInsideCompoundsAndDescriptionsAreFound() {
-        assertTrue(hits("abdruck").any { it.page == SettingsPage.TIMELINE })
-        assertTrue(hits("Punktlinie").any { it.page == SettingsPage.TIMELINE })
+        assertTrue(hits("abdruck").any { it.page == SettingsPage.WALKING })
+        assertTrue(hits("Punktlinie").any { it.page == SettingsPage.WALKING })
         // A long description is shown as a passage under the page's name.
         val akku = hits("Akku")
         assertTrue(akku.any { it.page == SettingsPage.MODES })
