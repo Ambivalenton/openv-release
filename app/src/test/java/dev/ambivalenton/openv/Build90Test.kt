@@ -18,7 +18,6 @@ class Build90Test {
     private val now=1_800_000_000_000L
     private val a=Location("Bochum Hbf","a",51.47,7.22,"VRR");private val m=Location("Essen Hbf","m",51.45,7.01,"VRR")
     private val b=Location("Dortmund Hbf","b",51.51,7.45,"VRR")
-    private val fringe=4f;private val approach=12f
     private fun seg(id:String,from:Location,to:Location,s:Long,e:Long,t:LineType,n:String)=TripSegment(id,from,to,s,e,t,n)
     /** Walk – ride – (transfer) ride – walk, as the chart draws them. */
     private fun trip(i:Int,endWalk:Int=6):Trip {
@@ -46,21 +45,21 @@ class Build90Test {
         assertTrue(narrow.widthPx<85*3)
     }
 
-    @Test fun everyColumnInViewFitsFromTheFirstDepartureToTheBottomFootstepsIncluded() {
-        val extents=ChartExtentTable(trips,1f,fringe,approach)
+    @Test fun everyColumnInViewFitsFromTheFirstDepartureToTheBottomWalkFramesIncluded() {
+        val extents=ChartExtentTable(trips,1f)
         val origin=trips.first().startTime
         for(first in 0..4) {
             val frame=chartWindowFrame(trips,extents,first,5,origin,6f,700f)
             var lowest=0f
             for(j in first until first+5) {
-                val e=timelineColumnExtent(trips[j],frame.scale,1f,fringe,approach)
+                val e=timelineColumnExtent(trips[j],frame.scale,1f)
                 val y=frame.yDp((trips[j].startTime-origin)/60_000f)
                 assertTrue("column $j starts below the top",y-e.lead>=6f-.5f)
                 assertTrue("column $j ends above the bottom",y+e.depth<=706f+.5f)
                 lowest=maxOf(lowest,y+e.depth)
             }
             // The leftmost column's highest element stands at the top, the lowest end just at the bottom.
-            val left=timelineColumnExtent(trips[first],frame.scale,1f,fringe,approach)
+            val left=timelineColumnExtent(trips[first],frame.scale,1f)
             assertEquals(6f,frame.yDp((trips[first].startTime-origin)/60_000f)-left.lead,.5f)
             assertEquals("window $first fills the height",706f,lowest,2f)
         }
@@ -68,7 +67,7 @@ class Build90Test {
 
     @Test fun walksCountNotOnlyTheBars() {
         val long=listOf(trip(0,endWalk=14))
-        val frame=chartWindowFrame(long,ChartExtentTable(long,1f,fringe,approach),0,5,long[0].startTime,6f,600f)
+        val frame=chartWindowFrame(long,ChartExtentTable(long,1f),0,5,long[0].startTime,6f,600f)
         val lastRideEnd=long[0].segments.last {!it.isWalk}.endTime
         val barBottom=frame.yDp((lastRideEnd-long[0].startTime)/60_000f)
         // The 14-minute walk to the destination (and its arrival time) lies below the last bar and still fits.
@@ -78,7 +77,7 @@ class Build90Test {
     }
 
     @Test fun theFitBlendsContinuouslyBetweenSnappedPositions() {
-        val extents=ChartExtentTable(trips,1f,fringe,approach);val origin=trips.first().startTime
+        val extents=ChartExtentTable(trips,1f);val origin=trips.first().startTime
         val w1=chartWindowFrame(trips,extents,1,5,origin,6f,700f);val w2=chartWindowFrame(trips,extents,2,5,origin,6f,700f)
         assertEquals(w1,chartFrameAt(1f,trips,extents,5,origin,6f,700f))
         val almost=chartFrameAt(1.999f,trips,extents,5,origin,6f,700f)

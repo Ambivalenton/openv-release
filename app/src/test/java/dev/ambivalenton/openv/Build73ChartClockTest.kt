@@ -7,8 +7,9 @@ import org.junit.Assert.*
 import org.junit.Test
 
 /**
- * Vehicle times in the comparison chart are chips welded to their bar. Footprints run
- * underneath them all the way to the bar, so no track appears to start at the time.
+ * Times in the comparison chart. Vehicle times are chips welded to their bar or text inside a long bar.
+ * Build 175: a walk is a liquid time frame as long as the walk (at least one clock high); where it meets
+ * a bar, the bar's time is written into the frame at exactly the place its chip had.
  */
 class Build73ChartClockTest {
     private val a = Location("A", "a", 51.0, 7.0)
@@ -26,32 +27,58 @@ class Build73ChartClockTest {
             leg("tail", rideStart + ride * minute, walkAfter, LineType.WALK).takeIf { walkAfter > 0 },
         ), "test", t)
     }
-    private fun offset(trip: Trip, time: Long) = ((time - trip.startTime) / 60_000.0 * scale).toFloat()
+    private fun offset(trip: Trip, time: Long, s: Float = scale) = ((time - trip.startTime) / 60_000.0 * s).toFloat()
 
-    @Test fun vehicleChipsTouchTheBarEdgesAtEveryFontScale() {
+    @Test fun aShortBarWithoutWalksCarriesWeldedChips() {
         for (font in listOf(.85f, 1f, 1.6f, 2f)) {
-            // Chips belong to short bars only (12 min = 40.8 dp, below three clock rows).
-            val trip = route(20, ride = 12)
-            val ride = trip.segments.first { !it.isWalk }
+            val trip = route(0, ride = 12)
+            val ride = trip.segments.single()
             val labels = timelineClockLabels(trip, scale, font)
             val height = timelineClockHeight(font)
-            val departure = labels.single { it.key == "ride-start-1" }
-            val arrival = labels.single { it.key == "ride-end-1" }
+            val departure = labels.single { it.key == "ride-start-0" }
+            val arrival = labels.single { it.key == "ride-end-0" }
             assertEquals(TimelineClockPlacement.ABOVE_BAR, departure.placement)
             assertEquals(TimelineClockPlacement.BELOW_BAR, arrival.placement)
             assertEquals("departure chip ends at the bar top", offset(trip, ride.startTime), departure.topDp + height, .001f)
             assertEquals("arrival chip starts at the bar bottom", offset(trip, ride.endTime), arrival.topDp, .001f)
-            assertEquals(TimelineClockPlacement.WALK_START, labels.single { it.key == "walk-start" }.placement)
-            assertEquals(TimelineClockPlacement.WALK_END, labels.single { it.key == "walk-end" }.placement)
+            assertTrue(timelineWalkFrames(trip, scale, font).isEmpty())
         }
     }
 
-    @Test fun longBarsCarryBothTimesInsideWithoutChips() {
-        // Room for both times plus the line name → times at the top and bottom inside the bar,
-        // even when there is free space above and below; no frames.
+    @Test fun aWalkWeldedToAShortBarHoldsItsTimeWhereTheChipWas() {
+        for (font in listOf(.85f, 1f, 1.6f, 2f)) {
+            val trip = route(20, ride = 12)
+            val ride = trip.segments[1]
+            val layout = timelineColumnLayout(trip, scale, font)
+            val height = timelineClockHeight(font)
+            val departure = layout.labels.single { it.key == "ride-start-1" }
+            val arrival = layout.labels.single { it.key == "ride-end-1" }
+            assertEquals(TimelineClockPlacement.WALK_BOTTOM, departure.placement)
+            assertEquals(TimelineClockPlacement.WALK_TOP, arrival.placement)
+            assertEquals(0, departure.walkIndex); assertEquals(2, arrival.walkIndex)
+            assertEquals("departure at the bar top", offset(trip, ride.startTime), departure.topDp + height, .001f)
+            assertEquals("arrival at the bar bottom", offset(trip, ride.endTime), arrival.topDp, .001f)
+            val (lead, tail) = layout.frames
+            assertEquals(1, lead.barBelow); assertNull(lead.barAbove)
+            assertEquals(1, tail.barAbove); assertNull(tail.barBelow)
+            assertEquals("the lead frame ends at the bar", offset(trip, ride.startTime), lead.bottomDp, .001f)
+            assertEquals("the tail frame starts at the bar", offset(trip, ride.endTime), tail.topDp, .001f)
+            // 20 minutes are 68 dp: room for two clocks up to 160 % type, at 200 % only the vehicle time remains.
+            val twoFit = 68f >= height * 2 + 2f
+            assertEquals(twoFit, layout.labels.any { it.key == "walk-start" })
+            assertEquals(twoFit, layout.labels.any { it.key == "walk-end" })
+            if (twoFit) {
+                assertEquals(TimelineClockPlacement.WALK_TOP, layout.labels.single { it.key == "walk-start" }.placement)
+                assertEquals(lead.topDp, layout.labels.single { it.key == "walk-start" }.topDp, .001f)
+                assertEquals(tail.bottomDp - height, layout.labels.single { it.key == "walk-end" }.topDp, .001f)
+            }
+        }
+    }
+
+    @Test fun longBarsCarryBothTimesInsideAndTheirWalksStayFramesWithoutThem() {
         for (font in listOf(.85f, 1f, 1.6f)) {
             val trip = route(20, ride = 30)
-            val ride = trip.segments.first { !it.isWalk }
+            val ride = trip.segments[1]
             val height = timelineClockHeight(font)
             val labels = timelineClockLabels(trip, scale, font)
             val departure = labels.single { it.key == "ride-start-1" }
@@ -61,74 +88,86 @@ class Build73ChartClockTest {
             assertTrue(departure.insideVehicle && arrival.insideVehicle)
             assertEquals("top row inside the bar", offset(trip, ride.startTime) + 2f, departure.topDp, .001f)
             assertEquals("bottom row inside the bar", offset(trip, ride.endTime) - height, arrival.topDp, .001f)
-            assertTrue(timelineBarHoldsClocks(offset(trip, ride.endTime) - offset(trip, ride.startTime), font))
             assertTrue(labels.none { it.placement == TimelineClockPlacement.ABOVE_BAR || it.placement == TimelineClockPlacement.BELOW_BAR })
+            // The walks keep their own times in their frames.
+            assertEquals(setOf("walk-start", "walk-end"), labels.filter { it.placement.inWalk }.map { it.key }.toSet())
         }
-        // At 200 % type the same bar is too short for two rows and a name: chips again.
+        // At 200 % type the same bar is too short for two rows and a name: its departure moves into the walk frame.
         val big = timelineClockLabels(route(20, ride = 30), scale, 2f)
-        assertEquals(TimelineClockPlacement.ABOVE_BAR, big.single { it.key == "ride-start-1" }.placement)
-        // A short walk before a long bar is exactly as long as its time, ending at the bar.
+        assertEquals(TimelineClockPlacement.WALK_BOTTOM, big.single { it.key == "ride-start-1" }.placement)
+        // A short walk before a long bar is one clock high and ends at the bar, without a time of its own.
         val short = route(2, ride = 30)
-        val ride = short.segments.first { !it.isWalk }
-        val tracks = timelineWalkTracks(short, scale, 1f, timelineClockLabels(short, scale, 1f), 4f, 16f)
-        assertEquals(-4f, tracks.single { it.segmentIndex == 0 }.topDp, .001f)
-        assertEquals(offset(short, ride.startTime), tracks.single { it.segmentIndex == 0 }.bottomDp, .001f)
+        val ride = short.segments[1]
+        val frame = timelineWalkFrames(short, scale, 1f).single { it.segmentIndex == 0 }
+        assertEquals(offset(short, ride.startTime), frame.bottomDp, .001f)
+        assertEquals(frame.bottomDp - timelineClockHeight(1f), frame.topDp, .001f)
+        assertEquals(ride.startTime, frame.topTime)
+        assertTrue(timelineClockLabels(short, scale, 1f).none { it.walking })
     }
 
-    @Test fun footprintsRunUnderTheVehicleChipExactlyToTheBar() {
-        val trip = route(20, ride = 12)
-        val ride = trip.segments.first { !it.isWalk }
-        val labels = timelineClockLabels(trip, scale, 1f)
-        val tracks = timelineWalkTracks(trip, scale, 1f, labels, 4f, 16f)
-        val lead = tracks.single { it.segmentIndex == 0 }
-        val tail = tracks.single { it.segmentIndex == 2 }
-        assertEquals("no overhang into the bar", offset(trip, ride.startTime), lead.bottomDp, .001f)
-        assertEquals("no overhang into the bar", offset(trip, ride.endTime), tail.topDp, .001f)
-        // A long walk keeps its own time: the steps emerge from underneath that chip, not above it.
-        val walkStart = labels.single { it.key == "walk-start" }
-        assertTrue(lead.topDp > walkStart.topDp)
-        assertTrue(lead.topDp < walkStart.topDp + timelineClockHeight(1f))
-    }
-
-    @Test fun walksAreAsLongAsTheirTimeWhateverTheChips() {
-        // Neither chips nor a fixed approach stretch a walk; 2 and 15 minutes stay 2 : 15.
-        for (s in listOf(1.2f, 2.6f, scale, 6f)) {
-            val lengths = listOf(2, 15).map { minutes ->
-                val trip = route(minutes, ride = 12)
-                val track = timelineWalkTracks(trip, s, 1f, timelineClockLabels(trip, s, 1f), 4f, 16f).single { it.segmentIndex == 0 }
-                track.bottomDp - track.topDp - 4f
-            }
-            assertEquals("scale $s", 2f / 15f, lengths[0] / lengths[1], .001f)
+    @Test fun walksAreAsLongAsTheirTimeButAtLeastOneClock() {
+        for (s in listOf(1.2f, 2.6f, scale, 6f)) for (minutes in listOf(2, 7, 15, 30)) {
+            val trip = route(minutes, ride = 12)
+            val frame = timelineWalkFrames(trip, s, 1f).first()
+            assertEquals("scale $s, $minutes min", maxOf(minutes * s, timelineClockHeight(1f)), frame.bottomDp - frame.topDp, .001f)
         }
-        // The column's lead is set by its highest chip or the walk's half sole, not by stretched steps.
+        // The column's lead is set by its highest element: here the walk frame reaching above the trip start.
         val trip = route(2)
-        val labels = timelineClockLabels(trip, scale, 1f)
-        assertEquals(maxOf(4f, -labels.minOf { it.topDp }), timelineColumnLead(trip, scale, 1f, 4f, 16f), .001f)
+        val extent = timelineColumnExtent(trip, scale, 1f)
+        assertEquals(timelineClockHeight(1f) - 2 * scale, extent.lead, .001f)
     }
 
-    @Test fun aTransferWalkCoversItsWalkNotTheWaitingTimeAndTimesInsideBarsStayPlain() {
+    @Test fun aTransferWalkCoversItsWalkNotTheWaitingTime() {
         val first = leg("one", t, 20, LineType.REGIONAL)
         val walk = leg("walk", first.endTime, 2, LineType.WALK)
         val second = leg("two", walk.endTime + 18 * minute, 20, LineType.SUBURBAN)
         val trip = Trip("transfer", listOf(first, walk, second), "test", t)
-        val labels = timelineClockLabels(trip, scale, 1f)
-        val track = timelineWalkTracks(trip, scale, 1f, labels, 4f, 16f).single()
-        // Two minutes of steps from the first bar; the 18 minutes of waiting stay empty.
-        assertEquals(offset(trip, first.endTime), track.topDp, .001f)
-        assertEquals(offset(trip, walk.endTime) + 4f, track.bottomDp, .001f)
-        // Long bars and tight transfers put the times inside the bars, without chips.
+        val frame = timelineWalkFrames(trip, scale, 1f).single()
+        // Welded to the first bar, one clock high; the 18 minutes of waiting stay empty.
+        assertEquals(0, frame.barAbove); assertNull(frame.barBelow)
+        assertEquals(offset(trip, first.endTime), frame.topDp, .001f)
+        assertEquals(frame.topDp + timelineClockHeight(1f), frame.bottomDp, .001f)
+        assertTrue(frame.bottomDp < offset(trip, second.startTime))
+        // A walk that ends right at the next bar is welded to both.
         val tight = Trip("tight", listOf(first, walk, second.copy(startTime = walk.endTime + minute, endTime = walk.endTime + 21 * minute)), "test", t)
-        val inside = timelineClockLabels(tight, scale, 1f).filter { it.insideVehicle }
-        assertTrue(inside.isNotEmpty())
+        val welded = timelineWalkFrames(tight, scale, 1f).single()
+        assertEquals(0, welded.barAbove); assertEquals(2, welded.barBelow)
+        // Long bars carry their times inside, nothing is drawn between them but the frame.
+        val inside = timelineClockLabels(tight, scale, 1f)
         assertTrue(inside.all { it.placement == TimelineClockPlacement.INSIDE })
     }
 
-    @Test fun walkingTimesStillAppearOnlyWithEnoughRoomAndNeverCollide() {
-        // Unchanged rule from build 40: long walks keep their own time, short ones attach to the vehicle.
-        for (walk in 1..30) {
-            val labels = timelineClockLabels(route(walk), scale, 1f)
-            for (w in labels.filter { it.walking }) for (r in labels.filter { !it.walking })
-                assertTrue(kotlin.math.abs(w.topDp - r.topDp) >= timelineClockHeight(1f) + 2f)
+    @Test fun betweenTwoShortBarsTheFrameShowsBothTimesOnlyWithRoomAndPrefersTheDeparture() {
+        fun transfer(walkMinutes: Int): Trip {
+            val first = leg("one", t, 6, LineType.BUS)
+            val walk = leg("walk", first.endTime, walkMinutes, LineType.WALK)
+            return Trip("x$walkMinutes", listOf(first, walk, leg("two", walk.endTime, 6, LineType.TRAM)), "test", t)
+        }
+        val roomy = timelineClockLabels(transfer(14), scale, 1f).filter { it.placement.inWalk }
+        assertEquals(setOf("ride-end-0", "ride-start-2"), roomy.map { it.key }.toSet())
+        val tight = timelineClockLabels(transfer(8), scale, 1f).filter { it.placement.inWalk }
+        assertEquals(listOf("ride-start-2"), tight.map { it.key })
+        assertEquals(TimelineClockPlacement.WALK_BOTTOM, tight.single().placement)
+        // Squeezed below one clock: the frame stays (under the bars), the times are left out.
+        assertTrue(timelineClockLabels(transfer(3), scale, 1f).none { it.placement.inWalk })
+        assertEquals(1, timelineWalkFrames(transfer(3), scale, 1f).size)
+    }
+
+    @Test fun timesNeverCollideAndFrameTimesStayInsideTheirFrame() {
+        for (font in listOf(1f, 1.6f, 2f)) for (walk in 1..30) for (ride in listOf(4, 12, 30)) {
+            val trip = route(walk, ride = ride)
+            val layout = timelineColumnLayout(trip, scale, font)
+            val height = timelineClockHeight(font)
+            val boxes = layout.labels.map { it.topDp to it.topDp + height }
+            for (i in boxes.indices) for (j in i + 1 until boxes.size)
+                assertTrue("$walk/$ride: ${layout.labels[i].key} and ${layout.labels[j].key}",
+                    boxes[i].second <= boxes[j].first + .01f || boxes[j].second <= boxes[i].first + .01f)
+            for (label in layout.labels.filter { it.placement.inWalk }) {
+                val frame = layout.frames.single { it.segmentIndex == label.walkIndex }
+                assertTrue(label.topDp >= frame.topDp - .01f && label.topDp + height <= frame.bottomDp + .01f)
+            }
+            for (label in layout.labels.filter { !it.placement.inWalk && !it.insideVehicle }) for (frame in layout.frames)
+                assertTrue("chip outside every frame", label.topDp + height <= frame.topDp + .01f || label.topDp >= frame.bottomDp - .01f)
         }
         assertEquals(2, timelineClockLabels(route(20), scale, 1f).count { it.walking })
         assertEquals(0, timelineClockLabels(route(3), scale, 1f).count { it.walking })

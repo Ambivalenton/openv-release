@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.data.model
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import dev.ambivalenton.openv.localization.tr
 
@@ -29,13 +30,14 @@ enum class FootprintGroup(val titleKey:String) {HUMAN("Menschen"),BIPED("Zweibei
  * settings saved before keep their pace, since the field is missing there and reads as false.
  */
 /**
- * Build 174: [shown] – the prints are an option now, off by default: walks are drawn as the app's wave (the same line
- * as the loading wave and the headings). Switched on, everything below applies as before.
+ * Build 174: [shown] – the prints are an option, off by default. Build 175: they belong to the timeline only; the bar
+ * chart shows walks as liquid time frames whatever is set here. Without prints the timeline draws a dotted walk.
+ * [glyphScale] is the size of the prints (stored under its former name "barScale", so saved settings keep it).
  */
 @Serializable data class FootprintPreferences(val speed:Float=1f,val path:FootprintPathMode=FootprintPathMode.RANDOM,
-    val style:FootprintStyle=FootprintStyle.SHOE,val barScale:Float=1f,val still:Boolean=false,val shown:Boolean=false) {
+    val style:FootprintStyle=FootprintStyle.SHOE,@SerialName("barScale") val glyphScale:Float=1f,val still:Boolean=false,val shown:Boolean=false) {
     fun normalized()=copy(speed=if(speed.isFinite()) speed.coerceIn(0f,2f) else 1f,
-        barScale=if(barScale.isFinite())barScale.coerceIn(.7f,2f)else 1f)
+        glyphScale=if(glyphScale.isFinite())glyphScale.coerceIn(.7f,2f)else 1f)
     val enabled get()=still || speed>0f
     /** Position on the pace slider: 0 = dotted line, 0.25 … 2 = pace, [FOOTPRINT_STILL_STOP] = still trail. */
     val sliderValue get()=if(still) FOOTPRINT_STILL_STOP else normalized().speed
@@ -46,12 +48,12 @@ const val FOOTPRINT_STILL_STOP=2.25f
 /** A new installation: the prints lie still, in a straight line. */
 val FIRST_START_FOOTPRINTS=FootprintPreferences(still=true)
 
-/** The unchanged 100% size is the centre, despite deliberately asymmetric endpoints. */
-fun barFootprintScale(control:Float):Float {
+/** Size slider: the unchanged 100% size is the centre, despite deliberately asymmetric endpoints. */
+fun footprintScaleAt(control:Float):Float {
     val p=if(control.isFinite())control.coerceIn(0f,1f)else .5f
     return if(p<=.5f).7f+.6f*p else 1f+2f*(p-.5f)
 }
-fun barFootprintControl(scale:Float):Float {
+fun footprintScaleControl(scale:Float):Float {
     val s=if(scale.isFinite())scale.coerceIn(.7f,2f)else 1f
     return if(s<=1f)(s-.7f)/.6f else .5f+(s-1f)/2f
 }

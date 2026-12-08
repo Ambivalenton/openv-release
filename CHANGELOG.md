@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.3] (175) · 2026-12-08
+
+- Balkendiagramm:
+  - Fußwege zeigen sich jetzt als „flüssige“ Uhrzeit-Rahmen statt als Wellenlinie oder Fußabdrücke. Der Rahmen sieht aus wie die bisherigen Uhrzeit-Rahmen, sein Rand bewegt sich aber als ruhige, sichtbare Welle. Mit „Bewegung reduzieren“ steht er still.
+  - Der Rahmen ist so lang wie der Fußweg auf der Zeitachse, mindestens aber so hoch wie bisher. Liegt ein Balken direkt daneben, schließt er an ihn an.
+  - Lange Fußwege zeigen zwei Uhrzeiten: oben den Beginn des Gehens, unten die Abfahrt der Verbindung. Ist deren Balken lang genug, steht die Abfahrt wie bisher im Balken.
+  - Fußabdrücke und ihre Einstellungen sind aus dem Balkendiagramm entfernt.
+- Fußabdrücke gibt es weiterhin im Zeitstrahl. Ihre Einstellungen stehen jetzt unter „Fußwege & Navigation“; ausgeschaltet zeigt der Zeitstrahl eine Punktlinie.
+- Überschriften wie „Favoriten“:
+  - Die Welle ist ein ruhiges Schmuckelement und bewegt sich nur sehr langsam. An den Bildschirmrändern ist sie flach und wird zur Mitte hin höher, bis sie am Wort so hoch ist wie der Text.
+  - Das Wort und ein Knopf am Zeilenende schneiden sie aus; jedes Stück endet abgerundet. Die Welle ist zur Bildschirmmitte symmetrisch.
+  - Die Überschrift steht in der Mitte des Bildschirms, auch wenn rechts ein Knopf sitzt.
+  - In 1.2.5.2 war die Welle auf Geräten durch einen Rechenfehler nicht zu sehen; das ist behoben.
+- Ladewelle:
+  - Sie ist flacher und braucht weniger Platz.
+  - Auf der Seite „Verbindungen“ wird der Kopfbereich (Kopfleiste und Suchangaben) zu einer leicht getönten Fläche, die die Welle eindrückt. Ihr Rand folgt der Welle an Bergen und Tälern im gleichen Abstand und fließt daneben zurück. Das funktioniert jetzt in allen Designs.
+
 ## [1.2.5.2] (174) · 2026-12-08
 
 - Eine Welle für die ganze App: Ladewelle, Überschriften und Fußwege zeichnen dieselbe Linie mit abgerundeten Enden und weichem Schlagschatten.

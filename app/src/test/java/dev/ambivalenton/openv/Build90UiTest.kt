@@ -81,7 +81,7 @@ class Build90UiTest {
             assertTrue("at least five columns",visible.size>=5)
             // No column is cut at either edge once it rests.
             visible.forEach {assertTrue("whole column $it in $plot",it.left>=plot.left-1 && it.right<=plot.right+1)}
-            // Every bar, time and footstep of the columns in view lies between the duration row and the pill.
+            // Every bar, time and walk frame of the columns in view lies between the duration row and the pill.
             val header=bounds("trip-duration-header")
             val shown=trips.filter {t->compose.onAllNodesWithTag("duration-${t.id}",useUnmergedTree=true).fetchSemanticsNodes()
                 .firstOrNull()?.boundsInRoot?.let {it.right>plot.left+1 && it.left<plot.right-1}==true}
@@ -89,7 +89,7 @@ class Build90UiTest {
                 val parts=compose.onAllNodes(SemanticsMatcher("parts of ${t.id}") {node->
                     node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.let {tag->
                         tag.startsWith("timeline-") && (tag.endsWith("-${t.id}") || tag.startsWith("timeline-segment-${t.id}-") ||
-                            tag.startsWith("timeline-footprints-${t.id}-"))} ?: false
+                            tag.startsWith("timeline-walk-${t.id}-"))} ?: false
                 },useUnmergedTree=true).fetchSemanticsNodes()
                 assertTrue(parts.isNotEmpty())
                 parts.forEach {node->

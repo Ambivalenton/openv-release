@@ -14,7 +14,7 @@ import kotlin.math.*
  * The comparison chart fits itself. The columns are as wide as the screen allows whole
  * columns (at least five), and the time axis stretches or compresses so that every column in view
  * shows completely: the leftmost departure stands at the top edge, the latest arrival (with its time
- * chip and footsteps) ends just above the navigation. Between two snapped positions the fit blends
+ * chip or walk frame) ends just above the navigation. Between two snapped positions the fit blends
  * continuously with the horizontal position, and a damped spring lets it follow, so new data or a
  * collapsing header never make it jump.
  */
@@ -47,14 +47,13 @@ internal const val CHART_MAX_SCALE = 24f
 /** Vertical extent of one column around its departure, in dp: [lead] above it, [depth] below it. */
 data class ColumnExtent(val lead: Float, val depth: Float)
 
-/** Everything a column draws (bars, time chips, footsteps) relative to its departure. */
-fun timelineColumnExtent(trip: Trip, minuteDp: Float, fontScale: Float, fringeDp: Float, approachDp: Float): ColumnExtent {
-    val labels = timelineClockLabels(trip, minuteDp, fontScale)
-    val tracks = timelineWalkTracks(trip, minuteDp, fontScale, labels, fringeDp, approachDp)
+/** Everything a column draws (bars, time chips, walk frames) relative to its departure. */
+fun timelineColumnExtent(trip: Trip, minuteDp: Float, fontScale: Float): ColumnExtent {
+    val layout = timelineColumnLayout(trip, minuteDp, fontScale)
     val height = timelineClockHeight(fontScale)
-    val highest = minOf(labels.minOfOrNull { it.topDp } ?: 0f, tracks.minOfOrNull { it.topDp } ?: 0f)
+    val highest = minOf(layout.labels.minOfOrNull { it.topDp } ?: 0f, layout.frames.minOfOrNull { it.topDp } ?: 0f)
     val duration = (trip.endTime - trip.startTime) / 60_000f * minuteDp
-    val lowest = maxOf(duration, labels.maxOfOrNull { it.topDp + height } ?: 0f, tracks.maxOfOrNull { it.bottomDp } ?: 0f)
+    val lowest = maxOf(duration, layout.labels.maxOfOrNull { it.topDp + height } ?: 0f, layout.frames.maxOfOrNull { it.bottomDp } ?: 0f)
     return ColumnExtent((-highest).coerceAtLeast(0f), lowest.coerceAtLeast(0f))
 }
 
@@ -63,8 +62,7 @@ fun timelineColumnExtent(trip: Trip, minuteDp: Float, fontScale: Float, fringeDp
  * thresholds, so between grid points the extent is the duration times the scale plus a constant;
  * near a threshold the larger neighbour counts, which keeps the fit on the safe side.
  */
-internal class ChartExtentTable(private val trips: List<Trip>, private val fontScale: Float,
-    private val fringeDp: Float, private val approachDp: Float) {
+internal class ChartExtentTable(private val trips: List<Trip>, private val fontScale: Float) {
     private val steps = 48
     private val grid = FloatArray(steps + 1) { CHART_MIN_SCALE * (CHART_MAX_SCALE / CHART_MIN_SCALE).pow(it / steps.toFloat()) }
     private val leads = arrayOfNulls<FloatArray>(trips.size)
@@ -76,7 +74,7 @@ internal class ChartExtentTable(private val trips: List<Trip>, private val fontS
         val minutes = (trip.endTime - trip.startTime) / 60_000f
         val lead = FloatArray(grid.size); val extra = FloatArray(grid.size)
         grid.forEachIndexed { k, s ->
-            val e = timelineColumnExtent(trip, s, fontScale, fringeDp, approachDp)
+            val e = timelineColumnExtent(trip, s, fontScale)
             lead[k] = e.lead; extra[k] = (e.depth - minutes * s).coerceAtLeast(0f)
         }
         leads[index] = lead; extras[index] = extra
@@ -85,8 +83,8 @@ internal class ChartExtentTable(private val trips: List<Trip>, private val fontS
         (ln(s / CHART_MIN_SCALE) / ln(CHART_MAX_SCALE / CHART_MIN_SCALE) * steps).toInt().coerceIn(0, steps - 1)
 
     fun lead(index: Int, s: Float): Float { table(index); val k = cell(s); return max(leads[index]!![k], leads[index]!![k + 1]) }
-    /** Exact extent from the real column layout (labels, bars, footsteps of every walk). */
-    fun exact(index: Int, s: Float) = timelineColumnExtent(trips[index], s, fontScale, fringeDp, approachDp)
+    /** Exact extent from the real column layout (labels, bars, the frame of every walk). */
+    fun exact(index: Int, s: Float) = timelineColumnExtent(trips[index], s, fontScale)
     private val frames = HashMap<String, ChartFrame>()
     /** Window frames are kept: while the chart moves only the two neighbouring windows are looked up. */
     fun memo(key: String, compute: () -> ChartFrame): ChartFrame {
@@ -125,7 +123,7 @@ internal fun chartWindowFrame(trips: List<Trip>, extents: ChartExtentTable, firs
             return extents.exact(a, s).lead + bottom
         }
         // A cheap search on the tabulated extents, then a few exact steps with the real layout, so the
-        // lowest arrival (time chip and footsteps included) ends right at the bottom, not a chip early.
+        // lowest arrival (time chip and walk frame included) ends right at the bottom, not a chip early.
         var lo = ln(CHART_MIN_SCALE); var hi = ln(CHART_MAX_SCALE)
         if (estimate(CHART_MAX_SCALE) <= available) lo = hi
         else repeat(30) { val mid = (lo + hi) / 2; if (estimate(exp(mid)) <= available) lo = mid else hi = mid }

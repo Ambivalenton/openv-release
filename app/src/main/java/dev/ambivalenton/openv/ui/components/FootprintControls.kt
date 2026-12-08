@@ -32,19 +32,19 @@ import kotlinx.coroutines.launch
     // Build 147: the pace slider ends in the still trail (FOOTPRINT_STILL_STOP) after 200 %.
     var speed by rememberSaveable(settings.quietMode,p.sliderValue) {mutableFloatStateOf(p.sliderValue)}
     val chosen=p.atSlider(speed)
-    var sizeControl by rememberSaveable(settings.quietMode,p.barScale) {mutableFloatStateOf(barFootprintControl(p.barScale))}
+    var sizeControl by rememberSaveable(settings.quietMode,p.glyphScale) {mutableFloatStateOf(footprintScaleControl(p.glyphScale))}
     var shapes by rememberSaveable {mutableStateOf(false)}
-    // Build 174: the prints are an option, off by default (walks are then the app's wave). The switch at the top right of
-    // the frame turns them on; while off, everything in the frame is greyed out and cannot be changed.
+    // Build 174: the prints are an option, off by default. Build 175: they are drawn in the timeline only (the bar chart
+    // shows walks as liquid time frames); while off, the timeline draws a dotted walk and the frame is greyed out.
     val shown=p.shown
     SettingsCard(Modifier.testTag("footprint-controls")) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                FittedText(tr("Fußabdrücke"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                FittedText(tr("Fußabdrücke im Zeitstrahl"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                 Switch(shown,{on->update {it.copy(footprints=it.footprints.copy(shown=on))}},
-                    Modifier.testTag("footprint-shown").semantics {contentDescription=tr("Fußabdrücke statt Welle zeigen")})
+                    Modifier.testTag("footprint-shown").semantics {contentDescription=tr("Fußabdrücke im Zeitstrahl zeigen")})
             }
-            if(!shown) Text(tr("Aus: Fußwege erscheinen als Welle."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.testTag("footprint-off-note"))
+            if(!shown) Text(tr("Aus: Im Zeitstrahl erscheinen Fußwege als Punktlinie."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.testTag("footprint-off-note"))
             Column(Modifier.alpha(if(shown)1f else .38f).testTag("footprint-options"),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             if(settings.quietMode) Text(tr("Im Ruhemodus bleiben Fußwege als ruhige Punktlinie sichtbar."),style=MaterialTheme.typography.bodyMedium)
             Text(when {
@@ -57,8 +57,8 @@ import kotlinx.coroutines.launch
             Text(tr("Ganz links eine Punktlinie, ganz rechts eine feste, gerade Spur ohne Bewegung."),style=MaterialTheme.typography.bodySmall)
             Text(tr("Fußabdruck-Größe"),style=MaterialTheme.typography.labelLarge)
             Slider(sizeControl,{sizeControl=it},valueRange=0f..1f,steps=0,enabled=shown,
-                onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(barScale=barFootprintScale(sizeControl)))}},
-                modifier=Modifier.testTag("footprint-bar-size").semantics {contentDescription=tr("Fußabdruck-Größe")})
+                onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(glyphScale=footprintScaleAt(sizeControl)))}},
+                modifier=Modifier.testTag("footprint-size").semantics {contentDescription=tr("Fußabdruck-Größe")})
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text(tr("Kleinste"),style=MaterialTheme.typography.labelSmall)
                 Text(tr("Größte"),style=MaterialTheme.typography.labelSmall)
@@ -70,17 +70,17 @@ import kotlinx.coroutines.launch
                     label={Text(tr("Zufällig"))},enabled=shown && !settings.quietMode && !chosen.still,modifier=Modifier.testTag("footprint-path-random"))
             }
             ThemedOutlinedButton({shapes=true},Modifier.fillMaxWidth().testTag("footprint-shape-open"),enabled=shown && !settings.quietMode) {
-                FootprintSample(p.style,Modifier.size(48.dp),barFootprintScale(sizeControl));Spacer(Modifier.width(12.dp));Text(tr("Form · %1\$s",p.style.title))
+                FootprintSample(p.style,Modifier.size(48.dp),footprintScaleAt(sizeControl));Spacer(Modifier.width(12.dp));Text(tr("Form · %1\$s",p.style.title))
             }
             CompositionLocalProvider(LocalAppSettings provides settings.copy(footprints=chosen)) {
                 Box(Modifier.fillMaxWidth().height(54.dp).testTag("footprint-speed-preview")) {
-                    WalkingFootprintTrack(MaterialTheme.colorScheme.primary,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=barFootprintScale(sizeControl))
+                    WalkingFootprintTrack(MaterialTheme.colorScheme.primary,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=footprintScaleAt(sizeControl))
                 }
             }
             }
         }
     }
-    if(shapes) FootprintShapePicker(p.style,{shape->update {it.copy(footprints=it.footprints.copy(style=shape))};shapes=false},{shapes=false},barFootprintScale(sizeControl))
+    if(shapes) FootprintShapePicker(p.style,{shape->update {it.copy(footprints=it.footprints.copy(style=shape))};shapes=false},{shapes=false},footprintScaleAt(sizeControl))
 }
 
 @Composable fun FootprintSample(style:FootprintStyle,modifier:Modifier=Modifier,glyphScale:Float=1f) {
@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable fun FootprintShapePicker(selected:FootprintStyle,onSelect:(FootprintStyle)->Unit,onDismiss:()->Unit,glyphScale:Float=LocalAppSettings.current.footprints.normalized().barScale) {
+@Composable fun FootprintShapePicker(selected:FootprintStyle,onSelect:(FootprintStyle)->Unit,onDismiss:()->Unit,glyphScale:Float=LocalAppSettings.current.footprints.normalized().glyphScale) {
     val scope=rememberCoroutineScope()
     val list=rememberLazyListState();val target=rememberJourneyScrollTarget(list)
     DirectModalSheet(onDismiss,target,"footprint-shape-picker") {motion,dismiss->

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawOutline as drawClockFrame
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
@@ -91,17 +90,11 @@ fun footprintShapesPath(steps:List<FootstepGeometry>,style:FootprintStyle=Footpr
 }
 fun DrawScope.drawWalkingFootprints(color:Color)=drawPath(walkingFootprintsPath(size.width,size.height),color)
 
-/** The text's real glyphs, in track-local coordinates; no rectangular colour flash. */
-data class FootprintClockFrame(val shape:Shape,val size:androidx.compose.ui.geometry.Size,
-    val topLeft:Offset,val width:Float,val color:Color,val clipBounds:androidx.compose.ui.geometry.Rect) {
-    fun translated(by:Offset)=copy(topLeft=topLeft+by,clipBounds=clipBounds.translate(by))
-}
-data class FootprintClockText(val layout:TextLayoutResult,val topLeft:Offset,val color:Color,
-    val frame:FootprintClockFrame?=null, val opacity: Float = 1f) {
-    fun translated(by:Offset)=copy(topLeft=topLeft+by,frame=frame?.translated(by))
+/** A clock's real glyphs in track-local coordinates: footprints crossing it get a fine contour there. */
+data class FootprintClockText(val layout:TextLayoutResult,val topLeft:Offset,val color:Color,val opacity:Float=1f) {
+    fun translated(by:Offset)=copy(topLeft=topLeft+by)
     val bounds: androidx.compose.ui.geometry.Rect get() = androidx.compose.ui.geometry.Rect(topLeft,
         androidx.compose.ui.geometry.Size(layout.size.width.toFloat(), layout.size.height.toFloat()))
-
 }
 
 /** A centred 8 px stroke leaves 4 physical pixels visible outside the coloured fill. */
@@ -109,21 +102,6 @@ const val FOOTPRINT_OUTLINE_PX=4f
 
 fun footprintOutlineColor(text:Color):Color = if(text.luminance()<.5f) Color.White else Color.Black
 
-fun footprintAccentColor(accent:Color,monochrome:Boolean):Color =
-    if(monochrome || maxOf(accent.red,accent.green,accent.blue)-minOf(accent.red,accent.green,accent.blue)<.02f) Color.Gray else accent
-
-/**
- * Parts of a track that cross a time chip on their way to the bar are drawn in [accent];
- * everywhere else the track keeps its [color]. [zones] is null when nothing is crossed.
- */
-internal fun DrawScope.withAccentZones(zones:Path?,color:Color,accent:Color,draw:DrawScope.(Color)->Unit) {
-    if(zones==null) {draw(color);return}
-    clipPath(zones,androidx.compose.ui.graphics.ClipOp.Difference) {draw(color)}
-    clipPath(zones) {draw(accent)}
-}
-
-internal fun accentZonePath(zones:List<androidx.compose.ui.geometry.RoundRect>):Path? =
-    if(zones.isEmpty()) null else Path().apply {zones.forEach {addRoundRect(it)}}
 
 private fun DrawScope.drawClockOutlineMask(bounds:androidx.compose.ui.geometry.Rect,ink:Color,opacity:Float,
     mask:DrawScope.()->Unit,drawOutline:DrawScope.(Color)->Unit) {
@@ -136,7 +114,7 @@ private fun DrawScope.drawClockOutlineMask(bounds:androidx.compose.ui.geometry.R
     } finally {canvas.restore()}
 }
 
-/** Four physical pixels outside the sole, over both clock glyphs and the visible chip contour. */
+/** Four physical pixels outside the sole, over the clock glyphs it crosses. */
 internal fun DrawScope.drawFootprintClockOutline(path:Path,clocks:List<FootprintClockText>,
     drawOutline:DrawScope.(Color)->Unit) {
     val bounds=path.getBounds().inflate(FOOTPRINT_OUTLINE_PX)
@@ -145,59 +123,33 @@ internal fun DrawScope.drawFootprintClockOutline(path:Path,clocks:List<Footprint
         if (bounds.overlaps(clock.bounds)) drawClockOutlineMask(bounds.intersect(clock.bounds), clock.color, clock.opacity, {
             drawText(clock.layout, color = Color.White, topLeft = clock.topLeft)
         }, drawOutline)
-        clock.frame?.takeIf { bounds.overlaps(it.clipBounds) }?.let { frame ->
-            drawClockOutlineMask(bounds.intersect(frame.clipBounds), frame.color, clock.opacity, {
-                clipRect(frame.clipBounds.left, frame.clipBounds.top, frame.clipBounds.right, frame.clipBounds.bottom) {
-                    translate(frame.topLeft.x, frame.topLeft.y) {
-                        drawClockFrame(frame.shape.createOutline(frame.size, layoutDirection, this), Color.White,
-                            style = Stroke(frame.width))
-                    }
-                }
-            }, drawOutline)
-        }
     }
 }
 
 /** The fill stays in the theme accent; clocks only affect its fine outside contour. */
-fun DrawScope.drawFootprintOverClocks(
-    path: Path, color: Color, alpha: Float, clocks: List<FootprintClockText>, trailEnd: Float? = null,
-) {
+fun DrawScope.drawFootprintOverClocks(path: Path, color: Color, alpha: Float, clocks: List<FootprintClockText>) {
     if (alpha <= 0f) return
-    fun draw(ink: Color, style: DrawStyle = Fill) {
-        val tinted = ink.copy(alpha = color.alpha * alpha)
-        if (trailEnd == null) drawPath(path, tinted, style = style)
-        else drawPath(path, stillTrailInk(tinted, trailEnd), style = style)
-    }
+    fun draw(ink: Color, style: DrawStyle = Fill) = drawPath(path, ink.copy(alpha = color.alpha * alpha), style = style)
     drawFootprintClockOutline(path, clocks) { outline ->
         draw(outline, Stroke(FOOTPRINT_OUTLINE_PX * 2, join = StrokeJoin.Round))
     }
     draw(color)
 }
 
-/** The fixed-size marks emerge through a soft edge as the last part of the trail advances. */
-private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.verticalGradient(
-    0f to color, .35f to color.copy(alpha = color.alpha * .78f),
-    .7f to color.copy(alpha = color.alpha * .22f), 1f to color.copy(alpha = 0f),
-    startY = (end - 16.dp.toPx()).coerceAtLeast(0f), endY = end.coerceAtLeast(1f),
-)
-
 @Composable fun WalkingFootprintTrack(color:Color,modifier:Modifier=Modifier,trackKey:String="",
     clocks:List<FootprintClockText> = emptyList(),sizeScale:Float=1f,straight:Boolean=false,
     style:FootprintStyle?=null,horizontal:Boolean=false,glyphScale:Float=1f,
-    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,
-    projectedClocks: (() -> List<FootprintClockText>)? = null,
-    trailEnd: (() -> Float)? = null,
 ) {
     val settings=LocalAppSettings.current
     val preference=settings.footprints.normalized()
     val selectedStyle=style ?: preference.style
     // Build 147: the still trail always runs straight and never moves.
-    val still = preference.still || trailEnd != null
+    val still = preference.still
     val pathStraight=still || preference.path==FootprintPathMode.STRAIGHT
     val quiet=settings.reduceMotion
-    val clocksForDraw = projectedClocks ?: { clocks }
-    if(quiet || !preference.enabled) {DottedWalkingTrack(color,modifier,horizontal,clocksForDraw,glyphScale,accentZones,accent,trailEnd);return}
-    if(selectedStyle.continuous) {RollingWalkingTrack(color,modifier,trackKey,clocksForDraw,sizeScale,straight||pathStraight,selectedStyle,horizontal,glyphScale,preference.speed,accentZones,accent,still,trailEnd);return}
+    val clocksForDraw = { clocks }
+    if(quiet || !preference.enabled) {WalkingDots(color,modifier,horizontal,glyphScale,clocksForDraw);return}
+    if(selectedStyle.continuous) {RollingWalkingTrack(color,modifier,trackKey,clocksForDraw,sizeScale,straight||pathStraight,selectedStyle,horizontal,glyphScale,preference.speed,still);return}
     val configuredSeed = LocalFootprintSeed.current
     val nonce = remember(trackKey, configuredSeed, still) {
         walkingRouteSeed(configuredSeed ?: if (still) 0L else Random.nextLong(), trackKey)
@@ -213,10 +165,7 @@ private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.ver
     if (still) {
         Box(modifier.testTag("walking-still-trail").drawWithCache {
             val trail = footprintShapesPath(stepsFor(size.width, size.height, nonce).map { it.geometry }, selectedStyle)
-            val zones = accentZonePath(accentZones)
-            onDrawBehind {
-                withAccentZones(zones, color, accent) { ink -> drawFootprintOverClocks(trail, ink, 1f, clocksForDraw(), trailEnd?.invoke()) }
-            }
+            onDrawBehind { drawFootprintOverClocks(trail, color, 1f, clocksForDraw()) }
         })
         return
     }
@@ -253,20 +202,17 @@ private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.ver
     Box(modifier.onSizeChanged {viewport=it}.drawWithCache {
         val static=footprintShapesPath(steps.map {it.geometry},selectedStyle)
         val soles=steps.map {footprintShapesPath(listOf(it.geometry),selectedStyle)}
-        val zones=accentZonePath(accentZones)
         onDrawBehind {
             val clockMasks = clocksForDraw()
-            withAccentZones(zones,color,accent) {ink->
-                if(!moving) drawFootprintOverClocks(static,ink,1f,clockMasks) else if(steps.isNotEmpty()) {
-                    val phase=progress.floatValue
-                    val time=phase*walkingGaitDuration(steps)
-                    steps.forEachIndexed {i,step->
-                        val alpha=walkingGaitAlpha(step,time)
-                        if(alpha>0f) {
-                            val contact=footstepContactMask(step.geometry,time-step.bornMillis,selectedStyle)
-                            if(contact==null) drawFootprintOverClocks(soles[i],ink,alpha,clockMasks)
-                            else clipPath(contact) {drawFootprintOverClocks(soles[i],ink,alpha,clockMasks)}
-                        }
+            if(!moving) drawFootprintOverClocks(static,color,1f,clockMasks) else if(steps.isNotEmpty()) {
+                val phase=progress.floatValue
+                val time=phase*walkingGaitDuration(steps)
+                steps.forEachIndexed {i,step->
+                    val alpha=walkingGaitAlpha(step,time)
+                    if(alpha>0f) {
+                        val contact=footstepContactMask(step.geometry,time-step.bornMillis,selectedStyle)
+                        if(contact==null) drawFootprintOverClocks(soles[i],color,alpha,clockMasks)
+                        else clipPath(contact) {drawFootprintOverClocks(soles[i],color,alpha,clockMasks)}
                     }
                 }
             }
@@ -274,11 +220,13 @@ private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.ver
     })
 }
 
-/** A stable dotted rail replaces footprints when switched off, including in quiet mode. */
-@Composable private fun DottedWalkingTrack(color:Color,modifier:Modifier,horizontal:Boolean,clocks:()->List<FootprintClockText>,glyphScale:Float,
-    accentZones:List<androidx.compose.ui.geometry.RoundRect> = emptyList(),accent:Color=color,trailEnd:(() -> Float)?=null) {
+/**
+ * A stable dotted rail: the walk when footprints are switched off or motion is reduced (build 175: the
+ * timeline's walks without footprints). Clocks it crosses are cut out of it.
+ */
+@Composable internal fun WalkingDots(color:Color,modifier:Modifier=Modifier,horizontal:Boolean=false,glyphScale:Float=1f,
+    clocks:()->List<FootprintClockText> = {emptyList()}) {
     Box(modifier.testTag("walking-static-dots").drawWithCache {
-        val zones = accentZonePath(accentZones)
         val scale = if (glyphScale.isFinite()) glyphScale.coerceIn(.7f, 2f) else 1f
         val spacing = 10.dp.toPx() * scale
         val radius = 1.5.dp.toPx() * scale
@@ -293,26 +241,18 @@ private fun DrawScope.stillTrailInk(color: Color, end: Float): Brush = Brush.ver
         }
         val bounds = dots.getBounds()
         onDrawBehind {
-            val end = trailEnd?.invoke()
-            val bottom = minOf(bounds.bottom, end ?: bounds.bottom)
-            if (bottom <= bounds.top) return@onDrawBehind
-            val visible = bounds.copy(bottom = bottom)
-            val masks = clocks().filter { it.opacity > 0f && it.bounds.overlaps(visible) }
-            withAccentZones(zones, color, accent) { ink ->
-                fun drawDots() {
-                    if (end == null) drawPath(dots, ink) else drawPath(dots, stillTrailInk(ink, end))
-                }
-                if (masks.isEmpty()) drawDots()
-                else {
-                    val canvas = drawContext.canvas
-                    canvas.saveLayer(visible, Paint())
-                    try {
-                        drawDots()
-                        for (clock in masks) drawRect(Color.Black.copy(alpha = clock.opacity),
-                            topLeft = clock.bounds.topLeft, size = clock.bounds.size, blendMode = BlendMode.DstOut)
-                    } finally {
-                        canvas.restore()
-                    }
+            if (bounds.isEmpty) return@onDrawBehind
+            val masks = clocks().filter { it.opacity > 0f && it.bounds.overlaps(bounds) }
+            if (masks.isEmpty()) drawPath(dots, color)
+            else {
+                val canvas = drawContext.canvas
+                canvas.saveLayer(bounds, Paint())
+                try {
+                    drawPath(dots, color)
+                    for (clock in masks) drawRect(Color.Black.copy(alpha = clock.opacity),
+                        topLeft = clock.bounds.topLeft, size = clock.bounds.size, blendMode = BlendMode.DstOut)
+                } finally {
+                    canvas.restore()
                 }
             }
         }

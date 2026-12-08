@@ -4,7 +4,7 @@
 
 package dev.ambivalenton.openv
 
-import dev.ambivalenton.openv.ui.components.waveImprintedSurface
+import dev.ambivalenton.openv.ui.components.headerLiquidBar
 import dev.ambivalenton.openv.ui.hints.gestureHint
 
 import kotlinx.coroutines.flow.collectLatest
@@ -1072,11 +1072,11 @@ private fun OpenVNavigation(
             if(route=="settings") SettingsAppBar(settingsNavigation,{nav.popBackStack()},{enabled->vm.settings {it.withQuietMode(enabled)}},personalThemeUi,
                 settings=ui.store.settings.withSessionTheme(dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle().value),
                 onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings) else {
-                // Build 174: on the connections page the bar takes the imprint of the loading wave below it.
+                // Build 175: on the connections page the bar is part of the header liquid the loading wave presses in.
                 val barSurface=dev.ambivalenton.openv.ui.theme.appTopBarSurface()
-                val imprinted=route=="results" && barSurface.alpha>0f
+                val imprinted=route=="results"
                 TopAppBar(
-                modifier=(if(imprinted) Modifier.waveImprintedSurface(waveImprint,barSurface) else Modifier).appSystemHeader(),
+                modifier=(if(imprinted) Modifier.headerLiquidBar(waveImprint,barSurface) else Modifier).appSystemHeader(),
                 colors=appTopBarColors(surfaceDrawn=imprinted),
                 title = {
                     Column(Modifier.onGloballyPositioned {titleBottom=it.boundsInRoot().bottom}) {

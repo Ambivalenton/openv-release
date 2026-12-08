@@ -4,27 +4,47 @@ package dev.ambivalenton.openv.ui.components
 import dev.ambivalenton.openv.data.model.Trip
 import dev.ambivalenton.openv.data.model.TripSegment
 
-/** Walks up to and including this duration show only the vehicle time, attached to its bar, and
- * their footprints run towards (or away from) it. Display only: the walk keeps its full duration
- * in every reachability and transfer calculation. Configurable starting value. */
+/** Walks up to and including this duration never show a time of their own: the vehicle time next to
+ * them is the one that matters. Display only: the walk keeps its full duration in every reachability
+ * and transfer calculation. */
 const val SHORT_WALK_LABEL_MILLIS=3*60_000L
 
 fun TripSegment.isShortWalkForLabels()=isWalk && endTime-startTime<=SHORT_WALK_LABEL_MILLIS
 
-/** How a clock is drawn (build 73). Vehicle times outside their bar are chips welded to the bar
- * edge ([ABOVE_BAR]: departure, [BELOW_BAR]: arrival), so a footprint track never seems to start at
- * the time. Walking times float as their own chip at the walk's start or end. [INSIDE] is frameless
- * text at the top or bottom inside the bar, with a 1 px contrast contour and a light shadow.
- * Chips only for short bars; a bar with room for both times and its line name
- * ([timelineBarHoldsClocks]) always carries its times inside. */
-enum class TimelineClockPlacement { ABOVE_BAR,BELOW_BAR,INSIDE,WALK_START,WALK_END }
+/**
+ * How a time of the comparison chart is drawn.
+ *
+ * [ABOVE_BAR] and [BELOW_BAR] are chips welded to the edge of a short bar (departure above, arrival
+ * below). [INSIDE] is frameless text at the top or bottom inside a bar that has room for both times and
+ * its line name ([timelineBarHoldsClocks]). [WALK_TOP] and [WALK_BOTTOM] are times written into a walk's
+ * liquid frame ([TimelineWalkFrame]): at its top the start of walking or the arrival it continues, at its
+ * bottom the departure it leads to or the arrival at the destination.
+ */
+enum class TimelineClockPlacement { ABOVE_BAR,BELOW_BAR,INSIDE,WALK_TOP,WALK_BOTTOM;
+    /** Written into a walk frame instead of a chip of its own. */
+    val inWalk get()=this==WALK_TOP || this==WALK_BOTTOM
+}
 
-/** Positions are relative to the trip start. Vehicle labels always take precedence.
- * [attachedWalkIndex] names a short walk whose footprints lead to this vehicle time.
- * [topDp] is the top of a box of the label height; chips align to the box edge facing their bar. */
+/** One time of a column. Positions are relative to the trip start; [topDp] is the top of a box of
+ * [timelineClockHeight]. [segmentIndex] is the segment the time belongs to (its colours), [walking] marks
+ * the start or end of a walk without a vehicle, [walkIndex] the walk whose frame holds the time. */
 data class TimelineClockLabel(val key:String,val segmentIndex:Int,val time:Long,val topDp:Float,
-    val walking:Boolean=false,val insideVehicle:Boolean=false,val attachedWalkIndex:Int?=null,
-    val placement:TimelineClockPlacement=TimelineClockPlacement.INSIDE)
+    val walking:Boolean=false,val insideVehicle:Boolean=false,
+    val placement:TimelineClockPlacement=TimelineClockPlacement.INSIDE,val walkIndex:Int?=null)
+
+/**
+ * A walk in the comparison chart (build 175): a time frame that follows the walk on the time axis
+ * instead of a line of footprints or a wave. It is at least one clock high and otherwise exactly as long
+ * as the walk. An edge that meets a bar (within one clock height) is welded to it: it starts at the bar
+ * edge, and in filled bar styles it continues underneath the bar. [topTime] and [bottomTime] are the
+ * times the edges are anchored to, so the frame stays attached while the chart scales; [barAbove] and
+ * [barBelow] are the welded bars.
+ */
+data class TimelineWalkFrame(val segmentIndex:Int,val topDp:Float,val bottomDp:Float,
+    val topTime:Long,val bottomTime:Long,val barAbove:Int?=null,val barBelow:Int?=null)
+
+/** Everything a column shows besides its bars. */
+data class TimelineColumnLayout(val labels:List<TimelineClockLabel>,val frames:List<TimelineWalkFrame>)
 
 /** Box height of one clock in dp; the chip with its padding fits exactly into it at 100 %. */
 fun timelineClockHeight(fontScale:Float)=20f*fontScale
@@ -33,81 +53,91 @@ fun timelineClockHeight(fontScale:Float)=20f*fontScale
  * the line name in between; shorter bars show the times as chips outside. */
 fun timelineBarHoldsClocks(heightDp:Float,fontScale:Float)=heightDp>=timelineClockHeight(fontScale)*3
 
-fun timelineClockLabels(trip:Trip,minuteDp:Float,fontScale:Float):List<TimelineClockLabel> {
-    if(trip.segments.isEmpty()) return emptyList()
-    val height=timelineClockHeight(fontScale)
-    fun offset(time:Long)=((time-trip.startTime)/60_000.0*minuteDp).toFloat()
-    val vehicles=buildList {
-        trip.segments.forEachIndexed { index,segment ->
-            if(segment.isWalk) return@forEachIndexed
-            val previous=trip.segments.take(index).lastOrNull {!it.isWalk}
-            val next=trip.segments.drop(index+1).firstOrNull {!it.isWalk}
-            val y=offset(segment.startTime);val end=offset(segment.endTime);val h=end-y
-            val outsideStart=previous==null || y-offset(previous.endTime)>=height*2
-            val outsideEnd=next==null || offset(next.startTime)-end>=height*2
-            val walkBefore=(index-1).takeIf {trip.segments.getOrNull(it)?.isShortWalkForLabels()==true}
-            val walkAfter=(index+1).takeIf {trip.segments.getOrNull(it)?.isShortWalkForLabels()==true}
-            // A long bar carries both times inside; only a short bar needs chips. Outside chips touch
-            // the bar: the departure chip ends exactly at its top edge, the arrival chip starts at its bottom.
-            val inside=timelineBarHoldsClocks(h,fontScale)
-            if(inside || outsideStart) add(TimelineClockLabel("ride-start-$index",index,segment.startTime,
-                if(inside) y+2f else y-height,insideVehicle=inside,attachedWalkIndex=walkBefore,
-                placement=if(inside) TimelineClockPlacement.INSIDE else TimelineClockPlacement.ABOVE_BAR))
-            if(inside || outsideEnd) add(TimelineClockLabel("ride-end-$index",index,segment.endTime,
-                if(inside) end-height else end,insideVehicle=inside,attachedWalkIndex=walkAfter,
-                placement=if(inside) TimelineClockPlacement.INSIDE else TimelineClockPlacement.BELOW_BAR))
-        }
-    }
-    fun roomForWalking(top:Float)=vehicles.none {top<it.topDp+height+2f && top+height+2f>it.topDp}
-    val walking=buildList {
-        val first=trip.segments.first()
-        if(first.isWalk && !first.isShortWalkForLabels()) {
-            val top=offset(first.startTime)-height
-            if(roomForWalking(top)) add(TimelineClockLabel("walk-start",0,first.startTime,top,walking=true,
-                placement=TimelineClockPlacement.WALK_START))
-        }
-        val last=trip.segments.last()
-        if(last.isWalk && !last.isShortWalkForLabels()) {
-            val top=offset(last.endTime)+2f
-            if(roomForWalking(top)) add(TimelineClockLabel("walk-end",trip.segments.lastIndex,last.endTime,top,walking=true,
-                placement=TimelineClockPlacement.WALK_END))
-        }
-    }
-    return vehicles+walking
-}
+fun timelineClockLabels(trip:Trip,minuteDp:Float,fontScale:Float):List<TimelineClockLabel> =
+    timelineColumnLayout(trip,minuteDp,fontScale).labels
 
-/** Vertical extent of one walk's footprint track relative to the trip start, in dp. */
-data class TimelineWalkTrack(val segmentIndex:Int,val topDp:Float,val bottomDp:Float)
+fun timelineWalkFrames(trip:Trip,minuteDp:Float,fontScale:Float):List<TimelineWalkFrame> =
+    timelineColumnLayout(trip,minuteDp,fontScale).frames
 
 /**
- * Footprint tracks for the chart. A track covers exactly the walk's own time on the time
- * axis, so a two-minute walk is drawn a seventh as long as a fourteen-minute one. It is no longer
- * stretched to the centre of a time chip, across the waiting time of a transfer or by a fixed
- * approach in front of a chip: with the fitted time axis those fixed lengths made every walk look
- * alike. Steps that pass under a chip are drawn across it in the accent colour (build 74).
- * [fringeDp] is half a footprint: the outermost glyph may extend that far beyond a free end; an end
- * that meets a vehicle bar stops exactly at the bar. [approachDp] is kept for callers and unused.
+ * Times and walk frames of one column at [minuteDp] dp per minute.
+ *
+ * Vehicle times take precedence: a long bar carries both inside; a short bar gets chips, unless a walk
+ * frame is welded to that edge, which then holds the time. A frame shows two times only when it is at
+ * least two clocks high; otherwise the vehicle time wins (between two vehicle times the departure, the
+ * next thing to catch). Where nothing fits, the time is left out as before rather than overlapping.
  */
-@Suppress("UNUSED_PARAMETER")
-fun timelineWalkTracks(trip:Trip,minuteDp:Float,fontScale:Float,labels:List<TimelineClockLabel>,
-    fringeDp:Float,approachDp:Float):List<TimelineWalkTrack> {
+fun timelineColumnLayout(trip:Trip,minuteDp:Float,fontScale:Float):TimelineColumnLayout {
+    val segments=trip.segments
+    if(segments.isEmpty()) return TimelineColumnLayout(emptyList(),emptyList())
+    val height=timelineClockHeight(fontScale)
     fun offset(time:Long)=((time-trip.startTime)/60_000.0*minuteDp).toFloat()
-    return trip.segments.mapIndexedNotNull {index,segment ->
-        if(!segment.isWalk) return@mapIndexedNotNull null
-        val top=offset(segment.startTime);val bottom=offset(segment.endTime)
-        val vehicleAbove=trip.segments.getOrNull(index-1)?.takeIf {!it.isWalk}
-        val vehicleBelow=trip.segments.getOrNull(index+1)?.takeIf {!it.isWalk}
-        val topAtBar=vehicleAbove!=null && segment.startTime<=vehicleAbove.endTime
-        val bottomAtBar=vehicleBelow!=null && segment.endTime>=vehicleBelow.startTime
-        TimelineWalkTrack(index,if(topAtBar) top else top-fringeDp,if(bottomAtBar) bottom else bottom+fringeDp)
+    val inside=BooleanArray(segments.size) {i ->
+        !segments[i].isWalk && timelineBarHoldsClocks(offset(segments[i].endTime)-offset(segments[i].startTime),fontScale)
     }
-}
-
-/** How far a column's clocks and footprints reach above the trip start (dp, never negative).
- * The snapping anchor keeps exactly this much room below the chart header. */
-fun timelineColumnLead(trip:Trip,minuteDp:Float,fontScale:Float,fringeDp:Float,approachDp:Float):Float {
-    val labels=timelineClockLabels(trip,minuteDp,fontScale)
-    val tracks=timelineWalkTracks(trip,minuteDp,fontScale,labels,fringeDp,approachDp)
-    val highest=minOf(labels.minOfOrNull {it.topDp} ?: 0f,tracks.minOfOrNull {it.topDp} ?: 0f)
-    return (-highest).coerceAtLeast(0f)
+    fun vehicleAt(i:Int)=i.takeIf {segments.getOrNull(it)?.isWalk==false}
+    val frames=mutableListOf<TimelineWalkFrame>()
+    val walkLabels=mutableListOf<TimelineClockLabel>()
+    /** Vehicle edges a frame is welded to: their time belongs to the frame, shown there or left out. */
+    val weldedStarts=mutableSetOf<Int>();val weldedEnds=mutableSetOf<Int>()
+    segments.forEachIndexed {index,walk ->
+        if(!walk.isWalk) return@forEachIndexed
+        val above=vehicleAt(index-1);val below=vehicleAt(index+1)
+        val weldTop=above!=null && offset(walk.startTime)-offset(segments[above].endTime)<height
+        val weldBottom=below!=null && offset(segments[below].startTime)-offset(walk.endTime)<height
+        var topTime=if(weldTop) segments[above!!].endTime else walk.startTime
+        var bottomTime=if(weldBottom) segments[below!!].startTime else walk.endTime
+        var top=offset(topTime);var bottom=offset(bottomTime)
+        // Between two welded bars only the gap is free; the frame may reach under the bars, the times may not.
+        val between=bottom-top
+        if(between<height) when {
+            weldTop && !weldBottom -> {bottom=top+height;bottomTime=topTime}
+            weldBottom && !weldTop -> {top=bottom-height;topTime=bottomTime}
+            else -> {val grow=(height-between)/2;top-=grow;bottom+=grow}
+        }
+        val room=if(weldTop && weldBottom) between else bottom-top
+        if(weldTop) weldedEnds+=above!!
+        if(weldBottom) weldedStarts+=below!!
+        frames+=TimelineWalkFrame(index,top,bottom,topTime,bottomTime,above.takeIf {weldTop},below.takeIf {weldBottom})
+        val upper=when {
+            weldTop && !inside[above!!] -> TimelineClockLabel("ride-end-$above",above,segments[above].endTime,top,
+                placement=TimelineClockPlacement.WALK_TOP,walkIndex=index)
+            index==0 && !walk.isShortWalkForLabels() -> TimelineClockLabel("walk-start",index,walk.startTime,top,walking=true,
+                placement=TimelineClockPlacement.WALK_TOP,walkIndex=index)
+            else -> null
+        }
+        val lower=when {
+            weldBottom && !inside[below!!] -> TimelineClockLabel("ride-start-$below",below,segments[below].startTime,bottom-height,
+                placement=TimelineClockPlacement.WALK_BOTTOM,walkIndex=index)
+            index==segments.lastIndex && !walk.isShortWalkForLabels() -> TimelineClockLabel("walk-end",index,walk.endTime,bottom-height,
+                walking=true,placement=TimelineClockPlacement.WALK_BOTTOM,walkIndex=index)
+            else -> null
+        }
+        when {
+            upper!=null && lower!=null && room>=height*2+2f -> {walkLabels+=upper;walkLabels+=lower}
+            room<height -> Unit
+            upper!=null && lower!=null -> walkLabels+=if(upper.walking && !lower.walking) lower
+                else if(lower.walking && !upper.walking) upper else if(upper.walking) upper else lower
+            else -> listOfNotNull(upper,lower).forEach {walkLabels+=it}
+        }
+    }
+    fun free(top:Float)=frames.none {top<it.bottomDp-.01f && top+height>it.topDp+.01f}
+    val vehicles=buildList {
+        segments.forEachIndexed {index,segment ->
+            if(segment.isWalk) return@forEachIndexed
+            val y=offset(segment.startTime);val end=offset(segment.endTime)
+            if(inside[index]) {
+                add(TimelineClockLabel("ride-start-$index",index,segment.startTime,y+2f,insideVehicle=true))
+                add(TimelineClockLabel("ride-end-$index",index,segment.endTime,end-height,insideVehicle=true))
+                return@forEachIndexed
+            }
+            // A direct transfer without a walk: both chips need room, or neither is shown.
+            val previous=vehicleAt(index-1);val next=vehicleAt(index+1)
+            if(index !in weldedStarts && (previous==null || y-offset(segments[previous].endTime)>=height*2) && free(y-height))
+                add(TimelineClockLabel("ride-start-$index",index,segment.startTime,y-height,placement=TimelineClockPlacement.ABOVE_BAR))
+            if(index !in weldedEnds && (next==null || offset(segments[next].startTime)-end>=height*2) && free(end))
+                add(TimelineClockLabel("ride-end-$index",index,segment.endTime,end,placement=TimelineClockPlacement.BELOW_BAR))
+        }
+    }
+    return TimelineColumnLayout(vehicles+walkLabels,frames)
 }

@@ -3,9 +3,6 @@ package dev.ambivalenton.openv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -29,33 +26,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FootprintRenderingTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-
-    @Test fun theStillTrailRevealsItsEndWithoutMovingOrStretchingExistingMarks() {
-        val path = Path().apply {
-            addOval(Rect(6f, 4f, 14f, 12f))
-            addOval(Rect(6f, 28f, 14f, 36f))
-        }
-        fun render(end: Float): android.graphics.Bitmap {
-            val image = ImageBitmap(20, 64)
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(20f, 64f)) {
-                drawFootprintOverClocks(path, Color.White, 1f, emptyList(), trailEnd = end)
-            }
-            return image.asAndroidBitmap()
-        }
-        val short = render(28f)
-        val growing = render(42f)
-        val long = render(60f)
-        try {
-            for (y in 0..15) for (x in 0 until 20) assertEquals(short.getPixel(x, y), long.getPixel(x, y))
-            assertEquals(0, android.graphics.Color.alpha(short.getPixel(10, 32)))
-            assertTrue(android.graphics.Color.alpha(growing.getPixel(10, 32)) in 1..254)
-            assertEquals(255, android.graphics.Color.alpha(long.getPixel(10, 32)))
-        } finally {
-            short.recycle()
-            growing.recycle()
-            long.recycle()
-        }
-    }
 
     @Test fun clockGlyphsReceiveFourPhysicalPixelsOfOutlineWithoutChangingTheAccentFill() {
         lateinit var measurer: TextMeasurer
@@ -102,45 +72,7 @@ class FootprintRenderingTest {
         }
     }
 
-
-    @Test fun theTranslatedClockBorderReceivesTheSameContourUsingItsOwnContrast() {
-        lateinit var measurer: TextMeasurer
-        compose.setContent { measurer = rememberTextMeasurer() }
-        compose.runOnIdle {
-            val accent = Color(0xFFBE377B)
-            for (borderInk in listOf(Color.White, Color.Black)) {
-                val frame = FootprintClockFrame(RoundedCornerShape(8.dp), Size(158f, 78f), Offset(11f, 11f),
-                    2f, borderInk, Rect(10f, 10f, 170f, 90f))
-                val clock = FootprintClockText(measurer.measure("12:34", TextStyle(fontSize=16.sp)),
-                    Offset(30f, 30f), if(borderInk==Color.White) Color.Black else Color.White, frame)
-                    .translated(Offset(20f, 30f)).translated(Offset(-13f, -21f))
-                val positioned = clock.frame!!
-                assertEquals(Rect(17f, 19f, 177f, 99f), positioned.clipBounds)
-                val image = ImageBitmap(190, 110)
-                CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(190f, 110f)) {
-                    drawRect(Color.Gray)
-                    translate(positioned.topLeft.x,positioned.topLeft.y) {
-                        drawOutline(positioned.shape.createOutline(positioned.size,layoutDirection,this),borderInk,style=Stroke(2f))
-                    }
-                    drawText(clock.layout,color=clock.color,topLeft=clock.topLeft)
-                    drawFootprintOverClocks(Path().apply {addRect(Rect(50f,0f,70f,110f))},accent,1f,listOf(clock))
-                }
-                val bitmap=image.asAndroidBitmap()
-                for(x in 46..49) assertEquals("outline crosses the actual chip rim",footprintOutlineColor(borderInk).toArgb(),bitmap.getPixel(x,20))
-                assertEquals("no fifth outside pixel",borderInk.toArgb(),bitmap.getPixel(45,20))
-                for(x in 52..68) assertEquals("border never recolours the sole",accent.toArgb(),bitmap.getPixel(x,20))
-                val file=java.io.File("../audit/theme-catalog/footprint-border-${if(borderInk==Color.White) "white" else "black"}.png")
-                file.parentFile!!.mkdirs();file.outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
-                bitmap.recycle()
-            }
-        }
-    }
-
-    @Test fun monochromeUsesGreyAndSmallerSharedSizesAllowMoreStraightSteps() {
-        assertEquals(Color.Gray, footprintAccentColor(Color.Magenta, true))
-        assertEquals(Color.Gray, footprintAccentColor(Color.Black, false))
-        assertEquals(Color.Gray, footprintAccentColor(Color.White, false))
-        assertEquals(Color.Magenta, footprintAccentColor(Color.Magenta, false))
+    @Test fun smallerSharedSizesAllowMoreStraightSteps() {
         val small = walkingGaitSteps(52f, 180f, 1L, .7f, true, FootprintStyle.SHOE)
         val large = walkingGaitSteps(52f, 180f, 1L, 2f, true, FootprintStyle.SHOE)
         assertTrue(small.size > large.size)

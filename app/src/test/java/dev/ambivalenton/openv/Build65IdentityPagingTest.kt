@@ -127,17 +127,16 @@ class Build65IdentityPagingTest {
         assertEquals(3,CONNECTION_EDGE_BATCH);assertEquals(.8f,CONNECTION_EDGE_PREFETCH_FRACTION)
     }
 
-    @Test fun shortWalksAttachTheirTimeToTheVehicleAndLongWalksKeepTheirOwnLabels() {
+    @Test fun shortWalksShowOnlyTheVehicleTimeAndLongWalksKeepTheirOwnLabels() {
         fun route(walkMinutes:Int):Trip {
             val rideStart=now+walkMinutes*60_000L;val rideEnd=rideStart+40*60_000L
             return trip("w$walkMinutes",walk(home,x,now,walkMinutes),ride("r",start=rideStart,end=rideEnd),walk(y,home.copy(name="Ziel"),rideEnd,walkMinutes))
         }
         val short=dev.ambivalenton.openv.ui.components.timelineClockLabels(route(3),3.4f,1f)
         assertFalse(short.any {it.walking})
-        assertEquals(0,short.single {it.key=="ride-start-1"}.attachedWalkIndex)
-        assertEquals(2,short.single {it.key=="ride-end-1"}.attachedWalkIndex)
-        val justLonger=dev.ambivalenton.openv.ui.components.timelineClockLabels(route(4),3.4f,1f)
-        assertNull(justLonger.single {it.key=="ride-start-1"}.attachedWalkIndex)
+        // Build 175: the times of the long bar stay inside it; each short walk is a frame welded to the bar.
+        assertTrue(short.filter {!it.walking}.all {it.insideVehicle})
+        assertEquals(listOf(0,2),dev.ambivalenton.openv.ui.components.timelineWalkFrames(route(3),3.4f,1f).map {it.segmentIndex})
         val long=dev.ambivalenton.openv.ui.components.timelineClockLabels(route(20),3.4f,1f)
         assertEquals(2,long.count {it.walking})
         // Display only: the full walk stays in the arrival and in every transfer calculation.

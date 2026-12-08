@@ -1,0 +1,4 @@
+• Bar chart: walks shown as calmly flowing time frames, with start and departure times on long walks.
+• Footprints now only in the timeline.
+• Headings: a calm decorative wave, word centred on the screen.
+• Flatter loading wave that visibly presses in the header.

@@ -57,6 +57,8 @@ import dev.ambivalenton.openv.localization.tr
                 WalkingNavigationBubbleSetting(settings.walkingNavigation) {mode->update {it.copy(walkingNavigation=mode)}}
             }
         }
+        // Build 175: the prints are drawn in the timeline only; the bar chart shows walks as liquid time frames.
+        FootprintControls(settings,update)
     }
 }
 

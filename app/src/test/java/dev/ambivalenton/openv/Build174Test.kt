@@ -25,10 +25,9 @@ import dev.ambivalenton.openv.ui.components.LoadingWave
 import dev.ambivalenton.openv.ui.components.LoadingWaveMotion
 import dev.ambivalenton.openv.ui.components.SectionHeading
 import dev.ambivalenton.openv.ui.components.WaveImprint
-import dev.ambivalenton.openv.ui.components.WaveShape
-import dev.ambivalenton.openv.ui.components.headingEnvelope
 import dev.ambivalenton.openv.ui.components.rememberLoadingWaveMotion
 import dev.ambivalenton.openv.ui.components.waveEnds
+import dev.ambivalenton.openv.ui.components.headingWaveEnvelope
 import dev.ambivalenton.openv.ui.screens.SettingsPage
 import dev.ambivalenton.openv.ui.components.SettingsTileKind
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
@@ -95,31 +94,18 @@ class Build174Test {
         assertTrue(motion().visible)
     }
 
-    @Test fun headingWavesAreLowAtTheEndsAndHighestInTheMiddle() {
-        val ends = headingEnvelope(0f)
-        val middle = headingEnvelope(.5f)
-        assertEquals(1f, middle, 1e-4f)
-        assertTrue(ends < .25f)
-        assertTrue(headingEnvelope(.25f) in ends..middle)
-        assertEquals(headingEnvelope(.2f), headingEnvelope(.8f), 1e-4f)
-        // The ends of every wave fade in instead of starting at full height.
+    @Test fun waveEndsFadeInAndHeadingWavesNeverYieldNaN() {
+        // The ends of every loading wave fade in instead of starting at full height.
         assertEquals(0f, waveEnds(10f, 10f, 100f, 20f), 0f)
         assertEquals(1f, waveEnds(60f, 10f, 100f, 20f), 0f)
+        // Build 174 drew no heading wave on devices: its envelope was NaN at the end of the row. Build 175 is finite everywhere.
+        for (x in listOf(-5f, 0f, 1f, 50f, 199f, 200f, 205f)) assertFalse(headingWaveEnvelope(x, 200f, 60f).isNaN())
+        assertEquals(0f, headingWaveEnvelope(0f, 0f, 60f), 0f)
     }
 
-    @Test fun theTopBarEdgeFollowsTheWaveAtTheSameDistanceAtCrestsAndTroughs() {
-        val shape = WaveShape(mid = 200f, span = 360f, wavelength = 80f, amplitude = 8f, phase = .7f, stroke = 10f, fade = 30f)
-        val imprint = WaveImprint()
-        imprint.place(left = 20f, top = 300f, width = 400f, height = 44f)
-        for (x in listOf(60f, 110f, 150f, 200f, 255f, 300f)) {
-            // Full weight: the bar's edge moves exactly as far as the wave below it, so the gap stays the same.
-            assertEquals(shape.offset(x), imprint.edge(x + 20f, shape, 1f), 1e-4f)
-            assertEquals(shape.offset(x) * .5f, imprint.edge(x + 20f, shape, .5f), 1e-4f)
-        }
-        assertEquals(0f, imprint.edge(120f, null, 1f), 0f)
-        assertEquals(0f, imprint.edge(120f, shape, 0f), 0f)
-        // Without a registered wave there is no imprint at all.
-        assertNull(imprint.shapeNow(280f, Density(2f)))
+    @Test fun withoutARegisteredWaveThereIsNoImprint() {
+        // Build 175 replaced the bar edge by the header liquid (Build175Test); a page without a wave shows none.
+        assertNull(WaveImprint().liquid(Density(2f)))
     }
 
     @Test fun headingsKeepOneHeadingNodeWithTheirWord() {

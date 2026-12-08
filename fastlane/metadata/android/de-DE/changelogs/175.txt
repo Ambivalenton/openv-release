@@ -1,0 +1,4 @@
+• Balkendiagramm: Fußwege als ruhig fließende Uhrzeit-Rahmen, bei langen Wegen mit Start- und Abfahrtszeit.
+• Fußabdrücke nur noch im Zeitstrahl.
+• Überschriften: ruhige Schmuckwelle, Wort in der Bildschirmmitte.
+• Flachere Ladewelle, die den Kopfbereich sichtbar eindrückt.

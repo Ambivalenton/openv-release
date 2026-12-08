@@ -173,46 +173,36 @@ class Build114ChartTest {
         compose.runOnIdle { assertEquals(1, retries) }
     }
 
-    @Test fun staticTrailsKeepTheirCanvasSizeWhenAnotherColumnSettles() {
-        checkTrailProjection(fixed = true)
-    }
-
-    @Test fun animatedStepsUseTheLiveMeasuredHeightWithoutScalingTheCanvas() {
-        checkTrailProjection(fixed = false)
-    }
-
-    private fun checkTrailProjection(fixed: Boolean) {
+    @Test fun walkFramesFollowTheLiveScaleWhenAnotherColumnSettles() {
         val scroll = LazyListState()
         lateinit var scope: CoroutineScope
         compose.setContent {
             scope = rememberCoroutineScope()
             val columnWidth = with(LocalDensity.current) { 110.dp.roundToPx() }
-            // Build 174: footprints are switched off by default; these checks concern them, so they switch them on.
-            val settings = if (fixed) AppSettings(quietMode = true, footprints = FootprintPreferences(shown = true)) else AppSettings(footprints = FootprintPreferences(speed = 1f, shown = true))
-            OpenVTheme(settings) {
+            // Build 175: footprints never appear in the chart, even when switched on for the timeline.
+            OpenVTheme(AppSettings(footprints = FootprintPreferences(speed = 1f, shown = true))) {
                 OeffiTimelineGraph(trips, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
             }
         }
-        fun trail() = compose.onNodeWithTag("timeline-footprints-t2-0", useUnmergedTree = true).fetchSemanticsNode()
-        fun staticCanvasHeight() = compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true)
-            .fetchSemanticsNodes().map { it.size.height }.distinct().single()
-        fun rideHeight() = compose.onNodeWithTag("timeline-segment-t2-1", useUnmergedTree = true).fetchSemanticsNode().size.height
-        val initialHeight = trail().size.height
-        val initialCanvasHeight = if (fixed) staticCanvasHeight() else null
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun rideHeight() = bounds("timeline-segment-t2-1").height
         val initialRide = rideHeight()
+        // The walk to the first bar ends on it, the walk from the last bar starts on it.
+        assertEquals(bounds("timeline-segment-t2-1").top, bounds("timeline-walk-t2-0").bottom, 1.5f)
+        assertEquals(bounds("timeline-segment-t2-2").bottom, bounds("timeline-walk-t2-3").top, 1.5f)
+        compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true).assertCountEquals(0)
         compose.runOnIdle { scope.launch { scroll.scrollToItem(2) } }
         compose.waitForIdle()
         assertNotEquals("the vertical chart scale should change", initialRide, rideHeight())
-        assertNotEquals("the footprint bounds should follow the walk", initialHeight, trail().size.height)
-        if (initialCanvasHeight != null) {
-            assertTrue("the canvas should extend beyond the visible trail", initialCanvasHeight > initialHeight)
-            assertEquals(initialCanvasHeight, staticCanvasHeight())
-        }
+        assertEquals("the frame stays on its bar", bounds("timeline-segment-t2-1").top, bounds("timeline-walk-t2-0").bottom, 1.5f)
+        assertEquals(bounds("timeline-segment-t2-2").bottom, bounds("timeline-walk-t2-3").top, 1.5f)
+        // The 6-minute walk at the end keeps its length on the new scale (one clock at least).
+        assertTrue(bounds("timeline-walk-t2-3").height >= 19f * compose.density.density)
     }
 
     // ---- the subpage ----
 
-    @Test fun theDisplaySettingsAreASubpageWithThreeFrames() {
+    @Test fun theDisplaySettingsAreASubpageWithTheirFrames() {
         var settings by mutableStateOf(AppSettings(quietMode = true))
         val overlay = AppOverlayState()
         compose.setContent {
@@ -245,8 +235,8 @@ class Build114ChartTest {
         compose.runOnIdle { assertEquals(0f, settings.timelineLabelControl, .001f) }
         compose.onNodeWithTag("timeline-label-switch").performClick()
         compose.runOnIdle { assertEquals(TIMELINE_LABEL_BADGE, settings.timelineLabelControl, .001f) }
-        compose.onNodeWithTag("timeline-label-detent-0").performClick()
-        compose.onNodeWithTag("timeline-label-slider").assertExists()
+        compose.onNodeWithTag("timeline-label-detent-0").performScrollTo().performClick()
+        compose.onNodeWithTag("timeline-label-slider").performScrollTo().assertExists()
         save("subpage-label")
     }
 

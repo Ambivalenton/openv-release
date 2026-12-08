@@ -41,7 +41,7 @@ import dev.ambivalenton.openv.ui.theme.*
 import kotlinx.coroutines.launch
 
 /**
- * Build 114 · the way into the chart's own settings (now line, text in the bars, footprints). A
+ * Build 114 · the way into the chart's own settings (now line, text in the bars). A
  * tonal settings row with a moving sample, the theme's corners and a chevron – clearly not one of
  * the designs listed below it under their own heading.
  */
@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 FittedText(tr("Darstellung im Diagramm"),style=MaterialTheme.typography.titleMedium)
-                Text(tr("Uhrzeitlinie · Text im Balken · Fußabdrücke"),style=MaterialTheme.typography.bodySmall,
+                Text(tr("Uhrzeitlinie · Text im Balken"),style=MaterialTheme.typography.bodySmall,
                     color=colors.onSecondaryContainer.copy(alpha=.8f))
             }
             AppIcon(R.drawable.ic_chevron_right,null)
@@ -78,7 +78,8 @@ import kotlinx.coroutines.launch
         style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)
 }
 
-/** Build 114 · the subpage: three frames, each with its own live sample. */
+/** Build 114 · the subpage: a frame for each option with its own live sample. Build 175: the footprints moved to
+ * "Fußwege & Navigation" – the chart shows walks as liquid time frames, the prints only appear in the timeline. */
 @Composable internal fun TimelineDisplaySheet(settings:AppSettings,update:((AppSettings)->AppSettings)->Unit,
     onLabelDraft:(Float)->Unit,onDismiss:()->Unit) {
     val scope=rememberCoroutineScope()
@@ -96,7 +97,6 @@ import kotlinx.coroutines.launch
                 verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 item(key="now-line") {NowLineControls(settings,update)}
                 item(key="label") {TimelineLabelControl(settings,onDraftChange=onLabelDraft) {value->update {it.copy(timelineLabelControl=value)}}}
-                item(key="footprints") {FootprintControls(settings,update)}
             }
         }
     }

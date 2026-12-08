@@ -770,7 +770,8 @@ fun SearchScreen(
         item(key = "favorites-heading") {
             // The open bar spans the whole width and covers the heading.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Favoriten"), Modifier.padding(end = 56.dp))
+                // The word stands in the middle of the screen; the closed pencil (48 dp) cuts the wave at the end.
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Favoriten"), endReserve = 48.dp)
                 // The pencil morphs into a small toolbar (gear, plus, check) and back.
                 // The gear opens the favourite settings, the plus "Favorit hinzufügen" directly.
                 if (editing || ui.store.favorites.isNotEmpty())
@@ -880,8 +881,7 @@ fun SearchScreen(
         fun recentBlock() {
         if(!settings.minimalistMode && cached.isNotEmpty()) {
             item(key="recent-searches-heading") {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                    dev.ambivalenton.openv.ui.components.SectionHeading(tr("Zuletzt gesucht"),Modifier.weight(1f))
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Zuletzt gesucht")) {
                     // M07: deleting names its scope first.
                     AnimatedIconButton({clearing=ClearScope.CACHE},R.drawable.ic_delete,tr("Zwischengespeicherte Fahrten löschen"),IconTapMotion.WIGGLE)
                 }
@@ -905,8 +905,7 @@ fun SearchScreen(
         fun frequentBlock() {
         if (!settings.minimalistMode && (history.isNotEmpty() || recoveries.isNotEmpty())) {
             item(key = "frequent-heading") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    dev.ambivalenton.openv.ui.components.SectionHeading(tr("Häufig gesucht"), Modifier.weight(1f).padding(top = 4.dp))
+                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Häufig gesucht"), Modifier.padding(top = 4.dp)) {
                     AnimatedIconButton({clearing=ClearScope.HISTORY}, R.drawable.ic_delete, tr("Suchverlauf löschen"),
                         IconTapMotion.WIGGLE, tint = MaterialTheme.colorScheme.error)
                 }

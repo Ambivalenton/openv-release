@@ -24,7 +24,7 @@ In Search, choose start, destination, departure or arrival time and transport ty
 
 ## 3 · Compare bars, open a journey
 
-Each bar-chart row is a connection. Coloured sections represent transport types; footprints mark walking. Tap to open the timeline with stops, times and available platforms. The chart always shows whole connections, at least five side by side, and adjusts its time axis so every visible connection, walks included, is shown completely. Swipe towards an edge to load more connections.
+Each bar-chart row is a connection. Coloured sections represent transport types; walks appear as gently flowing time frames as long as the walk, with the start time on top and the departure below. Tap to open the timeline with stops, times and available platforms. The chart always shows whole connections, at least five side by side, and adjusts its time axis so every visible connection, walks included, is shown completely. Swipe towards an edge to load more connections.
 
 | You want to … | Here’s how |
 | --- | --- |
@@ -48,7 +48,7 @@ The optional **floating journey card** shows your next departure even while anot
 
 Set your walking pace under Search & walking → Walking & navigation. Optional local measurements can suggest a pace; only Apply changes your setting. Delete measurements in the same place.
 
-Detailed walking guidance offers street instructions and expandable mini-maps where map data is available. Open external navigation deliberately. Footprint style, size and visibility in the bar chart are adjustable.
+Detailed walking guidance offers street instructions and expandable mini-maps where map data is available. Open external navigation deliberately. If you like, the timeline shows walks as footprints in the shape, pace and size you choose.
 
 > **Ignore walking times** hides walking sections and may allow transfers that are too tight. Account for the real walk yourself when using this option.
 

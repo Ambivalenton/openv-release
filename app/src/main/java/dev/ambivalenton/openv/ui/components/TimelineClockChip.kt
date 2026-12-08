@@ -18,15 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -72,27 +66,77 @@ internal fun timelineClockChipShape(visuals: AppVisuals, placement: TimelineCloc
 }
 
 /**
- * One time of the comparison chart as a chip (build 73). Vehicle times sit flush on their bar edge;
- * walking times are lighter so the departure stays the primary information. An actually changed time
- * rolls in with a short spring (new delay or caught-up delay); "Bewegung reduzieren" swaps it without
- * motion.
+ * The ride bars near a chip or walk frame, in the coordinates of its box. Wherever a bar lies, the
+ * chip is not drawn, so its tucked surface and contour never shine through a translucent bar, whatever
+ * outline the bar has.
+ */
+internal class ChipBarCut(val shape: androidx.compose.ui.graphics.Shape, val bars: List<Rect>)
+
+/** Surface, contour, ink and border width shared by time chips and walk frames. */
+internal data class TimelineChipColors(val container: Color, val contour: Color, val ink: Color, val border: Dp)
+
+/**
+ * The contour speaks the app theme's border language: the bar's line colour at the bars' 60 % (as the
+ * App-Theme bars draw it) when [accent] names a bar, the theme's ink outline in graphic designs, the
+ * theme's border width. Without a bar the contour and ink are the quieter variants.
+ */
+@Composable internal fun timelineChipColors(accent: Color?): TimelineChipColors {
+    val scheme = MaterialTheme.colorScheme
+    val visuals = LocalAppVisuals.current
+    val opaque = scheme.background.copy(alpha = 1f)
+    val raised = if (scheme.background.luminance() > .5f) scheme.surfaceContainerLowest else scheme.surfaceContainerHighest
+    val container = raised.compositeOver(opaque)
+    val contour = when {
+        visuals.theme.chartGraphicBorder() -> scheme.outline
+        accent != null -> accent.copy(alpha = .6f)
+        else -> scheme.outlineVariant
+    }.compositeOver(container)
+    return TimelineChipColors(container, contour, if (accent == null) scheme.onSurfaceVariant else scheme.onSurface,
+        visuals.theme.chartBorderWidth().coerceAtMost(2.dp))
+}
+
+/**
+ * The digits of a chart time. An actually changed time rolls in with a short spring (new delay or
+ * caught-up delay); "Bewegung reduzieren" swaps it without motion. [vehicle] times are bold.
+ */
+@Composable internal fun TimelineClockText(text: String, ink: Color, vehicle: Boolean, modifier: Modifier = Modifier) {
+    val quiet = LocalAppSettings.current.reduceMotion
+    @Composable
+    fun Clock(value: String) = Text(
+        value,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = if (vehicle) FontWeight.Bold else FontWeight.SemiBold,
+        color = ink,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (quiet) Clock(text)
+        else AnimatedContent(
+            text,
+            transitionSpec = {
+                // Later time: the new value comes from below; earlier: from above.
+                val later = targetState > initialState
+                (slideInVertically(spring(dampingRatio = .62f, stiffness = 520f)) { if (later) it else -it } + fadeIn())
+                    .togetherWith(slideOutVertically(spring(dampingRatio = .9f, stiffness = 700f)) { if (later) -it else it } + fadeOut())
+            },
+            contentAlignment = Alignment.Center,
+            label = "timeline-clock",
+        ) { Clock(it) }
+    }
+}
+
+/**
+ * One vehicle time of the comparison chart as a chip (build 73), flush on its bar edge.
  *
  * No drop shadow of its own. The chip's surface continues [tuck] under its filled bar, which
  * is drawn on top and casts the shadow, so the contour ends under the bar instead of meeting a rounded
  * bar end with square corners. The layout box is unchanged (it still ends exactly at the bar edge).
- * The contour speaks the app theme's border language: the bar's line colour at the bars' 60 % (as the
- * App-Theme bars draw it), the theme's ink outline in graphic designs, the theme's border width.
  *
  * [modifier] gives the label box of [timelineClockHeight]; the chip aligns to the box edge facing
- * its bar (departure: bottom, arrival: top), walking chips to the edge facing the walk.
+ * its bar (departure: bottom, arrival: top).
  */
-/**
- * The ride bars of the chip's column in the coordinates of its label box. Wherever a bar
- * lies, the chip is not drawn, so its tucked surface and contour never shine through a translucent
- * bar, whatever outline the bar has.
- */
-internal class ChipBarCut(val shape: androidx.compose.ui.graphics.Shape, val bars: List<Rect>)
-
 @Composable
 internal fun TimelineClockChip(
     text: String,
@@ -101,68 +145,26 @@ internal fun TimelineClockChip(
     modifier: Modifier,
     maxWidth: Dp,
     tuck: Dp = 0.dp,
-    /** Visible chip bounds and its digits, both in the coordinates of [modifier]'s box,
-     * so footprints crossing the chip can take the accent colour and keep the digits readable. */
-    onPlaced: ((Rect, FootprintClockText?) -> Unit)? = null,
     cut: ChipBarCut? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val visuals = LocalAppVisuals.current
-    val quiet = LocalAppSettings.current.reduceMotion
-    val opaque = scheme.background.copy(alpha = 1f)
-    val raised = if (scheme.background.luminance() > .5f) scheme.surfaceContainerLowest else scheme.surfaceContainerHighest
-    val container = raised.compositeOver(opaque)
-    val graphic = visuals.theme.chartGraphicBorder()
-    val contour = when {
-        graphic -> scheme.outline
-        accent != null -> accent.copy(alpha = .6f)
-        else -> scheme.outlineVariant
-    }.compositeOver(container)
-    val borderWidth = visuals.theme.chartBorderWidth().coerceAtMost(2.dp)
-    val ink = if (accent == null) scheme.onSurfaceVariant else scheme.onSurface
+    val colors = timelineChipColors(accent)
     val tucked = tuck > 0.dp && (placement == TimelineClockPlacement.ABOVE_BAR || placement == TimelineClockPlacement.BELOW_BAR)
     val shape = remember(visuals, placement, tucked) { timelineClockChipShape(visuals, placement, tucked) }
-    val density = LocalDensity.current
-    val alignment = when (placement) {
-        TimelineClockPlacement.ABOVE_BAR, TimelineClockPlacement.WALK_START -> Alignment.BottomCenter
-        else -> Alignment.TopCenter
-    }
-    // Layout anchors: outer box, chip surface, digits (LayoutCoordinates stay valid while attached).
-    val anchors = remember { arrayOfNulls<LayoutCoordinates>(3) }
+    val alignment = if (placement == TimelineClockPlacement.ABOVE_BAR) Alignment.BottomCenter else Alignment.TopCenter
     val boxSize = remember { arrayOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val digits = remember { arrayOfNulls<TextLayoutResult>(1) }
-    val report by rememberUpdatedState(onPlaced)
-    fun placed() {
-        val callback = report ?: return
-        val outer = anchors[0]?.takeIf { it.isAttached } ?: return
-        val chip = anchors[1]?.takeIf { it.isAttached } ?: return
-        val text = anchors[2]?.takeIf { it.isAttached }
-        val layout = digits[0]
-        val box = outer.localBoundingBoxOf(chip, clipBounds = false)
-        val under = with(density) { if(tucked) tuck.toPx() else 0f }
-        val stroke = with(density) { borderWidth.toPx() }
-        val frame = FootprintClockFrame(shape,
-            Size((chip.size.width-stroke).coerceAtLeast(0f),(chip.size.height+under-stroke).coerceAtLeast(0f)),
-            outer.localPositionOf(chip,Offset.Zero)+Offset(stroke/2,stroke/2-if(placement==TimelineClockPlacement.BELOW_BAR)under else 0f),
-            stroke,contour,box)
-        callback(box,
-            if (text != null && layout != null) FootprintClockText(layout, outer.localPositionOf(text, Offset.Zero), ink,frame) else null)
-    }
-    Box(modifier.then(if (onPlaced != null) Modifier.onGloballyPositioned { anchors[0] = it; placed() } else Modifier)
-        .then(if (cut != null) Modifier.onSizeChanged { boxSize[0] = it } else Modifier),
-        contentAlignment = alignment) {
+    Box(modifier.then(if (cut != null) Modifier.onSizeChanged { boxSize[0] = it } else Modifier), contentAlignment = alignment) {
         Box(
             Modifier.widthIn(max = maxWidth)
-                .then(if (onPlaced != null) Modifier.onGloballyPositioned { anchors[1] = it; placed() } else Modifier)
                 .drawBehind {
                     val under = if (tucked) tuck.toPx() else 0f
-                    val stroke = borderWidth.toPx()
+                    val stroke = colors.border.toPx()
                     val full = Size(size.width, size.height + under)
                     fun chip() = translate(0f, if (placement == TimelineClockPlacement.BELOW_BAR) -under else 0f) {
-                        drawOutline(shape.createOutline(full, layoutDirection, this), container)
+                        drawOutline(shape.createOutline(full, layoutDirection, this), colors.container)
                         translate(stroke / 2, stroke / 2) {
                             drawOutline(shape.createOutline(Size(full.width - stroke, full.height - stroke), layoutDirection, this),
-                                contour, style = Stroke(stroke))
+                                colors.contour, style = Stroke(stroke))
                         }
                     }
                     val bars = cut?.let { c ->
@@ -183,31 +185,7 @@ internal fun TimelineClockChip(
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
-            @Composable
-            fun Clock(value: String) = Text(
-                value,
-                if (onPlaced != null) Modifier.onGloballyPositioned { anchors[2] = it; placed() } else Modifier,
-                onTextLayout = { digits[0] = it },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (accent == null) FontWeight.SemiBold else FontWeight.Bold,
-                color = ink,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-            )
-            if (quiet) Clock(text)
-            else AnimatedContent(
-                text,
-                transitionSpec = {
-                    // Later time: the new value comes from below; earlier: from above.
-                    val later = targetState > initialState
-                    (slideInVertically(spring(dampingRatio = .62f, stiffness = 520f)) { if (later) it else -it } + fadeIn())
-                        .togetherWith(slideOutVertically(spring(dampingRatio = .9f, stiffness = 700f)) { if (later) -it else it } + fadeOut())
-                },
-                contentAlignment = Alignment.Center,
-                label = "timeline-clock",
-            ) { Clock(it) }
+            TimelineClockText(text, colors.ink, vehicle = accent != null)
         }
     }
 }
-

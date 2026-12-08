@@ -153,7 +153,7 @@ private fun textHit(german: String, key: String): Int? {
 /** The hit for a text found on [page]: a short text names the setting itself, a long one is a passage. */
 private fun pageTextEntry(page: SettingsPage, german: String, key: String): SettingsSearchEntry {
     val shown = plainText(tr(german))
-    // "Uhrzeitlinie · Text im Balken · Fußabdrücke": the part that holds the word.
+    // "Uhrzeitlinie · Text im Balken": the part that holds the word.
     val part = shown.split(" · ").firstOrNull { searchKey(it).contains(key) } ?: shown
     val name = part.length <= 34 && !part.endsWith(".") && !german.contains('%')
     return if (name) SettingsSearchEntry(if (part == shown) german else part, page, emptyList())

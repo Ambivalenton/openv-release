@@ -340,16 +340,16 @@
     "de": "Balkendiagramm-Design",
     "en": "Bar chart design",
     "category": "Deine Ansicht",
-    "description_de": "Gestaltet Balken, Linien, Beschriftungen und Fußabdrücke. App-Theme folgt deinem App-Design; eigenständige Designs behalten ihre eigene Gestaltung.",
-    "description_en": "Styles bars, lines, labels and footprints. App theme follows your app design; standalone designs keep their own look."
+    "description_de": "Gestaltet Balken, Linien, Beschriftungen und Fußweg-Rahmen. App-Theme folgt deinem App-Design; eigenständige Designs behalten ihre eigene Gestaltung.",
+    "description_en": "Styles bars, lines, labels and walk frames. App theme follows your app design; standalone designs keep their own look."
   },
   {
     "id": "prints",
     "de": "Fußabdrücke",
     "en": "Footprints",
     "category": "Deine Ansicht",
-    "description_de": "Bewegte Abdrücke für Gehabschnitte. Stil, Tempo und Größe lassen sich einstellen. Fußabdruck-Größe gilt für Balkendiagramm und Zeitstrahl sowie die Ersatzpunkte. Im Zeitstrahl verlaufen die Abdrücke immer gerade.",
-    "description_en": "Animated prints for walking sections. Style, pace and size are adjustable. Footprint size applies to the bar chart, route timeline and replacement dots. Prints always follow a straight path in the route timeline."
+    "description_de": "Optionale Abdrücke für Fußwege im Zeitstrahl, einzuschalten unter Fußwege & Navigation. Stil, Tempo und Größe lassen sich einstellen; ausgeschaltet zeigt der Zeitstrahl eine Punktlinie. Im Balkendiagramm erscheinen Fußwege als flüssige Uhrzeit-Rahmen.",
+    "description_en": "Optional prints for walks in the route timeline, switched on under Walking & navigation. Style, pace and size are adjustable; switched off, the timeline shows a dotted line. In the bar chart walks appear as liquid time frames."
   },
   {
     "id": "text_history",

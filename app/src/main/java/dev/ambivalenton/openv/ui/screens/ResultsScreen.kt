@@ -4,6 +4,7 @@
 
 package dev.ambivalenton.openv.ui.screens
 
+import dev.ambivalenton.openv.ui.components.headerLiquid
 import dev.ambivalenton.openv.ui.theme.languageCardShape
 import dev.ambivalenton.openv.ui.theme.LocalAppSettings
 import dev.ambivalenton.openv.ui.theme.cardElevation
@@ -143,7 +144,9 @@ fun ResultsScreen(
     val followWave = Modifier.followsLoadingWave(waveMotion)
     val window = ui.journeyWindow
     var areaTop by remember { mutableFloatStateOf(0f) }
-    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { areaTop = it.positionInRoot().y }) {
+    // Build 175: the header (search details down to the wave) becomes a liquid that the loading wave presses in.
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { areaTop = it.positionInRoot().y }
+        .headerLiquid(waveImprint)) {
         // The chart fills the screen down to the navigation; its bars fit between the duration
         // row and just above the navigation pill. In the minimalist mode nothing above it moves: the gap
         // below the top bar's rule equals the gap between the title and that rule.
@@ -181,7 +184,7 @@ fun ResultsScreen(
             item(key = "results-status-band") {
                 val retry = bandRetry
                 // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
-                Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else 22.dp),
+                Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else dev.ambivalenton.openv.ui.components.LoadingWaveBand),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
                     LoadingWave(waveMotion,
                         when {

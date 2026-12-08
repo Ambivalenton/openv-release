@@ -24,7 +24,7 @@ Unter Suchen wählst du Start, Ziel, Abfahrt oder Ankunft und die gewünschten V
 
 ## 3 · Balken vergleichen, Fahrt öffnen
 
-Im Balkendiagramm steht jede Zeile für eine Verbindung. Farbige Abschnitte zeigen Verkehrsmittel, Fußabdrücke die Gehwege. Tippen öffnet den Zeitstrahl mit Halten, Zeiten und verfügbaren Gleisen. Das Diagramm zeigt immer ganze Verbindungen, mindestens fünf nebeneinander, und passt die Zeitachse so an, dass jede sichtbare Verbindung samt Fußwegen vollständig zu sehen ist. Am Rand werden beim Weiterwischen zusätzliche Verbindungen geladen.
+Im Balkendiagramm steht jede Zeile für eine Verbindung. Farbige Abschnitte zeigen Verkehrsmittel; Fußwege erscheinen als sanft fließende Uhrzeit-Rahmen, so lang wie der Weg, mit Startzeit oben und Abfahrt unten. Tippen öffnet den Zeitstrahl mit Halten, Zeiten und verfügbaren Gleisen. Das Diagramm zeigt immer ganze Verbindungen, mindestens fünf nebeneinander, und passt die Zeitachse so an, dass jede sichtbare Verbindung samt Fußwegen vollständig zu sehen ist. Am Rand werden beim Weiterwischen zusätzliche Verbindungen geladen.
 
 | Du möchtest … | So geht’s |
 | --- | --- |
@@ -48,7 +48,7 @@ Die optionale **schwebende Reisekarte** zeigt deine nächste Abfahrt, auch wenn 
 
 Unter Suche & Fußwege → Fußwege & Navigation passt du dein Gehtempo an. Optional schlägt Öpen-V anhand lokaler Messungen ein Tempo vor; erst Übernehmen ändert deine Einstellung. Messungen lassen sich dort löschen.
 
-Genaue Gehführung zeigt, soweit Kartendaten vorliegen, Straßenhinweise und vergrößerbare Minikarten. Externe Navigation öffnest du bewusst. Fußabdrücke, Größe und Anzeige im Balkendiagramm sind gestaltbar.
+Genaue Gehführung zeigt, soweit Kartendaten vorliegen, Straßenhinweise und vergrößerbare Minikarten. Externe Navigation öffnest du bewusst. Auf Wunsch zeigt der Zeitstrahl Fußwege als Fußabdrücke in Form, Tempo und Größe nach Wahl.
 
 > **Gehzeiten ignorieren** blendet Fußwege aus und kann zu knappe Umstiege zulassen. Nutze diese Option nur, wenn du den tatsächlichen Weg selbst einplanst.
 

@@ -28,16 +28,13 @@ class Build92Test {
 
     @Test fun walksOnTheChartAreAsLongAsTheirTime() {
         // A 2- and a 15-minute walk before and after rides, at the small scales of the fitted chart.
-        for (scale in listOf(1f, 1.8f, 2.6f, 4f)) {
-            val lengths = listOf(2, 15).associateWith { minutes ->
-                val walk = leg("w", t, minutes, LineType.WALK)
-                val ride = leg("r", walk.endTime, 9, LineType.REGIONAL)
-                val trip = Trip("x", listOf(walk, ride, leg("e", ride.endTime, minutes, LineType.WALK)), "test", t)
-                val tracks = timelineWalkTracks(trip, scale, 1f, timelineClockLabels(trip, scale, 1f), 4f, 12f)
-                // Each track minus its single free end (half a sole) is exactly its time on the axis.
-                tracks.map { it.bottomDp - it.topDp - 4f }
-            }
-            for (i in 0..1) assertEquals("scale $scale", 15f / 2f, lengths.getValue(15)[i] / lengths.getValue(2)[i], .001f)
+        // Build 175: each walk is a frame exactly as long as its time, but at least one clock high.
+        for (scale in listOf(1f, 1.8f, 2.6f, 4f)) for (minutes in listOf(2, 15)) {
+            val walk = leg("w", t, minutes, LineType.WALK)
+            val ride = leg("r", walk.endTime, 9, LineType.REGIONAL)
+            val trip = Trip("x", listOf(walk, ride, leg("e", ride.endTime, minutes, LineType.WALK)), "test", t)
+            for (frame in timelineWalkFrames(trip, scale, 1f))
+                assertEquals("scale $scale", maxOf(minutes * scale, timelineClockHeight(1f)), frame.bottomDp - frame.topDp, .001f)
         }
     }
 

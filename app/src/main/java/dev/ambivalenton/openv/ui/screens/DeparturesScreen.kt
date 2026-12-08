@@ -151,9 +151,8 @@ fun DeparturesScreen(ui: AppUiState, vm: AppViewModel, onPermission: () -> Unit,
         }
         fun nearbyBlock() {
         item(key = "nearby-heading") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // M08: a search of its own around the location, independent of the board's list.
-                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Haltestellen in deiner Nähe"), Modifier.weight(1f))
+            // M08: a search of its own around the location, independent of the board's list.
+            dev.ambivalenton.openv.ui.components.SectionHeading(tr("Haltestellen in deiner Nähe")) {
                 AssistChip(
                     { radiusFilter = !radiusFilter },
                     label = { Text(radiusLabel(settings.departureRadiusMeters)) },

@@ -143,8 +143,8 @@ class Build91Test {
         PlacedClock(TimelineClockLabel(key,0,0L,top,placement=placement),top)
 
     @Test fun clockChangesAtRestFadeTogetherWithoutABlankFrame() {
-        val before=listOf(clock("ride-start-1",TimelineClockPlacement.ABOVE_BAR,-20f),clock("walk-start",TimelineClockPlacement.WALK_START,-44f))
-        val after=listOf(clock("ride-start-1",TimelineClockPlacement.INSIDE,2f),clock("walk-start",TimelineClockPlacement.WALK_START,-40f),
+        val before=listOf(clock("ride-start-1",TimelineClockPlacement.ABOVE_BAR,-20f),clock("walk-start",TimelineClockPlacement.WALK_TOP,-44f))
+        val after=listOf(clock("ride-start-1",TimelineClockPlacement.INSIDE,2f),clock("walk-start",TimelineClockPlacement.WALK_TOP,-40f),
             clock("ride-end-1",TimelineClockPlacement.INSIDE,30f))
         val morph=ClockMorph(before)
         // At rest everything is fully there.

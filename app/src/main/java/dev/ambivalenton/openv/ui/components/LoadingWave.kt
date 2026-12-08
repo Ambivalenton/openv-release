@@ -35,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
@@ -65,14 +69,15 @@ import kotlin.math.sin
  * than half the former pace, a soft drop shadow, and a spring back that takes a little longer and swings further.
  * Trouble (a failed or retried request) gives the accent a red cast, longer waves and a thicker line; when earlier or
  * later connections could not be loaded this reddish wave stays in the band – still, so it costs no energy – and a tap
- * on it tries again (it replaced the row of small red crosses). On the connections page the top bar takes the wave's
+ * on it tries again (it replaced the row of small red crosses). On the connections page the header takes the wave's
  * imprint ([WaveImprint]): its lower edge follows the wave at a constant distance, like a liquid pressed by the crests.
+ * Build 175 · flatter (less height, a lower band) so it takes less room; the header's imprint goes deeper instead.
  */
 
 /** Size of the wave in its normal, loading form. */
 private const val WAVE_STROKE = 4f
 private const val WAVE_LENGTH = 32f
-private const val WAVE_HEIGHT = 3.2f
+private const val WAVE_HEIGHT = 2.3f
 /** Trouble: a thicker line with longer waves. */
 private const val TROUBLE_STROKE = 6f
 private const val TROUBLE_LENGTH = 44f
@@ -81,7 +86,9 @@ private const val LOADING_SPAN = .9f
 /** Seconds for one wavelength to pass: leisurely, calming rather than busy. */
 private const val WAVE_PERIOD_SECONDS = 2.6f
 /** How far the content that follows the wave gives way while it is shown. */
-val LoadingWaveDrop: Dp = 14.dp
+val LoadingWaveDrop: Dp = 12.dp
+/** Build 175 · the band a loading wave takes at all times (lower than before: the wave itself is flatter). */
+val LoadingWaveBand: Dp = 16.dp
 
 /**
  * The whole life of one loading wave: its shape, colour cast and the push it gives to the content below. Created with
@@ -239,7 +246,7 @@ fun LoadingWave(modifier: Modifier = Modifier, isLoading: Boolean = false, troub
 }
 
 /**
- * The loading wave – see the file comment. Takes its band (22 dp) at all times; draws only while it is shown. While it
+ * The loading wave – see the file comment. Takes its band ([LoadingWaveBand]) at all times; draws only while it is shown. While it
  * stands for something that could not be loaded, [onRetry] makes it a button described by [troubleDescription].
  * [imprint] lets the top bar take its imprint.
  */
@@ -257,7 +264,7 @@ fun LoadingWave(motion: LoadingWaveMotion, modifier: Modifier = Modifier, descri
         imprint.motion = motion
         onDispose { if (imprint.motion === motion) imprint.motion = null }
     }
-    Box(modifier.fillMaxWidth().height(22.dp)
+    Box(modifier.fillMaxWidth().height(LoadingWaveBand)
         .then(if (imprint != null) Modifier.onGloballyPositioned { imprint.place(it.positionInRoot().x, it.positionInRoot().y, it.size.width.toFloat(), it.size.height.toFloat()) } else Modifier)
         .then(if (retry != null) Modifier
             .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = tr("Erneut versuchen"), onClick = retry)
@@ -284,11 +291,13 @@ private fun colour(accent: Color, troubled: Color, good: Color, motion: LoadingW
     lerp(lerp(accent, troubled, motion.red.value.coerceIn(0f, 1f)), good, motion.green.value.coerceIn(0f, 1f))
 
 /**
- * Build 174 · the imprint of a loading wave in the top bar above it. The wave registers its place ([LoadingWave] with
- * `imprint`), the top bar draws its own surface with [waveImprintedSurface]: its lower edge follows the height of the
- * wave at every point, so it keeps the same distance to the wave above crests and troughs alike – the crests press the
- * bar in, the troughs let it flow down. Only a wave close below the bar leaves an imprint; without a wave or with a
- * transparent bar (designs that draw their own header) the edge stays straight.
+ * Build 175 · the header takes the imprint of the loading wave. While a wave runs on the connections page, the header –
+ * the top bar and the search details down to the wave – becomes a gently tinted liquid ([headerLiquid] in the page,
+ * [headerLiquidBar] in the top bar). Its lower edge is pressed in by the wave: above the line it keeps the same small
+ * distance at crests and troughs alike, beside the wave it flows back down to rest just below the line. The tint comes
+ * and goes with the wave's thickness, so a finished wave takes the liquid with it. It works the same in every design,
+ * also in those that draw their own header, because it is drawn as a layer of its own and not as the bar's surface.
+ * (Build 174 moved the bar's own edge instead; that edge had the page colour and was not to be seen.)
  */
 @Stable
 class WaveImprint {
@@ -302,52 +311,106 @@ class WaveImprint {
         this.left = left; this.top = top; this.width = width; this.height = height
     }
 
-    /**
-     * How far the bar's lower edge moves at root x [x] (pixels, down positive), with [shape] and [weight] from
-     * [shapeNow]: the wave's own height at that point, faded by its presence and distance.
-     */
-    internal fun edge(x: Float, shape: WaveShape?, weight: Float): Float =
-        if (shape == null || weight <= 0f) 0f else shape.offset(x - left) * weight
-
-    /** The wave's shape now and how strongly the bar below [bottom] follows it (0 = not at all). */
-    internal fun shapeNow(bottom: Float, density: Density): Pair<WaveShape, Float>? {
+    /** The liquid now, in root pixels, or null while no wave is shown. */
+    internal fun liquid(density: Density): HeaderLiquid? {
         val wave = motion ?: return null
         if (top.isNaN() || width <= 0f) return null
         val shape = wave.shape(width, density) ?: return null
-        val gap = top + height / 2f - bottom
-        val near = with(density) { smoothstep(0f, 6.dp.toPx(), gap) * smoothstep(120.dp.toPx(), 96.dp.toPx(), gap) }
-        val weight = wave.presence * near
-        return if (weight <= 0f) null else shape to weight
+        return with(density) {
+            // The line sits in the middle of the gap it opened (as [LoadingWave] draws it).
+            val centre = top + height / 2f + wave.dropDp.coerceAtLeast(0f).dp.toPx() / 2f
+            HeaderLiquid(shape, left, centre, wave.presence, gap = shape.stroke / 2f + LIQUID_GAP.toPx(),
+                rest = shape.amplitude * 1.2f + shape.stroke / 2f + LIQUID_REST.toPx(), shoulder = LIQUID_SHOULDER.toPx())
+        }
     }
 }
 
-/** The one imprint of the connections page, shared by its top bar and its loading wave. */
-val LocalWaveImprint = staticCompositionLocalOf<WaveImprint?> { null }
+/** Distance between the wave line and the pressed-in edge; where the edge rests beside the wave; the shoulder between. */
+private val LIQUID_GAP = 4.dp
+private val LIQUID_REST = 3.dp
+private val LIQUID_SHOULDER = 22.dp
 
 /**
- * Draws the surface of a top bar in [colour] (or nothing for a transparent bar) with the imprint of [imprint]'s wave
- * along its lower edge. The bar may reach a few pixels below its bounds there; it is placed above the page content.
+ * The header's liquid at one moment (pure, root pixels): [shape] is the wave with x relative to [left], [centre] the
+ * root y of its middle line, [presence] how present the wave is (0..1).
+ */
+internal class HeaderLiquid(val shape: WaveShape, val left: Float, val centre: Float, val presence: Float,
+    val gap: Float, val rest: Float, val shoulder: Float) {
+    /** Root y of the header's lower edge at root x [x]. */
+    fun edge(x: Float): Float {
+        val local = x - left
+        val outside = maxOf(shape.left - local, local - (shape.left + shape.span), 0f)
+        val pressed = presence * smoothstep(shoulder, 0f, outside)
+        val resting = centre + rest
+        val above = centre + shape.offset(local) - gap
+        return resting + (above - resting) * pressed
+    }
+
+    /** How strongly the liquid shows below a header that ends at root y [headerBottom]: not once the wave has scrolled away. */
+    fun weight(headerBottom: Float, density: Density): Float = with(density) {
+        presence * smoothstep(headerBottom - 6.dp.toPx(), headerBottom + 10.dp.toPx(), centre)
+    }
+}
+
+/** The one imprint of the connections page, shared by its header and its loading wave. */
+val LocalWaveImprint = staticCompositionLocalOf<WaveImprint?> { null }
+
+/** Colour of the header's liquid: a light tint of the accent over whatever the design draws there. */
+@Composable internal fun headerLiquidColour(): Color = MaterialTheme.colorScheme.primary.copy(alpha = .09f)
+
+/**
+ * The part of the header's liquid within the page (search details down to the wave): drawn behind the page's content,
+ * from its top to the imprinted edge, with a soft shadow under the edge.
  */
 @Composable
-fun Modifier.waveImprintedSurface(imprint: WaveImprint?, colour: Color): Modifier {
+fun Modifier.headerLiquid(imprint: WaveImprint?): Modifier {
+    if (imprint == null) return this
+    val colour = headerLiquidColour()
     val place = remember { floatArrayOf(Float.NaN, 0f) }
     val path = remember { Path() }
-    if (colour.alpha <= 0f) return this
-    if (imprint == null) return drawBehind { drawRect(colour) }
-    return onGloballyPositioned { place[0] = it.positionInRoot().y + it.size.height; place[1] = it.positionInRoot().x }
+    val rim = remember { Path() }
+    return onGloballyPositioned { val p = it.positionInRoot(); place[0] = p.y; place[1] = p.x }
         .drawBehind {
-            val bottom = place[0]; val left = place[1]
-            val now = if (bottom.isNaN()) null else imprint.shapeNow(bottom, this)
-            if (now == null) { drawRect(colour); return@drawBehind }
-            val (shape, weight) = now
-            path.reset()
-            path.moveTo(0f, 0f)
-            path.lineTo(size.width, 0f)
+            val top = place[0]; val left = place[1]
+            if (top.isNaN()) return@drawBehind
+            val liquid = imprint.liquid(this) ?: return@drawBehind
+            val weight = liquid.weight(top, this)
+            if (weight <= .01f) return@drawBehind
             val step = 2.dp.toPx()
-            var x = size.width
-            while (x > 0f) { path.lineTo(x, size.height + imprint.edge(x + left, shape, weight)); x -= step }
-            path.lineTo(0f, size.height + imprint.edge(left, shape, weight))
+            path.reset(); rim.reset()
+            path.moveTo(0f, 0f)
+            var x = 0f
+            while (true) {
+                val y = (liquid.edge(x + left) - top).coerceAtLeast(0f)
+                path.lineTo(x, y)
+                if (x == 0f) rim.moveTo(x, y) else rim.lineTo(x, y)
+                if (x >= size.width) break
+                x = (x + step).coerceAtMost(size.width)
+            }
+            path.lineTo(size.width, 0f)
             path.close()
-            drawPath(path, colour)
+            drawPath(path, colour.copy(alpha = colour.alpha * weight))
+            // The liquid's surface: a soft shadow just below the edge.
+            translate(top = 1.dp.toPx()) {
+                drawPath(rim, Color.Black.copy(alpha = .08f * weight), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            drawPath(rim, colour.copy(alpha = (colour.alpha * 2.2f).coerceAtMost(1f) * weight), style = Stroke(1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+}
+
+/**
+ * The top bar's part of the liquid: the bar's own [surface] (transparent where a design draws its header itself) and,
+ * while a wave runs close below it, the same tint as [headerLiquid], so bar and search details form one header.
+ */
+@Composable
+fun Modifier.headerLiquidBar(imprint: WaveImprint?, surface: Color): Modifier {
+    val colour = headerLiquidColour()
+    val bottom = remember { floatArrayOf(Float.NaN) }
+    return onGloballyPositioned { bottom[0] = it.positionInRoot().y + it.size.height }
+        .drawBehind {
+            if (surface.alpha > 0f) drawRect(surface)
+            val liquid = if (imprint == null || bottom[0].isNaN()) null else imprint.liquid(this)
+            val weight = liquid?.weight(bottom[0], this) ?: 0f
+            if (weight > .01f) drawRect(colour.copy(alpha = colour.alpha * weight))
         }
 }
