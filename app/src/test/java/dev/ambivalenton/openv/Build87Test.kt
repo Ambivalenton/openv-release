@@ -106,10 +106,12 @@ class Build87Test {
         compose.setContent {OpenVTheme(AppSettings(appTheme=AppTheme.CLASSIC_DARK,quietMode=true)) {
             Box(Modifier.size(100.dp,90.dp).background(Color.White)) {
                 val d=compose.density
-                // Label box 10–34 dp; the chip's surface runs 20 dp further down, where the bar is.
-                TimelineClockChip("12:00",TimelineClockPlacement.ABOVE_BAR,Color.Red,
-                    Modifier.offset(y=10.dp).fillMaxWidth().height(24.dp),maxWidth=60.dp,tuck=20.dp,
-                    cut=ChipBarCut(RectangleShape,listOf(with(d) {Rect(20.dp.toPx(),24.dp.toPx(),80.dp.toPx(),64.dp.toPx())})))
+                val bar = with(d) { Rect(20.dp.toPx(),34.dp.toPx(),80.dp.toPx(),74.dp.toPx()) }
+                Box(Modifier.matchParentSize().excludeTimelineBars(RectangleShape) { listOf(bar) }, contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                    // Label box 10–34 dp; the chip's surface runs 20 dp further down, inside the masked bar.
+                    TimelineClockChip("12:00", TimelineClockPlacement.ABOVE_BAR, Color.Red,
+                        Modifier.offset(y=10.dp).size(60.dp, 24.dp), tuckPx = { with(d) { 20.dp.toPx() } })
+                }
             }
         }}
         val pixel=compose.runOnIdle {
@@ -117,9 +119,14 @@ class Build87Test {
             val bitmap=android.graphics.Bitmap.createBitmap(view.width,view.height,android.graphics.Bitmap.Config.ARGB_8888)
             view.draw(android.graphics.Canvas(bitmap))
             val root=compose.onRoot().fetchSemanticsNode().positionInWindow;val d=compose.density.density
-            bitmap.getPixel((root.x+50*d).toInt(),(root.y+44*d).toInt()).also {bitmap.recycle()}
+            val x = (root.x+50*d).toInt()
+            val visible = bitmap.getPixel(x,(root.y+20*d).toInt())
+            val masked = bitmap.getPixel(x,(root.y+44*d).toInt())
+            bitmap.recycle()
+            visible to masked
         }
-        assertEquals(android.graphics.Color.WHITE,pixel)
+        assertNotEquals("the chip itself is visible", android.graphics.Color.WHITE, pixel.first)
+        assertEquals(android.graphics.Color.WHITE,pixel.second)
     }
 
     @Test fun theNetworkPlanRisesMoreCalmlyThanItMakesRoom() {

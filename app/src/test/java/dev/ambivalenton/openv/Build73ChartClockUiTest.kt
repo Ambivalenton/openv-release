@@ -5,11 +5,14 @@ import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.ui.components.LocalFootprintSeed
 import dev.ambivalenton.openv.ui.components.OeffiTimelineGraph
@@ -137,6 +140,24 @@ class Build73ChartClockUiTest {
         compose.mainClock.advanceTimeBy(2_400)
         capture("chart-clock-chips-dark")
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test fun theWalkFrameAndVehicleChipAreThreeQuartersOfTheirPriorWidth() {
+        val walk = connection(0, 9)
+        val ride = connection(1, 2).let { it.copy(id = "ride", segments = it.segments.filterNot { leg -> leg.isWalk }) }
+        var oldClockWidth = 0f
+        compose.setContent {
+            OpenVTheme(AppSettings(quietMode = true)) {
+                val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                oldClockWidth = rememberTextMeasurer().measure("88:88", style).size.width.toFloat()
+                Surface { OeffiTimelineGraph(listOf(walk, ride, connection(5, 2)), {}, minimumHeight = 200.dp) }
+            }
+        }
+        val d = compose.density.density
+        val walkBar = bounds("timeline-segment-c0-1").width
+        val rideBar = bounds("timeline-segment-ride-0").width
+        assertEquals(.75f * minOf(oldClockWidth + 14f * d, walkBar), bounds("timeline-walk-c0-0").width, 1f)
+        assertEquals(.75f * minOf(oldClockWidth + 12f * d, rideBar), bounds("timeline-ride-start-0-ride").width, 1f)
     }
 
     @Test fun quietModeKeepsTheChipsOnTheBar() {

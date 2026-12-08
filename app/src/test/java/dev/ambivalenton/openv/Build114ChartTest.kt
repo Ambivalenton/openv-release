@@ -2,6 +2,7 @@
 package dev.ambivalenton.openv
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -176,28 +179,73 @@ class Build114ChartTest {
     @Test fun walkFramesFollowTheLiveScaleWhenAnotherColumnSettles() {
         val scroll = LazyListState()
         lateinit var scope: CoroutineScope
+        val backdrop = Color(0xFFFF00FF)
+        val routes = trips.take(5).mapIndexed { index, trip ->
+            val extraWalk = 12 * 60_000L
+            val extraRide = 100 * 60_000L
+            when (index) {
+                2 -> trip.copy(segments = trip.segments.mapIndexed { i, leg ->
+                    leg.copy(startTime = leg.startTime + if (i == 0) 0L else extraWalk, endTime = leg.endTime + extraWalk)
+                })
+                4 -> trip.copy(segments = trip.segments.mapIndexed { i, leg ->
+                    leg.copy(startTime = leg.startTime + if (i == 3) extraRide else 0L, endTime = leg.endTime + if (i >= 2) extraRide else 0L)
+                })
+                else -> trip
+            }
+        }
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             scope = rememberCoroutineScope()
             val columnWidth = with(LocalDensity.current) { 110.dp.roundToPx() }
-            // Build 175: footprints never appear in the chart, even when switched on for the timeline.
-            OpenVTheme(AppSettings(footprints = FootprintPreferences(speed = 1f, shown = true))) {
-                OeffiTimelineGraph(trips, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
+            OpenVTheme(AppSettings(timelineTheme = TimelineTheme.ORIGINAL, nowLine = NowLinePreferences(visible = false),
+                footprints = FootprintPreferences(speed = 1f, shown = true))) {
+                Surface(color = backdrop) {
+                    OeffiTimelineGraph(routes, {}, scrollState = scroll, columns = ChartColumns(3, columnWidth))
+                }
             }
         }
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         fun rideHeight() = bounds("timeline-segment-t2-1").height
+        fun checkSeams() {
+            val first = bounds("timeline-segment-t2-1")
+            val last = bounds("timeline-segment-t2-2")
+            assertEquals(first.top, bounds("timeline-walk-t2-0").bottom, 1.5f)
+            assertEquals(last.bottom, bounds("timeline-walk-t2-3").top, 1.5f)
+            val root = compose.onRoot().fetchSemanticsNode().positionInWindow
+            compose.runOnIdle {
+                val view = compose.activity.window.decorView
+                val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                try {
+                    view.draw(Canvas(bitmap))
+                    for ((x, joint) in listOf(first.center.x to first.top, last.center.x to last.bottom)) {
+                        val cx = (x + root.x).toInt()
+                        val cy = (joint + root.y).toInt()
+                        val gap = (-5..5).count { bitmap.getPixel(cx, cy + it) == backdrop.toArgb() }
+                        assertTrue("visible gap of $gap pixels at y=$joint", gap <= 1)
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(800)
         val initialRide = rideHeight()
-        // The walk to the first bar ends on it, the walk from the last bar starts on it.
-        assertEquals(bounds("timeline-segment-t2-1").top, bounds("timeline-walk-t2-0").bottom, 1.5f)
-        assertEquals(bounds("timeline-segment-t2-2").bottom, bounds("timeline-walk-t2-3").top, 1.5f)
+        checkSeams()
         compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true).assertCountEquals(0)
-        compose.runOnIdle { scope.launch { scroll.scrollToItem(2) } }
-        compose.waitForIdle()
-        assertNotEquals("the vertical chart scale should change", initialRide, rideHeight())
-        assertEquals("the frame stays on its bar", bounds("timeline-segment-t2-1").top, bounds("timeline-walk-t2-0").bottom, 1.5f)
-        assertEquals(bounds("timeline-segment-t2-2").bottom, bounds("timeline-walk-t2-3").top, 1.5f)
-        // The 6-minute walk at the end keeps its length on the new scale (one clock at least).
-        assertTrue(bounds("timeline-walk-t2-3").height >= 19f * compose.density.density)
+        for (target in listOf(2, 0)) {
+            compose.runOnIdle { scope.launch { scroll.animateScrollToItem(target) } }
+            val heights = mutableSetOf<Float>()
+            repeat(12) {
+                compose.mainClock.advanceTimeBy(48)
+                checkSeams()
+                heights += rideHeight()
+            }
+            assertTrue("sampled multiple live scales", heights.size > 2)
+            assertEquals(target, scroll.firstVisibleItemIndex)
+            assertTrue(bounds("timeline-walk-t2-3").height >= 19f * compose.density.density)
+            if (target == 2) assertTrue(rideHeight() < initialRide)
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     // ---- the subpage ----

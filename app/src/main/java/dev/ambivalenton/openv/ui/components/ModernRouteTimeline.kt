@@ -583,7 +583,7 @@ private val NOTICE_Y = 30.dp
                     val color = if (link.style == RailStyle.CONFLICT) conflict else wait
                     dots.centers.forEach { y -> if (top + y <= limit) drawCircle(color, dots.radius, Offset(x, top + y)) }
                 }
-                RailStyle.WALK -> Unit // footprints: [WalkRail]
+                RailStyle.WALK -> Unit // Drawn by WalkRail.
             }
         }
         for (node in plan.nodes) {
@@ -625,7 +625,7 @@ private fun DrawScope.drawRailMark(mark: RailMark, color: Color, at: Offset, sca
     }
 }
 
-/** A walk's footprints, exactly between its two points; drawn in as the rail reaches them. */
+/** A walking link drawn in as the rail reaches its endpoints. */
 @Composable private fun WalkRail(rail: TimelineRail, plan: RailPlan, link: RailLink, color: Color, segmentId: String) {
     val settings = LocalAppSettings.current
     val inset = timeColumnWidth()
@@ -645,10 +645,13 @@ private fun DrawScope.drawRailMark(mark: RailMark, color: Color, at: Offset, sca
                 clipRect(bottom = limit - top) { this@drawWithContent.drawContent() }
             }
         }) {
-        // Build 175: footprints when switched on, otherwise the quiet dotted walk.
-        if (settings.footprints.shown) WalkingFootprintTrack(color, Modifier.fillMaxSize().testTag("route-walk-footprints-$segmentId"),
-            trackKey = "detail:$segmentId:${link.from}", glyphScale = settings.footprints.normalized().glyphScale, straight = true)
-        else WalkingDots(color, Modifier.fillMaxSize().testTag("route-walk-dots-$segmentId"))
+        val footprints = settings.footprints.normalized()
+        if (footprints.shown && footprints.enabled && !settings.reduceMotion) {
+            WalkingFootprintTrack(color, Modifier.fillMaxSize().testTag("route-walk-footprints-$segmentId"),
+                trackKey = "detail:$segmentId:${link.from}", glyphScale = footprints.glyphScale, straight = true)
+        } else {
+            WalkWave(color, Modifier.fillMaxSize().testTag("route-walk-wave-$segmentId"))
+        }
     }
 }
 

@@ -36,6 +36,9 @@ import dev.ambivalenton.openv.data.model.*
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
 import dev.ambivalenton.openv.ui.components.headingWaveEnvelope
 import dev.ambivalenton.openv.ui.components.headingWavePieces
@@ -51,8 +54,7 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * Build 175 · the heading wave as a quiet ornament: flat at the screen edges, as high as the word where the word begins,
- * cut out at the word and at a button with rounded ends, mirror-symmetric about the middle of the screen.
+ * The shallow, symmetric heading wave and its straight-line rendering in quiet mode.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -93,50 +95,62 @@ class Build175Test {
             abs(android.graphics.Color.blue(p) - android.graphics.Color.blue(background)) > 90
     }
 
-    @Test fun theHeadingWaveIsFlatAtTheEdgesHighAtTheWordCutOutAndSymmetric() {
+    @Test fun theHeadingWaveRisesGentlyAndBecomesStraightInQuietMode() {
         var paper = Color.Unspecified
-        // Quiet mode keeps the phase at 0, so both halves are exact mirror images.
+        var quiet by mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
         compose.setContent {
-            OpenVTheme(AppSettings(themeMode = ThemeMode.LIGHT, quietMode = true)) {
+            OpenVTheme(AppSettings(themeMode = ThemeMode.LIGHT, quietMode = quiet)) {
                 paper = androidx.compose.material3.MaterialTheme.colorScheme.surface
                 Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(top = 40.dp)) {
                     SectionHeading("Favoriten") { Box(Modifier.size(48.dp).testTag("probe-button")) }
                 } }
             }
         }
-        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
         val heading = compose.onNodeWithTag("section-heading", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val word = compose.onNodeWithTag("section-heading-text", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val button = compose.onNodeWithTag("probe-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         // The word stands in the middle of the screen, not in the middle of the room left of the button.
         assertEquals(heading.center.x, word.center.x, 1.5f)
-        val bitmap = compose.runOnIdle {
+        fun render() = compose.runOnIdle {
             val view = compose.activity.window.decorView
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
         }
+        val bitmap = render()
         val file = File("../audit/build175/images/heading-wave.png"); file.parentFile!!.mkdirs()
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val background = paper.toArgb()
         val top = heading.top.toInt(); val bottom = heading.bottom.toInt()
         /** Height swept by the wave over a few columns around [x] (one column alone only shows the line's thickness). */
-        fun spread(x: Float, columns: Int = 1): Int = (0 until columns).flatMap { inkRows(bitmap, x.toInt() + it, background, top, bottom) }
+        fun spread(image: Bitmap, x: Float, columns: Int = 1): Int = (0 until columns).flatMap { inkRows(image, x.toInt() + it, background, top, bottom) }
             .let { if (it.isEmpty()) 0 else it.max() - it.min() + 1 }
         val stroke = 2.4f * 2f // xhdpi
         // Flat at the screen edge: only the line itself (with its anti-aliased rim).
-        val edge = spread(heading.left + 2f)
+        val edge = spread(bitmap, heading.left + 2f)
         assertTrue("edge spread $edge", edge in 1..(stroke * 2f + 2f).toInt())
-        // Near the word the wave is as high as the word: sample a wavelength and look at the whole sweep.
-        val nearWord = spread(heading.left + heading.width * .2f, (heading.width * .14f).toInt())
-        assertTrue("near-word sweep $nearWord vs edge $edge", nearWord >= edge * 3)
+        val nearWordStart = heading.left + heading.width * .2f
+        val nearWordWidth = (heading.width * .14f).toInt()
+        val nearWord = spread(bitmap, nearWordStart, nearWordWidth)
+        assertTrue("near-word sweep $nearWord vs edge $edge", nearWord > edge + 1)
+        assertTrue("only a quarter of the old text-height wave", nearWord <= edge + word.height * .25f + 2f)
         // The wave is cut out under the button (nothing drawn there) and does not run into the word's gap.
         assertEquals(0, (button.left.toInt() + 2 until button.right.toInt() - 2).sumOf { inkRows(bitmap, it, background, top, bottom).size })
         // Mirror-symmetric about the middle where both sides are drawn (left of the word vs. right of it before the button).
         val mid = heading.center.x
         for (d in listOf(heading.width * .2f, heading.width * .24f, heading.width * .28f)) {
             if (mid + d >= button.left - 12f) continue
-            assertEquals("spread at ±$d", spread(mid - d).toFloat(), spread(mid + d).toFloat(), 3f)
+            assertEquals("spread at ±$d", spread(bitmap, mid - d).toFloat(), spread(bitmap, mid + d).toFloat(), 3f)
         }
         bitmap.recycle()
+        compose.runOnIdle { quiet = true }
+        compose.mainClock.advanceTimeBy(128)
+        val straight = render()
+        assertEquals(inkRows(straight, (heading.left + 2f).toInt(), background, top, bottom),
+            inkRows(straight, nearWordStart.toInt(), background, top, bottom))
+        assertTrue(spread(straight, nearWordStart, nearWordWidth) in 1..(stroke + 2f).toInt())
+        straight.recycle()
+        compose.mainClock.autoAdvance = true
     }
 
     @Test fun theHeaderLiquidKeepsTheSameDistanceAboveTheWaveAndRestsBesideIt() {

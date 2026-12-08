@@ -34,14 +34,34 @@ data class TimelineClockLabel(val key:String,val segmentIndex:Int,val time:Long,
 
 /**
  * A walk in the comparison chart (build 175): a time frame that follows the walk on the time axis
- * instead of a line of footprints or a wave. It is at least one clock high and otherwise exactly as long
- * as the walk. An edge that meets a bar (within one clock height) is welded to it: it starts at the bar
- * edge, and in filled bar styles it continues underneath the bar. [topTime] and [bottomTime] are the
- * times the edges are anchored to, so the frame stays attached while the chart scales; [barAbove] and
- * [barBelow] are the welded bars.
+ * instead of a line of footprints or a wave. A free edge can grow to make the frame at least one clock high.
+ * An edge that meets a bar (within one clock height) is welded to it: it starts at the bar
+ * edge, and in filled bar styles it continues underneath the bar. [barAbove] and [barBelow] are the
+ * welded bars.
  */
 data class TimelineWalkFrame(val segmentIndex:Int,val topDp:Float,val bottomDp:Float,
-    val topTime:Long,val bottomTime:Long,val barAbove:Int?=null,val barBelow:Int?=null)
+    val barAbove:Int?=null,val barBelow:Int?=null)
+
+internal data class TimelineAxisSpan(val top: Float, val bottom: Float) {
+    val height get() = bottom - top
+}
+
+/**
+ * Give a short walk room for a clock by growing its free edge(s). The attachment strengths can also
+ * be fractional while an edge joins or leaves a ride. All distances must use the same units.
+ */
+internal fun fitTimelineWalk(
+    top: Float,
+    bottom: Float,
+    minHeight: Float,
+    attachTop: Float,
+    attachBottom: Float,
+): TimelineAxisSpan {
+    val minimum = minHeight * (1f - minOf(attachTop, attachBottom))
+    val extra = (minimum - (bottom - top)).coerceAtLeast(0f)
+    val growthAbove = extra * (1f + attachBottom - attachTop) / 2f
+    return TimelineAxisSpan(top - growthAbove, bottom + (extra - growthAbove))
+}
 
 /** Everything a column shows besides its bars. */
 data class TimelineColumnLayout(val labels:List<TimelineClockLabel>,val frames:List<TimelineWalkFrame>)
@@ -85,20 +105,17 @@ fun timelineColumnLayout(trip:Trip,minuteDp:Float,fontScale:Float):TimelineColum
         val above=vehicleAt(index-1);val below=vehicleAt(index+1)
         val weldTop=above!=null && offset(walk.startTime)-offset(segments[above].endTime)<height
         val weldBottom=below!=null && offset(segments[below].startTime)-offset(walk.endTime)<height
-        var topTime=if(weldTop) segments[above!!].endTime else walk.startTime
-        var bottomTime=if(weldBottom) segments[below!!].startTime else walk.endTime
-        var top=offset(topTime);var bottom=offset(bottomTime)
-        // Between two welded bars only the gap is free; the frame may reach under the bars, the times may not.
-        val between=bottom-top
-        if(between<height) when {
-            weldTop && !weldBottom -> {bottom=top+height;bottomTime=topTime}
-            weldBottom && !weldTop -> {top=bottom-height;topTime=bottomTime}
-            else -> {val grow=(height-between)/2;top-=grow;bottom+=grow}
-        }
-        val room=if(weldTop && weldBottom) between else bottom-top
+        val topTime=if(weldTop) segments[above!!].endTime else walk.startTime
+        val bottomTime=if(weldBottom) segments[below!!].startTime else walk.endTime
+        val anchorTop = offset(topTime)
+        val anchorBottom = offset(bottomTime)
+        val (top, bottom) = fitTimelineWalk(anchorTop, anchorBottom, height,
+            if (weldTop) 1f else 0f, if (weldBottom) 1f else 0f)
+        // A frame between welded bars can grow under them. Only the gap is free for its times.
+        val room=if(weldTop && weldBottom) anchorBottom-anchorTop else bottom-top
         if(weldTop) weldedEnds+=above!!
         if(weldBottom) weldedStarts+=below!!
-        frames+=TimelineWalkFrame(index,top,bottom,topTime,bottomTime,above.takeIf {weldTop},below.takeIf {weldBottom})
+        frames+=TimelineWalkFrame(index,top,bottom,above.takeIf {weldTop},below.takeIf {weldBottom})
         val upper=when {
             weldTop && !inside[above!!] -> TimelineClockLabel("ride-end-$above",above,segments[above].endTime,top,
                 placement=TimelineClockPlacement.WALK_TOP,walkIndex=index)

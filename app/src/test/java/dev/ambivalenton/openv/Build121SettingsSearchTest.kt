@@ -27,7 +27,7 @@ class Build121SettingsSearchTest {
 
     @Test fun wordsInsideCompoundsAndDescriptionsAreFound() {
         assertTrue(hits("abdruck").any { it.page == SettingsPage.WALKING })
-        assertTrue(hits("Punktlinie").any { it.page == SettingsPage.WALKING })
+        assertTrue(hits("Welle").any { it.page == SettingsPage.WALKING })
         // A long description is shown as a passage under the page's name.
         val akku = hits("Akku")
         assertTrue(akku.any { it.page == SettingsPage.MODES })

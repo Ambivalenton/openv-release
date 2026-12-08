@@ -1,0 +1,3 @@
+• Heading waves have a quarter of their former amplitude. Quiet mode displays straight lines.
+• Walks in the route timeline show the wave from build 174 when footprints are off.
+• Time frames stay attached to their bars while you swipe. The frames are 25% narrower and the time labels fit the available space.

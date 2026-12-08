@@ -80,6 +80,31 @@ class Build95UiTest {
         }
     }
 
+    @Test fun theWalkWaveReturnsWheneverNoFootprintsAreShown() {
+        var footprints by mutableStateOf(FootprintPreferences())
+        var quiet by mutableStateOf(false)
+        val walk = TripSegment("walk", essen.copy(name = "Start", id = "start"), essen,
+            now - 7 * 60_000L, now, LineType.WALK, "Fußweg", distanceMeters = 500)
+        val route = trip.copy(segments = listOf(walk) + trip.segments)
+        compose.setContent {
+            OpenVTheme(AppSettings(quietMode = quiet, footprints = footprints)) {
+                Surface { ModernRouteTimeline(route) }
+            }
+        }
+        val waves = compose.onAllNodesWithTag("route-walk-wave-walk", useUnmergedTree = true)
+        val prints = compose.onAllNodesWithTag("route-walk-footprints-walk", useUnmergedTree = true)
+        fun hasVisibleTrack(nodes: SemanticsNodeInteractionCollection) =
+            nodes.fetchSemanticsNodes().any { it.boundsInRoot.height > 0f }
+        assertTrue(hasVisibleTrack(waves))
+        prints.assertCountEquals(0)
+        compose.runOnIdle { footprints = footprints.copy(shown = true, still = true) }
+        assertTrue(hasVisibleTrack(prints))
+        waves.assertCountEquals(0)
+        compose.runOnIdle { quiet = true }
+        assertTrue(hasVisibleTrack(waves))
+        prints.assertCountEquals(0)
+    }
+
     /** The backup buttons break between words only ("Sicherun g" no more). */
     @Test fun theBackupLabelsNeverSplitAWord() {
         compose.setContent { OpenVTheme(AppSettings(quietMode = true)) { Surface { Box(Modifier.width(300.dp)) { BackupTransferButtons(false, {}, {}) } } } }

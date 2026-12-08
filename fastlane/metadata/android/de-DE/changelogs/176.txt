@@ -1,0 +1,3 @@
+• Wellen neben Überschriften sind viermal flacher. Im Ruhemodus erscheinen gerade Linien.
+• Fußwege im Zeitstrahl zeigen wieder die Welle aus Build 174, wenn Fußabdrücke aus sind.
+• Uhrzeit-Rahmen bleiben beim Wischen an den Balken. Sie sind 25 % schmaler und die Uhrzeiten passen sich an.

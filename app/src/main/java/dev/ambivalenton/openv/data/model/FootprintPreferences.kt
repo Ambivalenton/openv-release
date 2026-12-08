@@ -31,7 +31,7 @@ enum class FootprintGroup(val titleKey:String) {HUMAN("Menschen"),BIPED("Zweibei
  */
 /**
  * Build 174: [shown] – the prints are an option, off by default. Build 175: they belong to the timeline only; the bar
- * chart shows walks as liquid time frames whatever is set here. Without prints the timeline draws a dotted walk.
+ * chart shows walks as liquid time frames whatever is set here. Without prints the timeline draws a still wave.
  * [glyphScale] is the size of the prints (stored under its former name "barScale", so saved settings keep it).
  */
 @Serializable data class FootprintPreferences(val speed:Float=1f,val path:FootprintPathMode=FootprintPathMode.RANDOM,
@@ -39,7 +39,7 @@ enum class FootprintGroup(val titleKey:String) {HUMAN("Menschen"),BIPED("Zweibei
     fun normalized()=copy(speed=if(speed.isFinite()) speed.coerceIn(0f,2f) else 1f,
         glyphScale=if(glyphScale.isFinite())glyphScale.coerceIn(.7f,2f)else 1f)
     val enabled get()=still || speed>0f
-    /** Position on the pace slider: 0 = dotted line, 0.25 … 2 = pace, [FOOTPRINT_STILL_STOP] = still trail. */
+    /** Position on the pace slider: 0 = wave, 0.25 … 2 = pace, [FOOTPRINT_STILL_STOP] = still trail. */
     val sliderValue get()=if(still) FOOTPRINT_STILL_STOP else normalized().speed
     fun atSlider(value:Float)=if(value>=FOOTPRINT_STILL_STOP-.01f) copy(still=true)
         else copy(still=false,speed=(Math.round(value.coerceIn(0f,2f)*4f)/4f))

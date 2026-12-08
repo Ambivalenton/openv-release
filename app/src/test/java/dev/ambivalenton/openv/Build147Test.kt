@@ -172,7 +172,7 @@ class Build147UiTest {
         }
     }
 
-    /** By default the footprints lie still, in a straight line; at 0 the dotted line, otherwise they walk. */
+    /** The pace preview shows the same wave as the timeline when its footprints are off. */
     @Test fun footprintsLieStillByDefault() {
         compose.mainClock.autoAdvance = false
         var prints by mutableStateOf(AppSettings().footprints)
@@ -188,10 +188,12 @@ class Build147UiTest {
         compose.onNodeWithTag("footprint-speed-label", useUnmergedTree = true).assertTextEquals("Feste Spur · ohne Bewegung")
         save("footprints-still")
         compose.runOnIdle { prints = prints.atSlider(0f) }; settle(800)
-        compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag("footprint-wave-preview", useUnmergedTree = true).assertCountEquals(1)
         compose.runOnIdle { prints = prints.atSlider(1f) }; settle(800)
         compose.onAllNodesWithTag("walking-still-trail", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("walking-static-dots", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("footprint-wave-preview", useUnmergedTree = true).assertCountEquals(0)
     }
 
     /** The stay capsule sits in the middle; open, its "−" and "+" swell its ends and a tap squeezes them. */

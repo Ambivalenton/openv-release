@@ -101,7 +101,7 @@ class Build73ChartClockTest {
         val frame = timelineWalkFrames(short, scale, 1f).single { it.segmentIndex == 0 }
         assertEquals(offset(short, ride.startTime), frame.bottomDp, .001f)
         assertEquals(frame.bottomDp - timelineClockHeight(1f), frame.topDp, .001f)
-        assertEquals(ride.startTime, frame.topTime)
+        assertEquals(1, frame.barBelow)
         assertTrue(timelineClockLabels(short, scale, 1f).none { it.walking })
     }
 

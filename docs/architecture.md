@@ -215,6 +215,11 @@ Die Route ist eine Liste `PlannerPlace` (`data/model/PlannerRoute.kt`): erste Ze
   - `FieldStyle` hat neu `textureStrength`, `lightness` und `vignette`, mit Standardwerten, damit alte Felder gleich bleiben.
   - `FieldTexture` wächst um zwölf Strukturen; neue Einträge immer am Ende anfügen.
 
+## Uhrzeit-Rahmen und Fußweg-Wellen (ab 1.2.5.4)
+
+- Im Balkendiagramm nutzen Fahrzeugbalken und die gemeinsame Aussparung der Uhrzeit-Rahmen dieselben projizierten Pixelgrenzen. Die Lage der Uhrzeiten wird in Ruhe gewählt. Beim Wischen berechnet der Fußweg-Rahmen seine freien Ränder anhand der laufenden Projektion und hält seine Uhrzeiten im eigenen Layout. Jeder Rahmen nutzt 75 % seiner bisherigen Breite, die Uhrzeiten passen sich daran an.
+- Die Fußweg-Welle aus Build 174 erscheint im Zeitstrahl, wenn keine Fußabdrücke angezeigt werden. Die Welle neben Überschriften wächst von den Rändern zur Mitte auf ein Viertel der bisherigen Amplitude und wird bei reduzierter Bewegung gerade.
+
 ## Flüssige Fußweg-Rahmen, Deko-Überschriften, Kopf-Flüssigkeit (ab 1.2.5.3)
 
 - **Fußwege im Balkendiagramm:** Keine Fußabdrücke und keine Wellenlinie mehr. `timelineColumnLayout` (`TimelineClockLayout.kt`) liefert je Spalte Uhrzeiten (`TimelineClockLabel`) und Fußweg-Rahmen (`TimelineWalkFrame`). Ein Rahmen ist mindestens eine Uhrzeit hoch (`timelineClockHeight`) und sonst so lang wie der Fußweg. Liegt ein Balken weniger als eine Uhrzeithöhe entfernt, wird der Rand an ihn angeschweißt (bei gefüllten Balken läuft er darunter weiter). Bei Platz für zwei Uhrzeiten zeigt der Rahmen oben den Beginn des Gehens bzw. die Ankunft davor und unten die Abfahrt bzw. die Ankunft am Ziel (`WALK_TOP`, `WALK_BOTTOM`); sonst gewinnt die Fahrzeugzeit, zwischen zwei Fahrzeugzeiten die Abfahrt. Lange Balken behalten ihre Zeiten innen. `ChartExtentTable` rechnet mit denselben Rahmen.

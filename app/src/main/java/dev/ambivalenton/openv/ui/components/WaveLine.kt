@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package dev.ambivalenton.openv.ui.components
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -16,9 +21,7 @@ import kotlin.math.ceil
 import kotlin.math.sin
 
 /*
- * Build 174 · the one wave of the app. The loading wave and the section headings draw the same line: a sine of even
- * wavelength around a middle line whose height is shaped by an envelope, with rounded ends and a soft drop shadow
- * beneath it. Only size, colour and envelope differ. (Since build 175 walks in the bar chart are liquid time frames.)
+ * The loading wave, headings and walking links in the route timeline share these wave drawing primitives.
  */
 
 private const val TWO_PI = 2f * PI.toFloat()
@@ -57,4 +60,36 @@ internal fun DrawScope.drawWave(path: Path, colour: Color, width: Float, shadow:
         }
     }
     drawPath(path, colour, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = blendMode)
+}
+
+/** The still wave from build 174, drawn along a walking link in the route timeline. */
+@Composable
+internal fun WalkWave(colour: Color, modifier: Modifier = Modifier, horizontal: Boolean = false) {
+    Spacer(modifier.drawWithCache {
+        val main = if (horizontal) size.width else size.height
+        val cross = if (horizontal) size.height else size.width
+        val stroke = minOf(3.4.dp.toPx(), main, cross)
+        val start = stroke / 2f
+        val length = main - stroke
+        val centre = cross / 2f
+        val wavelength = 20.dp.toPx()
+        val amplitude = minOf(cross * .2f, 4.5.dp.toPx())
+        val fade = minOf(wavelength * .5f, length * .3f).coerceAtLeast(1f)
+        fun point(along: Float, across: Float) = if (horizontal) Offset(along, across) else Offset(across, along)
+        val path = Path()
+        if (length >= 1f) {
+            val samples = ceil(length / 1.5.dp.toPx()).toInt().coerceAtLeast(2)
+            for (i in 0..samples) {
+                val distance = start + length * i / samples
+                val offset = waveDisplacement(distance, start, wavelength, amplitude, 0f, waveEnds(distance, start, length, fade))
+                val p = point(distance, centre + offset)
+                if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            }
+        }
+        onDrawBehind {
+            if (stroke <= 0f) return@onDrawBehind
+            if (length < 1f) drawCircle(colour, stroke / 2f, point(main / 2f, centre))
+            else drawWave(path, colour, stroke)
+        }
+    })
 }

@@ -348,8 +348,8 @@
     "de": "Fußabdrücke",
     "en": "Footprints",
     "category": "Deine Ansicht",
-    "description_de": "Optionale Abdrücke für Fußwege im Zeitstrahl, einzuschalten unter Fußwege & Navigation. Stil, Tempo und Größe lassen sich einstellen; ausgeschaltet zeigt der Zeitstrahl eine Punktlinie. Im Balkendiagramm erscheinen Fußwege als flüssige Uhrzeit-Rahmen.",
-    "description_en": "Optional prints for walks in the route timeline, switched on under Walking & navigation. Style, pace and size are adjustable; switched off, the timeline shows a dotted line. In the bar chart walks appear as liquid time frames."
+    "description_de": "Unter Fußwege & Navigation kannst du Fußabdrücke für den Zeitstrahl einschalten und Stil, Tempo und Größe wählen. Bei ausgeschalteten Fußabdrücken zeigt der Zeitstrahl eine Welle. Im Balkendiagramm markieren flüssige Uhrzeit-Rahmen die Fußwege.",
+    "description_en": "Turn on footprints for the route timeline under Walking & navigation and choose their style, pace and size. When footprints are off, the route timeline shows a wave. In the bar chart, walks appear as liquid time frames."
   },
   {
     "id": "text_history",

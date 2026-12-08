@@ -4,6 +4,12 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.4] (176) · 2026-12-08
+
+- Die Wellen neben Überschriften wie „Favoriten“ und „Deine Wege“ erreichen ein Viertel ihrer bisherigen Höhe. Im Ruhemodus stehen dort gerade Linien.
+- Der Zeitstrahl zeigt die Fußweg-Welle aus Build 174, wenn die optionalen Fußabdrücke aus sind.
+- Beim Wischen bleiben Uhrzeit-Rahmen und Balken bündig. Fußweg-Rahmen und Uhrzeit-Chips sind 25 % schmaler und die Uhrzeiten passen sich dem Platz an.
+
 ## [1.2.5.3] (175) · 2026-12-08
 
 - Balkendiagramm:

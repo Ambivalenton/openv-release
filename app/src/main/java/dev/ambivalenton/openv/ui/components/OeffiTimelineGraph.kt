@@ -13,8 +13,8 @@ import dev.ambivalenton.openv.localization.tr
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -44,16 +44,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ambivalenton.openv.data.model.*
@@ -81,6 +84,12 @@ internal const val TIMELINE_DP_PER_MINUTE = 3.4f
 internal const val TIMELINE_DIAGONAL_RATIO = .4f
 
 private data class TimelineTransform(val minuteDp: Float, val diagonalPx: Float)
+
+private data class ChartRideSpan(val top: Float, val heightPx: Int) {
+    val bottom get() = top + heightPx
+}
+
+private data class ChartWalkSpan(val bounds: TimelineAxisSpan, val freeHeight: Float)
 
 /** Absolute dimensions do not depend on the loaded alternatives or time-window extent. */
 internal fun timelineTimeOffset(time: Long, origin: Long): Dp =
@@ -158,7 +167,7 @@ private fun OeffiTimelineGraphBody(
     val palette = timelineColorPalette()
     val settings=dev.ambivalenton.openv.ui.theme.LocalAppSettings.current
     val barStyle=dev.ambivalenton.openv.ui.theme.LocalTimelineTheme.current.style
-    // The same outline the bars cast their shadow with; time chips are cut along it.
+    // The same silhouette the bars cast their shadow with.
     val chipCutArtwork=if(barStyle==TimelineBarStyle.APP_THEME) AppChartArtwork(dev.ambivalenton.openv.ui.theme.LocalAppVisuals.current,
         MaterialTheme.colorScheme,dev.ambivalenton.openv.ui.theme.LocalAppSettings.current.reduceMotion) else null
     val chipBarSilhouette=remember(barStyle,chipCutArtwork) {TimelineBarSilhouette(barStyle,chipCutArtwork)}
@@ -204,9 +213,12 @@ private fun OeffiTimelineGraphBody(
         }
         val columnPx = columns.widthPx
         val columnWidth = with(density) { columnPx.toDp() }
-        val barWidth = columnWidth - 8.dp
+        val barInsetPx = with(density) { 4.dp.roundToPx() }.coerceAtMost((columnPx - 1) / 2)
+        val barWidthPx = columnPx - 2 * barInsetPx
+        val barWidth = with(density) { barWidthPx.toDp() }
         val heightPx = constraints.maxHeight.toFloat()
-        val frameWidth = rememberWalkFrameWidth(barWidth)
+        val walkFrameWidth = rememberTimelineClockWidth(barWidth, padding = 7.dp)
+        val chipWidth = rememberTimelineClockWidth(barWidth, padding = 6.dp)
         val lastIndex = (trips.size - columns.count).coerceAtLeast(0)
         val latestFitBottom by rememberUpdatedState(fitBottomInRoot)
         val topDp = CHART_TOP_GAP_DP
@@ -235,9 +247,7 @@ private fun OeffiTimelineGraphBody(
                 } while (going)
             }
         }
-        // Where a time stands (inside its bar or as a chip outside) is decided only at rest. While
-        // the chart moves, every element follows the live frame with the layout it had when the motion
-        // began, so nothing flips between inside and outside; at rest, changes glide (see ClockMorph).
+        // Pick each clock's role at rest. Ride and walk geometry always follows the live projection.
         var restScale by remember(projection) { mutableFloatStateOf(Float.NaN) }
         LaunchedEffect(projection) {
             snapshotFlow { Triple(projection.placed, projection.moving || moving, projection.scale) }
@@ -364,93 +374,142 @@ private fun OeffiTimelineGraphBody(
                         ) {
                             val q = composeScale
                             val layout = remember(trip, q, fontScale) { timelineColumnLayout(trip, q, fontScale) }
-                            /** Offset of [time] below the departure at the layout scale, in dp. */
+                            /** Offset below the departure at the layout scale, in dp. */
                             fun offQ(time: Long) = (time - trip.startTime) / 60_000f * q
-                            fun minutes(time: Long) = (time - trip.startTime) / 60_000f
-                            val clockHeight=timelineClockHeight(fontScale).dp
+                            val clockHeight = timelineClockHeight(fontScale).dp
+                            val clockHeightPx = with(density) { clockHeight.roundToPx() }
                             val d = density.density
+                            // Build, place and mask the rides with the same pixel bounds in every frame.
+                            val rides = remember(trip, projection, origin, d) {
+                                derivedStateOf {
+                                    trip.segments.map { ride ->
+                                        if (ride.isWalk) null else {
+                                            val duration = (ride.endTime - ride.startTime) / 60_000f
+                                            val height = ceil((duration * projection.scale * d).coerceAtLeast(d)).toInt()
+                                            ChartRideSpan(yPx(ride.startTime), height)
+                                        }
+                                    }
+                                }
+                            }
+                            fun tuckUnder(ride: ChartRideSpan?): Float =
+                                if (ride == null || barStyle.open) 0f else minOf(ride.heightPx, barWidthPx) / 2f
                             // Each clock with the constant that places its box relative to the live position of its time.
                             val placedClocks = remember(layout, q) { layout.labels.map { PlacedClock(it, it.topDp - offQ(it.time)) } }
                             val morph = rememberClockMorph(placedClocks, quietMode, ready = !restScale.isNaN())
                             val previous = morph.previous.associateBy { it.label.key }
                             val current = morph.current.associateBy { it.label.key }
-                            /** The live box top of [clock]; while a change glides it travels from its former place. */
+                            fun clockTop(clock: PlacedClock): Float {
+                                val label = clock.label
+                                val ride = rides.value.getOrNull(label.segmentIndex)
+                                if (ride != null && !label.placement.inWalk) {
+                                    if (label.placement == TimelineClockPlacement.ABOVE_BAR) return ride.top - clockHeightPx
+                                    if (label.placement == TimelineClockPlacement.BELOW_BAR) return ride.bottom
+                                }
+                                return yPx(label.time) + clock.constant * d
+                            }
                             fun topOf(clock: PlacedClock): () -> Float {
-                                val from = previous[clock.label.key]?.constant
-                                val to = current[clock.label.key]?.constant
+                                val from = previous[clock.label.key]
+                                val to = current[clock.label.key]
                                 return {
-                                    val t = morph.progress
-                                    val c = when {
-                                        from != null && to != null -> from + (to - from) * t
-                                        else -> clock.constant
+                                    // A chip must hug its ride throughout the crossfade to or from a new form.
+                                    if (from != null && to != null && from.label.placement == to.label.placement) {
+                                        val start = clockTop(from)
+                                        start + (clockTop(to) - start) * morph.progress
+                                    } else {
+                                        clockTop(clock)
                                     }
-                                    yPx(clock.label.time) + c * d
                                 }
                             }
-                            /** Present (1) unless it is fading in (new or changed form) or out (gone or changed form). */
                             fun alphaOf(clock: PlacedClock, leaving: Boolean): () -> Float = { morph.alpha(clock, leaving) }
                             val leaving = morph.previous.filter { old -> current[old.label.key]?.label?.placement != old.label.placement }
-                            /** How far a surface welded to [ride] may continue underneath it: half the bar, at most half its width. */
-                            fun tuckUnder(ride: TripSegment?): Dp = if (ride == null || barStyle.open) 0.dp
-                                else minOf((offQ(ride.endTime) - offQ(ride.startTime)).dp / 2, barWidth / 2)
-                            /** Every ride bar reaching into a box from [boxTop] to [boxBottom] (dp, layout scale), in the box's coordinates. */
-                            fun barsIn(boxTop: Float, boxBottom: Float, reach: Dp): ChipBarCut? = if (barStyle.open) null else with(density) {
-                                val bars = trip.segments.filterNot { it.isWalk }.map { ride ->
-                                    val top = (offQ(ride.startTime) - boxTop).dp.toPx()
-                                    Rect(4.dp.toPx(), top, (4.dp + barWidth).toPx(),
-                                        top + (offQ(ride.endTime) - offQ(ride.startTime)).dp.coerceAtLeast(1.dp).toPx())
-                                }.filter { it.bottom >= -reach.toPx() - 1f && it.top <= (boxBottom - boxTop).dp.toPx() + reach.toPx() + 1f }
-                                if (bars.isEmpty()) null else ChipBarCut(chipBarSilhouette, bars)
-                            }
-                            // A vehicle time welded to its short bar. Under a filled bar the chip continues up to
-                            // half the bar: deep enough for every corner radius, never out of the far side.
                             @Composable fun Chip(placed: PlacedClock, leavingChip: Boolean) {
                                 val clock = placed.label
-                                val segment = trip.segments[clock.segmentIndex]
-                                val tuck = tuckUnder(segment)
-                                val boxTop = offQ(clock.time) + placed.constant
+                                val segment = trip.segments.getOrNull(clock.segmentIndex)?.takeUnless { it.isWalk } ?: return
                                 TimelineClockChip(clockTime(clock.time), clock.placement, palette[segment.lineType].rail,
-                                    Modifier.liveSpan(topOf(placed), alpha = alphaOf(placed, leavingChip)).fillMaxWidth().height(clockHeight)
+                                    Modifier.liveSpan(topOf(placed), alpha = alphaOf(placed, leavingChip)).width(chipWidth).height(clockHeight)
                                         .clearAndSetSemantics {if (!leavingChip) {testTag="timeline-${clock.key}-${trip.id}";this[TimelineClockForm]=clock.placement}},
-                                    maxWidth=barWidth, tuck=tuck, cut=barsIn(boxTop, boxTop + clockHeight.value, tuck))
+                                    tuckPx = if (barStyle.open) null else { { tuckUnder(rides.value[clock.segmentIndex]) } })
                             }
                             @Composable fun Inside(placed: PlacedClock, leavingClock: Boolean) {
                                 val clock = placed.label
-                                InsideBarClock(clockTime(clock.time), palette[trip.segments[clock.segmentIndex].lineType].content,
-                                    Modifier.liveSpan(topOf(placed), alpha = alphaOf(placed, leavingClock)).fillMaxWidth()
+                                val segment = trip.segments.getOrNull(clock.segmentIndex)?.takeUnless { it.isWalk } ?: return
+                                InsideBarClock(clockTime(clock.time), palette[segment.lineType].content,
+                                    Modifier.align(Alignment.TopCenter).liveSpan(topOf(placed), alpha = alphaOf(placed, leavingClock))
+                                        .width(barWidth).height(clockHeight)
                                         .clearAndSetSemantics {if (!leavingClock) {testTag="timeline-${clock.key}-${trip.id}";this[TimelineClockForm]=clock.placement}})
                             }
-                            // A time written into a walk frame: the frame is its chip.
-                            @Composable fun InWalk(placed: PlacedClock, leavingClock: Boolean) {
-                                val clock = placed.label
-                                val ink = timelineChipColors(if (clock.walking) null else palette[trip.segments[clock.segmentIndex].lineType].rail).ink
-                                TimelineClockText(clockTime(clock.time), ink, vehicle = !clock.walking,
-                                    Modifier.liveSpan(topOf(placed), alpha = alphaOf(placed, leavingClock)).fillMaxWidth().height(clockHeight)
-                                        .clearAndSetSemantics {if (!leavingClock) {testTag="timeline-${clock.key}-${trip.id}";this[TimelineClockForm]=clock.placement}})
-                            }
-                            // The walks first: welded frames continue under the bars drawn after them.
-                            layout.frames.forEach { frame -> key("walk-${frame.segmentIndex}") {
-                                val spec = if (quietMode || morph.provisional) androidx.compose.animation.core.snap<Float>()
-                                    else androidx.compose.animation.core.tween(CLOCK_MORPH_MS)
-                                // Each edge stays anchored to its time; only a minimum-height extension glides when it changes.
-                                val topConstant by animateFloatAsState(frame.topDp - offQ(frame.topTime), spec, label = "walk-top")
-                                val bottomConstant by animateFloatAsState(frame.bottomDp - offQ(frame.bottomTime), spec, label = "walk-bottom")
-                                val top = { yPx(frame.topTime) + topConstant * d }
-                                val above = frame.barAbove?.let { trip.segments[it] }
-                                val below = frame.barBelow?.let { trip.segments[it] }
-                                val tuckTop = tuckUnder(above); val tuckBottom = tuckUnder(below)
-                                // The contour takes the colour of the bar the walk leads to, else of the one it comes from.
-                                LiquidWalkFrame((below ?: above)?.let { palette[it.lineType].rail }, frameWidth, { liquid.floatValue },
-                                    Modifier.liveSpan(top, { (yPx(frame.bottomTime) + bottomConstant * d - top()).coerceAtLeast(d) }).fillMaxWidth()
-                                        .clearAndSetSemantics { testTag = "timeline-walk-${trip.id}-${frame.segmentIndex}" },
-                                    tuckTop = tuckTop, tuckBottom = tuckBottom,
-                                    cut = barsIn(frame.topDp, frame.bottomDp, maxOf(tuckTop, tuckBottom)))
-                            } }
                             fun chipsOf(list: List<PlacedClock>) = list.filter {
                                 it.label.placement == TimelineClockPlacement.ABOVE_BAR || it.label.placement == TimelineClockPlacement.BELOW_BAR
                             }
-                            chipsOf(leaving).forEach { key("out-${it.label.key}") { Chip(it, true) } }
-                            chipsOf(morph.current).forEach { key("chip-${it.label.key}") { Chip(it, false) } }
+                            val chips = chipsOf(morph.current)
+                            val leavingChips = chipsOf(leaving)
+                            if (layout.frames.isNotEmpty() || chips.isNotEmpty() || leavingChips.isNotEmpty()) {
+                                val mask = if (barStyle.open) Modifier else Modifier.excludeTimelineBars(chipBarSilhouette) {
+                                    rides.value.mapNotNull { ride ->
+                                        ride?.let { Rect(barInsetPx.toFloat(), it.top, (barInsetPx + barWidthPx).toFloat(), it.bottom) }
+                                    }
+                                }
+                                Box(Modifier.matchParentSize().then(mask), contentAlignment = Alignment.TopCenter) {
+                                    val walkClocks = morph.current.filter { it.label.placement.inWalk }.groupBy { it.label.walkIndex }
+                                    val leavingWalkClocks = leaving.filter { it.label.placement.inWalk }.groupBy { it.label.walkIndex }
+                                    for (frame in layout.frames) key("walk-${frame.segmentIndex}") {
+                                        val index = frame.segmentIndex
+                                        val before = index - 1
+                                        val after = index + 1
+                                        val walk = trip.segments[index]
+                                        val spec = if (quietMode || morph.provisional) snap<Float>() else tween(CLOCK_MORPH_MS)
+                                        val attachTop = animateFloatAsState(if (frame.barAbove != null) 1f else 0f, spec, label = "walk-top")
+                                        val attachBottom = animateFloatAsState(if (frame.barBelow != null) 1f else 0f, spec, label = "walk-bottom")
+                                        val span by remember(walk, index, rides, attachTop, attachBottom, clockHeightPx) {
+                                            derivedStateOf {
+                                                val above = rides.value.getOrNull(before)
+                                                val below = rides.value.getOrNull(after)
+                                                val start = yPx(walk.startTime)
+                                                val end = yPx(walk.endTime)
+                                                val top = start + ((above?.bottom ?: start) - start) * attachTop.value
+                                                val bottom = end + ((below?.top ?: end) - end) * attachBottom.value
+                                                val bounds = fitTimelineWalk(top, bottom, clockHeightPx.toFloat(), attachTop.value, attachBottom.value)
+                                                val freeHeight = minOf(bounds.bottom, below?.top ?: bounds.bottom) -
+                                                    maxOf(bounds.top, above?.bottom ?: bounds.top)
+                                                ChartWalkSpan(bounds, freeHeight)
+                                            }
+                                        }
+                                        val accent = (frame.barBelow ?: frame.barAbove)?.let { palette[trip.segments[it].lineType].rail }
+                                        val labels = walkClocks[index].orEmpty()
+                                        val preferred = labels.firstOrNull { !it.label.walking && it.label.placement == TimelineClockPlacement.WALK_BOTTOM }
+                                            ?: labels.firstOrNull { !it.label.walking } ?: labels.firstOrNull()
+                                        LiquidWalkFrame(accent, { liquid.floatValue },
+                                            Modifier.liveSpan({ span.bounds.top }, { ceil(span.bounds.height).toInt().coerceAtLeast(1) })
+                                                .width(walkFrameWidth).testTag("timeline-walk-${trip.id}-$index"),
+                                            tuckTopPx = { tuckUnder(rides.value.getOrNull(before)) * attachTop.value },
+                                            tuckBottomPx = { tuckUnder(rides.value.getOrNull(after)) * attachBottom.value },
+                                        ) {
+                                            @Composable fun ClockInFrame(placed: PlacedClock, leavingClock: Boolean) {
+                                                val clock = placed.label
+                                                val clockAccent = if (clock.walking) null else trip.segments.getOrNull(clock.segmentIndex)?.let { palette[it.lineType].rail }
+                                                val ink = timelineChipColors(clockAccent).ink
+                                                val alignment = if (clock.placement == TimelineClockPlacement.WALK_TOP) Alignment.TopCenter else Alignment.BottomCenter
+                                                val requiredRoom = if (labels.size > 1 && placed != preferred) clockHeightPx * 2f else clockHeightPx - 2f * d
+                                                TimelineClockText(clockTime(clock.time), ink, vehicle = !clock.walking,
+                                                    Modifier.align(alignment).fillMaxWidth().height(clockHeight).padding(horizontal = 4.dp)
+                                                        .graphicsLayer {
+                                                            val fits = ((span.freeHeight - requiredRoom + .5f) / (2f * d)).coerceIn(0f, 1f)
+                                                            alpha = fits * morph.alpha(placed, leavingClock)
+                                                        }.clearAndSetSemantics {
+                                                            if (!leavingClock) {
+                                                                testTag = "timeline-${clock.key}-${trip.id}"
+                                                                this[TimelineClockForm] = clock.placement
+                                                            }
+                                                        })
+                                            }
+                                            leavingWalkClocks[index].orEmpty().forEach { key("out-${it.label.key}") { ClockInFrame(it, true) } }
+                                            labels.forEach { key(it.label.key) { ClockInFrame(it, false) } }
+                                        }
+                                    }
+                                    leavingChips.forEach { key("out-${it.label.key}") { Chip(it, true) } }
+                                    chips.forEach { key("chip-${it.label.key}") { Chip(it, false) } }
+                                }
+                            }
                             trip.segments.forEachIndexed { segmentIndex,segment ->
                                 if(!segment.isWalk) key("bar-$segmentIndex") {
                                     val h=(offQ(segment.endTime)-offQ(segment.startTime)).dp
@@ -461,10 +520,9 @@ private fun OeffiTimelineGraphBody(
                                     val insetSpec = if (quietMode || morph.provisional) androidx.compose.animation.core.snap<Dp>() else androidx.compose.animation.core.tween(CLOCK_MORPH_MS)
                                     val insideTop by androidx.compose.animation.core.animateDpAsState(if (holdsStart) clockHeight+2.dp else 0.dp, insetSpec, label = "bar-inset-top")
                                     val insideBottom by androidx.compose.animation.core.animateDpAsState(if (holdsEnd) clockHeight+2.dp else 0.dp, insetSpec, label = "bar-inset-bottom")
-                                    val span = minutes(segment.endTime) - minutes(segment.startTime)
                                     TimelineBar(barStyle,palette[segment.lineType],segment.lineName,
-                                        modifier=Modifier.offset(x=4.dp)
-                                            .liveSpan({ yPx(segment.startTime) }, { (span * projection.scale * d).coerceAtLeast(d) })
+                                        modifier=Modifier.offset { IntOffset(barInsetPx, 0) }
+                                            .liveSpan({ rides.value[segmentIndex]!!.top }, { rides.value[segmentIndex]!!.heightPx })
                                             .width(barWidth)
                                             .clearAndSetSemantics {testTag="timeline-segment-${trip.id}-$segmentIndex"},
                                         showLabel=h>=4.dp,delayInfo=segment.timelineDelay(),showDelayLabel=h-insideTop-insideBottom>=44.dp,
@@ -485,9 +543,6 @@ private fun OeffiTimelineGraphBody(
                             // Frameless times inside long bars, 1 px contrast contour and a light shadow.
                             leaving.filter { it.label.placement == TimelineClockPlacement.INSIDE }.forEach { key("in-out-${it.label.key}") { Inside(it, true) } }
                             morph.current.filter { it.label.placement == TimelineClockPlacement.INSIDE }.forEach { key("in-${it.label.key}") { Inside(it, false) } }
-                            // Times written into the walk frames.
-                            leaving.filter { it.label.placement.inWalk }.forEach { key("walk-out-${it.label.key}") { InWalk(it, true) } }
-                            morph.current.filter { it.label.placement.inWalk }.forEach { key("walk-in-${it.label.key}") { InWalk(it, false) } }
                         }
                     }
                 }
@@ -521,9 +576,9 @@ internal fun chartAxisMarks(window: TimelineWindow, zone: ZoneId = dev.ambivalen
  * frame, read during layout and drawing only. Nothing recomposes while the chart moves; the element
  * may extend beyond its column and is never centred by an oversized measurement.
  */
-private fun Modifier.liveSpan(top: () -> Float, height: (() -> Float)? = null, alpha: (() -> Float)? = null): Modifier =
+private fun Modifier.liveSpan(top: () -> Float, height: (() -> Int)? = null, alpha: (() -> Float)? = null): Modifier =
     this.layout { measurable, constraints ->
-        val h = height?.invoke()?.let { kotlin.math.ceil(it).toInt().coerceAtLeast(1) }
+        val h = height?.invoke()
         val placeable = measurable.measure(if (h == null) constraints
             else androidx.compose.ui.unit.Constraints(constraints.minWidth, constraints.maxWidth, h, h))
         layout(placeable.width, placeable.height.coerceAtMost(constraints.maxHeight)) { placeable.place(0, 0) }
@@ -546,13 +601,12 @@ internal const val INSIDE_CLOCK_CONTOUR_PX=2f
 @Composable internal fun InsideBarClock(text:String,ink:Color,modifier:Modifier=Modifier) {
     val density=LocalDensity.current
     val contour=if(ink.luminance()>.5f) Color.Black else Color.White
-    val base=MaterialTheme.typography.labelMedium.copy(fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-    val shadow=with(density) {androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha=.38f),Offset(0f,1.dp.toPx()),1.5.dp.toPx())}
-    Box(modifier) {
-        Text(text,Modifier.fillMaxWidth(),style=base.copy(shadow=shadow,
-            drawStyle=androidx.compose.ui.graphics.drawscope.Stroke(INSIDE_CLOCK_CONTOUR_PX,join=androidx.compose.ui.graphics.StrokeJoin.Round)),
-            color=contour,maxLines=1)
-        Text(text,Modifier.fillMaxWidth(),style=base,color=ink,maxLines=1)
+    val base=timelineClockStyle(vehicle = true).copy(textAlign=TextAlign.Center)
+    val shadow=with(density) {Shadow(Color.Black.copy(alpha=.38f),Offset(0f,1.dp.toPx()),1.5.dp.toPx())}
+    Box(modifier.padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+        FittedText(text, Modifier.fillMaxWidth(), style=base.copy(shadow=shadow,
+            drawStyle=Stroke(INSIDE_CLOCK_CONTOUR_PX, join=StrokeJoin.Round)), color=contour, maxLines=1)
+        FittedText(text, Modifier.fillMaxWidth(), style=base, color=ink, maxLines=1)
     }
 }
 

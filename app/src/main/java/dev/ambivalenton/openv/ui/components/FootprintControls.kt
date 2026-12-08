@@ -34,8 +34,7 @@ import kotlinx.coroutines.launch
     val chosen=p.atSlider(speed)
     var sizeControl by rememberSaveable(settings.quietMode,p.glyphScale) {mutableFloatStateOf(footprintScaleControl(p.glyphScale))}
     var shapes by rememberSaveable {mutableStateOf(false)}
-    // Build 174: the prints are an option, off by default. Build 175: they are drawn in the timeline only (the bar chart
-    // shows walks as liquid time frames); while off, the timeline draws a dotted walk and the frame is greyed out.
+    // Footprints are optional in the route timeline. A still wave marks a walk when the option is off.
     val shown=p.shown
     SettingsCard(Modifier.testTag("footprint-controls")) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -44,17 +43,17 @@ import kotlinx.coroutines.launch
                 Switch(shown,{on->update {it.copy(footprints=it.footprints.copy(shown=on))}},
                     Modifier.testTag("footprint-shown").semantics {contentDescription=tr("Fußabdrücke im Zeitstrahl zeigen")})
             }
-            if(!shown) Text(tr("Aus: Im Zeitstrahl erscheinen Fußwege als Punktlinie."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.testTag("footprint-off-note"))
+            if(!shown) Text(tr("Fußwege erscheinen im Zeitstrahl als Welle."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.testTag("footprint-off-note"))
             Column(Modifier.alpha(if(shown)1f else .38f).testTag("footprint-options"),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            if(settings.quietMode) Text(tr("Im Ruhemodus bleiben Fußwege als ruhige Punktlinie sichtbar."),style=MaterialTheme.typography.bodyMedium)
+            if(settings.quietMode) Text(tr("Im Ruhemodus markiert eine unbewegte Welle den Fußweg."),style=MaterialTheme.typography.bodyMedium)
             Text(when {
                 chosen.still->tr("Feste Spur · ohne Bewegung")
-                chosen.speed==0f->tr("Fußabdrücke aus · Punktlinie")
+                chosen.speed==0f->tr("Fußabdrücke aus · Welle")
                 else->tr("Laufgeschwindigkeit · %1\$s %%",(chosen.speed*100).roundToInt())
             },style=MaterialTheme.typography.labelLarge,modifier=Modifier.testTag("footprint-speed-label"))
             Slider(speed,{speed=it},valueRange=0f..FOOTPRINT_STILL_STOP,steps=8,enabled=shown && !settings.quietMode,
                 onValueChangeFinished={update {it.copy(footprints=it.footprints.atSlider(speed))}},modifier=Modifier.testTag("footprint-speed"))
-            Text(tr("Ganz links eine Punktlinie, ganz rechts eine feste, gerade Spur ohne Bewegung."),style=MaterialTheme.typography.bodySmall)
+            Text(tr("Ganz links eine Welle, ganz rechts eine gerade Spur aus unbewegten Fußabdrücken."),style=MaterialTheme.typography.bodySmall)
             Text(tr("Fußabdruck-Größe"),style=MaterialTheme.typography.labelLarge)
             Slider(sizeControl,{sizeControl=it},valueRange=0f..1f,steps=0,enabled=shown,
                 onValueChangeFinished={update {it.copy(footprints=it.footprints.copy(glyphScale=footprintScaleAt(sizeControl)))}},
@@ -74,7 +73,12 @@ import kotlinx.coroutines.launch
             }
             CompositionLocalProvider(LocalAppSettings provides settings.copy(footprints=chosen)) {
                 Box(Modifier.fillMaxWidth().height(54.dp).testTag("footprint-speed-preview")) {
-                    WalkingFootprintTrack(MaterialTheme.colorScheme.primary,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=footprintScaleAt(sizeControl))
+                    val color = MaterialTheme.colorScheme.primary
+                    if (chosen.enabled && !settings.reduceMotion) {
+                        WalkingFootprintTrack(color,Modifier.fillMaxSize(),"footprint-speed-preview",horizontal=true,glyphScale=footprintScaleAt(sizeControl))
+                    } else {
+                        WalkWave(color, Modifier.fillMaxSize().testTag("footprint-wave-preview"), horizontal = true)
+                    }
                 }
             }
             }

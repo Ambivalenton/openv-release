@@ -46,10 +46,10 @@ import kotlin.math.abs
 /*
  * Build 175 · the heading wave is a quiet ornament, no loading bar. The word stands in the middle of the screen; a wave
  * runs across the whole width behind it. It starts flat at both screen edges and grows towards the middle until, where
- * the word begins, it is as high as the word itself. The word – and a button at the end of the row – cut the wave out;
+ * the word begins, it reaches a quarter of its original height. The word and the trailing button cut the wave out;
  * every piece keeps its rounded ends. The wave is mirror-symmetric about the middle, so with the cut-outs filled in it
  * would look the same on both sides; next to a button it is therefore already higher than at the same place on the
- * left edge. It drifts outwards very slowly (one wavelength in about 16 s); with reduced motion it stands still.
+ * left edge. It drifts outwards very slowly (one wavelength in about 16 s); with reduced motion the line is straight.
  */
 
 /** Size of one heading wave: line width, gap around the cut-outs, the smallest wavelength. */
@@ -140,8 +140,7 @@ private fun WaveHeading(text: String, modifier: Modifier, style: TextStyle, wave
             val width = size.width
             if (width < 2f) return@Canvas
             val cy = word.center.y
-            // As high as the word where it begins (the line stays inside the word's block), at most 16 dp either way.
-            val amplitude = ((word.height - stroke) / 2f).coerceIn(0f, 16.dp.toPx())
+            val amplitude = ((word.height - stroke) / 2f).coerceIn(0f, 16.dp.toPx()) * .25f
             val wavelength = maxOf(wave.minWavelength.toPx(), word.height * 1.9f)
             val mid = width / 2f
             // Symmetric about the middle: the word's half-width decides where the full height is reached on both sides.
@@ -151,17 +150,21 @@ private fun WaveHeading(text: String, modifier: Modifier, style: TextStyle, wave
                 if (reserve > 0.dp) add((width - reserve.toPx() - gap)..width)
             }
             val k = 2f * PI.toFloat() / wavelength
-            val shift = phase.floatValue
+            val shift = if (quiet) 0f else phase.floatValue
             for (piece in headingWavePieces(width, cuts)) {
                 // Round caps reach half a line beyond the ends; pull the ends in so each cap ends at the cut.
                 val x0 = piece.start + if (piece.start > 0f) stroke / 2f else 0f
                 val x1 = piece.endInclusive - if (piece.endInclusive < width) stroke / 2f else 0f
                 if (x1 - x0 < 1f) continue
-                path.waveThrough(x0, x1, 1.5.dp.toPx()) { x ->
+                if (quiet) {
+                    path.reset()
+                    path.moveTo(x0, cy)
+                    path.lineTo(x1, cy)
+                } else path.waveThrough(x0, x1, 1.5.dp.toPx()) { x ->
                     // Ripples run outwards from the middle, the same on both sides.
                     cy + amplitude * headingWaveEnvelope(x, width, reach) * kotlin.math.sin(abs(x - mid) * k - shift)
                 }
-                drawWave(path, fill, stroke)
+                drawWave(path, fill, stroke, shadow = !quiet)
             }
         }
         FittedText(text, Modifier.padding(horizontal = reserve + wave.gap + wave.stroke, vertical = 2.dp)
