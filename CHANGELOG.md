@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an Öpen-V. Versionen folgen [Semantic Versioning
 
 ## [Unveröffentlicht]
 
+## [1.2.5.6] (178) · 2026-12-09
+
+- Die Wetteranzeige in der Übersicht bleibt beim Wechseln des Tabs und beim Zurückkehren in die App sichtbar, solange die Prognose zur Verbindung passt.
+- Während der Fahrt prüft der Reisebegleiter weiter auf Änderungen. Er bietet einen freiwilligen Wechsel erst an, wenn du aus dem Fahrzeug bist und die Alternative einen Vorteil bringt.
+- Die laufende Reise übernimmt die Übersicht vollständig. Deren Aktualisierung pausiert, bis die Übersicht wieder gebraucht wird.
+- Kurze Wörter passen ihre Schriftgröße an schmale Felder an. Die Logo-Auswahl hält Namen und „Ausgewählt“ zusammen.
+- Beim Öffnen des Netzplan-Editors gleiten „Favoriten“ und die Welle gemeinsam nach links. Tauschen, Bearbeiten und Löschen verwenden die Akzentfarbe, abgestufte Tiefe und dezentes Druckfeedback.
+- Im Minimalmodus setzt sich der Header in der gewellten Ladekante fort. Lichtkante und Schatten folgen der Welle.
+
 ## [1.2.5.5] (177) · 2026-12-08
 
 - Der Reisebegleiter prüft anstehende Umstiege mit der Haltestellentafel. Verspätete frühere Fahrten können dadurch als erreichbare Alternativen erscheinen.

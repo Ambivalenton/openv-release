@@ -122,6 +122,11 @@ data class OverviewUiState(
 /** The overview has no start (no manual start, no position). */
 internal class MissingStartException(message: String) : Exception(message)
 
+private val OverviewEntry.weatherDestination: Location get() = query?.destination ?: favorite.location
+
+private fun OverviewEntry.weatherFor(destination: Location, arrival: Long?): ArrivalWeather? =
+    weather?.takeIf { arrival != null && weatherDestination == destination && it.covers(arrival) }
+
 /** Foreground-scoped routing fan-out, with optional weather enrichment on a separate data flow. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OverviewViewModel(
@@ -133,7 +138,7 @@ class OverviewViewModel(
     private val weather: ArrivalWeatherSource? = null,
 ) : ViewModel() {
     private data class WeatherInput(val id: String, val destination: Location, val arrival: Long)
-    private data class WeatherBatch(val rows: List<WeatherInput>, val serial: Long = 0)
+    private data class WeatherBatch(val enabled: Boolean, val rows: List<WeatherInput>, val serial: Long = 0)
     /** [source] carries favourites, the routing part of the network (no grid coordinates: moving a
      * node must not reload) and a location override. [anchorId] reloads when the anchor changes. */
     private data class Input(val favorites: List<Favorite>, val routing: AppSettings,val hiddenCount:Int=0,val anchorId:String?=null,val source:StoredState=StoredState())
@@ -156,33 +161,30 @@ class OverviewViewModel(
                 locations.state.map { it.settings.overview.showWeather && !it.settings.powerSaving }.distinctUntilChanged(),
                 active,
                 state.map { ui -> ui.entries.mapNotNull { row ->
-                    row.trip?.let { WeatherInput(row.favorite.id, row.query?.destination ?: row.favorite.location, it.endTime) }
+                    row.trip?.let { WeatherInput(row.favorite.id, row.weatherDestination, it.endTime) }
                 } }.distinctUntilChanged(),
                 trigger,
             ) { enabled, foreground, rows, refresh ->
-                if (enabled && foreground) WeatherBatch(rows, refresh.serial) else WeatherBatch(emptyList())
+                // A hidden page cancels lookups. Its last matching forecast stays in the row.
+                WeatherBatch(enabled, if (enabled && foreground) rows else emptyList(),
+                    if (enabled && foreground) refresh.serial else 0)
             }
                 .distinctUntilChanged()
                 .catch { }
                 .collectLatest { batch ->
-                    val rows = batch.rows
-                    // Keep matching hints visible during a cache refresh or another row's arrival.
-                    mutable.update { ui -> ui.copy(entries = ui.entries.map { entry ->
-                        val current = rows.firstOrNull { it.id == entry.favorite.id }
-                        entry.copy(weather = entry.weather?.takeIf {
-                            current != null && current.destination == (entry.query?.destination ?: entry.favorite.location) && it.covers(current.arrival)
-                        })
-                    }) }
+                    if (!batch.enabled) mutable.update { ui ->
+                        ui.copy(entries = ui.entries.map { it.copy(weather = null) })
+                    }
                     coroutineScope {
-                        rows.forEach { row -> launch {
+                        batch.rows.forEach { row -> launch {
                             val forecast = try {
                                 withTimeoutOrNull(6_000) { weather?.atArrival(row.destination, row.arrival) }
                             } catch (e: CancellationException) { throw e }
                             catch (_: Exception) { null }
                             currentCoroutineContext().ensureActive()
                             mutable.update { ui -> ui.copy(entries = ui.entries.map { entry ->
-                                if (entry.favorite.id == row.id && (entry.query?.destination ?: entry.favorite.location) == row.destination && entry.trip?.endTime == row.arrival)
-                                    entry.copy(weather = forecast)
+                                if (entry.favorite.id == row.id && entry.weatherDestination == row.destination && entry.trip?.endTime == row.arrival)
+                                    entry.copy(weather = forecast?.takeIf { it.covers(row.arrival) } ?: entry.weatherFor(row.destination, row.arrival))
                                 else entry
                             }) }
                         } }
@@ -365,7 +367,6 @@ class OverviewViewModel(
                 val standIn = if (kept == null) connections.standIn(query, s, reachable(query)) else null
                 val cached = kept ?: standIn?.trip
                 return OverviewEntry(savedFavorite, variant(savedFavorite.id), query, trip = cached,
-                    weather = earlier?.weather?.takeIf { kept != null && it.covers(kept.endTime) },
                     confirmed = if (kept != null) earlier?.confirmed ?: true else standIn?.let(::confirmedStandIn) ?: true)
             }
             // The pinned favourite is not reachable over the plan's lines: it gets its own direct row.
@@ -384,8 +385,9 @@ class OverviewViewModel(
                         ?.let { (c, _) -> standIns.first { it.first == c } }
                     val shownKey = standIn?.first?.key ?: earlier?.network?.shownKey
                     val cached = kept ?: standIn?.second?.trip
-                    OverviewEntry(favorite, variant(favorite.id), (candidates.firstOrNull { it.key == shownKey } ?: candidates.first()).query,
-                        trip = cached, weather = earlier?.weather?.takeIf { kept != null && it.covers(kept.endTime) },
+                    val query = (candidates.firstOrNull { it.key == shownKey } ?: candidates.first()).query
+                    OverviewEntry(favorite, variant(favorite.id), query,
+                        trip = cached,
                         network = OverviewNetworkRow(route.anchor.id, route.target.id, route.firstEdgeIds, candidates, shownKey, route.anchor.icon,
                             route.paths.firstOrNull { it.via.isEmpty() }?.edgeIds?.singleOrNull()),
                         confirmed = if (kept != null) earlier?.confirmed ?: true else standIn?.second?.let(::confirmedStandIn) ?: true)
@@ -396,8 +398,12 @@ class OverviewViewModel(
                         { roles[it.id] != NodeRole.TRANSFER })
                     else onlyHighlighted(candidates) { it.rule?.matches(clock) == true }).map { directEntry(it) }
                 }
-            mutable.value =
-                OverviewUiState(entries, loading = true, ready = true, hiddenNearby = hidden, anchorId = anchor?.nodeId.takeIf { routes.isNotEmpty() })
+            mutable.update { old ->
+                val latest = old.entries.associateBy { it.favorite.id }
+                OverviewUiState(entries.map { entry ->
+                    entry.copy(weather = latest[entry.favorite.id]?.weatherFor(entry.weatherDestination, entry.trip?.endTime))
+                }, loading = true, ready = true, hiddenNearby = hidden, anchorId = anchor?.nodeId.takeIf { routes.isNotEmpty() })
+            }
             fun publish(ids: Set<String>, change: (OverviewEntry) -> OverviewEntry) =
                 mutable.update { state -> state.copy(entries = state.entries.map { if (it.favorite.id in ids) change(it) else it }) }
             // Share the request budget across visible favourites and alternate routes.
@@ -419,8 +425,9 @@ class OverviewViewModel(
                                         val trip = connections.next(option.query, s, force, reachable(option.query))
                                         // Build 158: an empty row shows the first answer at once; the faster way follows if there is one.
                                         if (trip != null && options.size > 1) publish(ids) { entry ->
-                                            if (entry.trip != null) entry
-                                            else entry.copy(trip = trip, query = option.query, network = entry.network?.copy(shownKey = option.key))
+                                    if (entry.trip != null) entry
+                                    else entry.copy(trip = trip, query = option.query, weather = null,
+                                        network = entry.network?.copy(shownKey = option.key))
                                         }
                                         Result.success(trip?.let { option to it })
                                     }
@@ -437,14 +444,16 @@ class OverviewViewModel(
                                 if (chosen != null && chosen.first.viaNodeIds.isEmpty())
                                     row.network?.directEdgeId?.let { dev.ambivalenton.openv.ui.network.NetworkVehicleMemory.record(it, chosen.second) }
                                 publish(ids) { entry ->
-                                    entry.copy(trip = chosen?.second, query = chosen?.first?.query ?: entry.query, loading = false, confirmed = true,
+                                    val query = chosen?.first?.query ?: entry.query
+                                    entry.copy(trip = chosen?.second, query = query, loading = false, confirmed = true,
+                                        weather = entry.weatherFor(query?.destination ?: entry.favorite.location, chosen?.second?.endTime),
                                         network = entry.network?.copy(shownKey = chosen?.first?.key ?: entry.network.shownKey),
                                         error = if (chosen == null) tr("Zurzeit keine passende Verbindung gefunden.") else null)
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: AlreadyAtDestinationException) {
-                                publish(ids) { it.copy(trip = null, loading = false, confirmed = true, error = tr("Dieses Ziel liegt bereits am gewählten Startpunkt.")) }
+                                publish(ids) { it.copy(trip = null, weather = null, loading = false, confirmed = true, error = tr("Dieses Ziel liegt bereits am gewählten Startpunkt.")) }
                             } catch (e: Exception) {
                                 publish(ids) { it.copy(loading = false, error = errorText(e)) }
                             }
@@ -480,7 +489,7 @@ class OverviewViewModel(
         if (chosen == null) row.copy(trip = null, weather = null)
         else {
             val (way, standIn) = chosen
-            row.copy(trip = standIn.trip, query = way.query, weather = null,
+            row.copy(trip = standIn.trip, query = way.query, weather = row.weatherFor(way.query.destination, standIn.trip.endTime),
                 confirmed = !standIn.restored && now() - standIn.capturedAt in 0 until OVERVIEW_CONFIRMED_MILLIS,
                 network = row.network?.copy(shownKey = way.key))
         }

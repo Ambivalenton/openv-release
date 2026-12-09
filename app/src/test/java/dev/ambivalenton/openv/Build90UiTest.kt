@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.*
 import dev.ambivalenton.openv.data.repository.JourneyWindow
@@ -43,11 +44,11 @@ class Build90UiTest {
     }
     private val navigation=112.dp;private val gap=14.dp
 
-    private fun results(minimal:Boolean=true) {
+    private fun results(minimal:Boolean=true, titleGap:Dp=gap) {
         val settings=AppSettings(minimalistMode=minimal,quietMode=true)
         val ui=AppUiState(ready=true,store=StoredState(settings=settings),query=JourneyQuery(a,b,now),trips=LoadState(trips),
             journeyWindow=JourneyWindow(trips,now,now+3*3_600_000))
-        compose.setContent {OpenVTheme(settings) {CompositionLocalProvider(LocalNavigationClearance provides navigation,LocalScreenTitleGap provides gap) {
+        compose.setContent {OpenVTheme(settings) {CompositionLocalProvider(LocalNavigationClearance provides navigation,LocalScreenTitleGap provides titleGap) {
             ResultsScreen(ui,{},{},{},{},{},{},{})
         }}}
         compose.waitForIdle()
@@ -60,12 +61,17 @@ class Build90UiTest {
         results()
         val top=bounds("results-content").top
         val header=bounds("trip-duration-header")
-        // The duration row stands exactly the title's distance below the rule.
-        assertEquals(gap.value,header.top-top,1f)
+        // Even a short title gap leaves room for the crests of the loading wave.
+        assertEquals(18f,header.top-top,1f)
         compose.onNodeWithTag("connection-chart").performTouchInput {swipeUp(startY=height*.8f,endY=height*.2f)}
         compose.onNodeWithTag("connection-chart").performTouchInput {swipeDown(startY=height*.2f,endY=height*.8f)}
         compose.waitForIdle()
         assertEquals(header.top,bounds("trip-duration-header").top,.5f)
+    }
+
+    @Test fun theMinimalistChartKeepsALargerTitleGap() {
+        results(titleGap=24.dp)
+        assertEquals(24f,bounds("trip-duration-header").top-bounds("results-content").top,1f)
     }
 
     @Test fun aSwipeAlwaysRestsOnWholeColumnsThatShowCompletely() {

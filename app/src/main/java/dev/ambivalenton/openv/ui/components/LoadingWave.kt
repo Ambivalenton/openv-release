@@ -34,13 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import dev.ambivalenton.openv.data.model.reduceMotion
 import dev.ambivalenton.openv.localization.tr
 import dev.ambivalenton.openv.ui.theme.LocalAppSettings
+import dev.ambivalenton.openv.ui.theme.appSystemHeader
+import dev.ambivalenton.openv.ui.theme.appTopBarSurface
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -306,6 +311,13 @@ class WaveImprint {
     private var top by mutableFloatStateOf(Float.NaN)
     private var width by mutableFloatStateOf(0f)
     private var height by mutableFloatStateOf(0f)
+    private var headerBottom by mutableFloatStateOf(Float.NaN)
+    internal var headerHeight by mutableFloatStateOf(0f)
+        private set
+
+    internal fun placeHeader(bottom: Float, height: Float) { headerBottom = bottom; headerHeight = height }
+    internal fun headerWeight(density: Density, minimal: Boolean): Float =
+        if (headerBottom.isFinite()) liquid(density)?.weight(headerBottom, density, minimal) ?: 0f else 0f
 
     internal fun place(left: Float, top: Float, width: Float, height: Float) {
         this.left = left; this.top = top; this.width = width; this.height = height
@@ -347,8 +359,8 @@ internal class HeaderLiquid(val shape: WaveShape, val left: Float, val centre: F
     }
 
     /** How strongly the liquid shows below a header that ends at root y [headerBottom]: not once the wave has scrolled away. */
-    fun weight(headerBottom: Float, density: Density): Float = with(density) {
-        presence * smoothstep(headerBottom - 6.dp.toPx(), headerBottom + 10.dp.toPx(), centre)
+    fun weight(headerBottom: Float, density: Density, minimal: Boolean = false): Float = with(density) {
+        presence * smoothstep(headerBottom - 6.dp.toPx(), headerBottom + (if (minimal) 5.dp else 10.dp).toPx(), centre)
     }
 }
 
@@ -356,25 +368,29 @@ internal class HeaderLiquid(val shape: WaveShape, val left: Float, val centre: F
 val LocalWaveImprint = staticCompositionLocalOf<WaveImprint?> { null }
 
 /** Colour of the header's liquid: a light tint of the accent over whatever the design draws there. */
-@Composable internal fun headerLiquidColour(): Color = MaterialTheme.colorScheme.primary.copy(alpha = .09f)
+@Composable internal fun headerLiquidColour(minimal: Boolean): Color =
+    MaterialTheme.colorScheme.primary.copy(alpha = if (minimal) .16f else .09f)
 
 /**
  * The part of the header's liquid within the page (search details down to the wave): drawn behind the page's content,
  * from its top to the imprinted edge, with a soft shadow under the edge.
  */
 @Composable
-fun Modifier.headerLiquid(imprint: WaveImprint?): Modifier {
+fun Modifier.headerLiquid(imprint: WaveImprint?, minimal: Boolean = false): Modifier {
     if (imprint == null) return this
-    val colour = headerLiquidColour()
-    val place = remember { floatArrayOf(Float.NaN, 0f) }
+    val colour = headerLiquidColour(minimal)
+    val scheme = MaterialTheme.colorScheme
+    val material = if (minimal) dev.ambivalenton.openv.ui.theme.topBarWaveMaterial() else null
+    val dark = scheme.background.luminance() < .4f
+    var top by remember { mutableFloatStateOf(Float.NaN) }
+    var left by remember { mutableFloatStateOf(0f) }
     val path = remember { Path() }
     val rim = remember { Path() }
-    return onGloballyPositioned { val p = it.positionInRoot(); place[0] = p.y; place[1] = p.x }
+    return onGloballyPositioned { val p = it.positionInRoot(); top = p.y; left = p.x }
         .drawBehind {
-            val top = place[0]; val left = place[1]
             if (top.isNaN()) return@drawBehind
             val liquid = imprint.liquid(this) ?: return@drawBehind
-            val weight = liquid.weight(top, this)
+            val weight = liquid.weight(top, this, minimal)
             if (weight <= .01f) return@drawBehind
             val step = 2.dp.toPx()
             path.reset(); rim.reset()
@@ -389,12 +405,32 @@ fun Modifier.headerLiquid(imprint: WaveImprint?): Modifier {
             }
             path.lineTo(size.width, 0f)
             path.close()
-            drawPath(path, colour.copy(alpha = colour.alpha * weight))
-            // The liquid's surface: a soft shadow just below the edge.
-            translate(top = 1.dp.toPx()) {
-                drawPath(rim, Color.Black.copy(alpha = .08f * weight), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val thickness = liquid.centre + liquid.rest - top
+            if (minimal) {
+                // Continue the bar's material from its exact lower seam. Only the curved rim and
+                // its contact shadow should read as an edge, even on a transparent header.
+                for (i in 3 downTo 1) translate(top = (i * .7f).dp.toPx()) {
+                    drawPath(rim, Color.Black.copy(alpha = (if (dark) .08f else .035f) * weight),
+                        style = Stroke((i * 1.15f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+                clipPath(path) { material?.invoke(this, imprint.headerHeight, thickness, weight) }
+                drawPath(path, Brush.verticalGradient(
+                    listOf(colour.copy(alpha = colour.alpha * weight),
+                        colour.copy(alpha = colour.alpha * .52f * weight)),
+                    endY = thickness.coerceAtLeast(1f)))
+                translate(top = (-.55).dp.toPx()) {
+                    drawPath(rim, lerp(scheme.primary, Color.White, .46f).copy(alpha = (if (dark) .34f else .46f) * weight),
+                        style = Stroke(.85.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            } else {
+                drawPath(path, colour.copy(alpha = colour.alpha * weight))
+                translate(top = 1.dp.toPx()) {
+                    drawPath(rim, Color.Black.copy(alpha = .08f * weight),
+                        style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
             }
-            drawPath(rim, colour.copy(alpha = (colour.alpha * 2.2f).coerceAtMost(1f) * weight), style = Stroke(1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(rim, colour.copy(alpha = colour.alpha * 2.2f * weight),
+                style = Stroke(1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 }
 
@@ -403,14 +439,21 @@ fun Modifier.headerLiquid(imprint: WaveImprint?): Modifier {
  * while a wave runs close below it, the same tint as [headerLiquid], so bar and search details form one header.
  */
 @Composable
-fun Modifier.headerLiquidBar(imprint: WaveImprint?, surface: Color): Modifier {
-    val colour = headerLiquidColour()
-    val bottom = remember { floatArrayOf(Float.NaN) }
-    return onGloballyPositioned { bottom[0] = it.positionInRoot().y + it.size.height }
+fun Modifier.headerLiquidBar(imprint: WaveImprint?, surface: Color, minimal: Boolean = false): Modifier {
+    val colour = headerLiquidColour(minimal)
+    return onGloballyPositioned { imprint?.placeHeader(it.positionInRoot().y + it.size.height, it.size.height.toFloat()) }
         .drawBehind {
             if (surface.alpha > 0f) drawRect(surface)
-            val liquid = if (imprint == null || bottom[0].isNaN()) null else imprint.liquid(this)
-            val weight = liquid?.weight(bottom[0], this) ?: 0f
+            val weight = imprint?.headerWeight(this, minimal) ?: 0f
             if (weight > .01f) drawRect(colour.copy(alpha = colour.alpha * weight))
         }
+}
+
+@Composable
+internal fun Modifier.resultsTopBar(imprint: WaveImprint, minimal: Boolean): Modifier {
+    val surface = appTopBarSurface()
+    return if (minimal) {
+        appSystemHeader { 1f - imprint.headerWeight(this, minimal = true) }
+            .headerLiquidBar(imprint, surface, minimal = true)
+    } else headerLiquidBar(imprint, surface).appSystemHeader()
 }

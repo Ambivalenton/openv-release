@@ -29,6 +29,7 @@ import dev.ambivalenton.openv.ui.components.LocalWaveImprint
 import dev.ambivalenton.openv.ui.components.LocalNavigationClearance
 import dev.ambivalenton.openv.ui.components.LocalScreenTitleGap
 import dev.ambivalenton.openv.ui.components.headerLiquidBar
+import dev.ambivalenton.openv.ui.components.resultsTopBar
 import dev.ambivalenton.openv.ui.screens.ResultsScreen
 import dev.ambivalenton.openv.ui.AppUiState
 import dev.ambivalenton.openv.ui.LoadState
@@ -39,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import dev.ambivalenton.openv.ui.components.headingWaveEnvelope
 import dev.ambivalenton.openv.ui.components.headingWavePieces
@@ -61,6 +63,49 @@ import kotlin.math.abs
 @Config(sdk = [35], application = OpenVApp::class, qualifiers = "de-rDE-w411dp-h891dp-xhdpi")
 class Build175Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun theMinimalHeaderEdgeReplacesTheFlatRuleOnlyWhileLoading() {
+        val imprint = WaveImprint()
+        val themes = listOf(AppTheme.entries.first { it.themeLanguage == ThemeLanguage.GLOW_EDGE }, AppTheme.OS_WIN_7)
+        var theme by mutableStateOf(themes.first())
+        var loading by mutableStateOf(true)
+        lateinit var density: Density
+        compose.setContent {
+            val settings = AppSettings(appTheme = theme, quietMode = true, minimalistMode = true)
+            OpenVTheme(settings) {
+                density = LocalDensity.current
+                CompositionLocalProvider(LocalWaveImprint provides imprint, LocalScreenTitleGap provides 7.dp) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column {
+                            Box(Modifier.fillMaxWidth().height(64.dp).resultsTopBar(imprint, minimal = true).testTag("compact-bar"))
+                            ResultsScreen(AppUiState(ready = true, store = StoredState(settings = settings), futureLoading = loading),
+                                {}, {}, {}, {}, {}, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        for (design in themes) {
+            compose.runOnIdle { theme = design; loading = true }
+            compose.waitForIdle()
+            val bar = compose.onNodeWithTag("compact-bar").fetchSemanticsNode().boundsInRoot
+            val liquid = requireNotNull(imprint.liquid(density))
+            assertEquals(1f, imprint.headerWeight(density, minimal = true), .01f)
+            assertTrue(liquid.edge(bar.left) - liquid.edge(bar.center.x) > with(density) { 4.dp.toPx() })
+            assertTrue(liquid.edge(bar.center.x) >= bar.bottom)
+            val bitmap = compose.runOnIdle {
+                val view = compose.activity.window.decorView
+                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            }
+            val file = File("../audit/build175/images/minimal-${design.name.lowercase()}.png")
+            file.parentFile!!.mkdirs()
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            compose.runOnIdle { loading = false }
+            compose.waitForIdle()
+            assertEquals(0f, imprint.headerWeight(density, minimal = true), .01f)
+        }
+    }
 
     @Test fun theHeadingEnvelopeRisesFromBothEdgesToTheWord() {
         val width = 400f; val reach = 120f

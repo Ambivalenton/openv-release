@@ -4,6 +4,7 @@ package dev.ambivalenton.openv.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,7 +117,7 @@ fun productRestrictionLine(products: Set<LineType>): String? {
     Column(Modifier.fillMaxWidth().testTag("journey-settings"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsFrame(tr("Alternativen"), "settings-search-alternatives") {
             ToggleRow(tr("Alternative Fahrten vorschlagen"),
-                tr("Zeigt bessere Fahrten kurz vor der Abfahrt und unterwegs als kurze Meldung. Alternativen im angepinnten Zeitstrahl bleiben immer verfügbar."),
+                tr("Meldet vor der Abfahrt oder beim Umsteigen eine bessere erreichbare Verbindung. Passende Alternativen kannst du direkt in der Reisebegleitung vergleichen."),
                 settings.alternativeSuggestions) { v -> update { it.copy(alternativeSuggestions = v) } }
         }
         SettingsAnchor("pinned-bubble") {

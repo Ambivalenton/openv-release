@@ -56,6 +56,8 @@ class Build116JourneyTest {
         val s = session()
         assertTrue(s.underWay(now))
         assertFalse(s.underWay(now - 10 * 60_000))
+        val onwardOnly = s.copy(trip = s.trip.copy(segments = s.trip.segments.drop(1)))
+        assertTrue("An onward reroute leaves the already started journey in charge", onwardOnly.underWay(now))
     }
 
     @Test fun theCardNamesTheChangeAndThePlatformOnce() {
@@ -75,7 +77,7 @@ class Build116JourneyTest {
     @Test fun theOverviewBecomesThePageOfTheJourneyAndComesBack() {
         var takeover by mutableStateOf(false)
         val pinned = state()
-        compose.setContent { OpenVTheme(AppSettings(quietMode = true)) { Surface(Modifier.fillMaxSize()) {
+        compose.setContent { OpenVTheme(AppSettings()) { Surface(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalNavigationClearance provides 96.dp) {
                 OverviewScreen(OverviewUiState(ready = true), OverviewSettings(showQuotes = false), {}, {}, {}, pinnedState = pinned, takeover = takeover)
             }

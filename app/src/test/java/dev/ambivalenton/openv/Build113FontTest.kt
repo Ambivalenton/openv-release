@@ -15,6 +15,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +77,26 @@ class Build113FontTest {
             }
         }
         assertFits("word", lines = 1)
+    }
+
+    @Test fun sharedTextFitsOrdinaryWordsAndKeepsTheFullSizeWhenThereIsRoom() {
+        lateinit var narrow: TextLayoutResult
+        lateinit var wide: TextLayoutResult
+        show(1f) {
+            Column {
+                Box(Modifier.width(75.dp)) {
+                    AppText("Ausgewählt", fontSize = 17.sp, fontFamily = FontFamily.Monospace, onTextLayout = { narrow = it })
+                }
+                Box(Modifier.width(180.dp)) {
+                    AppText("Ausgewählt", fontSize = 17.sp, fontFamily = FontFamily.Monospace, onTextLayout = { wide = it })
+                }
+            }
+        }
+        assertEquals(1, narrow.lineCount)
+        assertFalse(narrow.hasVisualOverflow)
+        assertTrue(narrow.layoutInput.style.fontSize < 17.sp)
+        assertEquals(1, wide.lineCount)
+        assertEquals(17.sp, wide.layoutInput.style.fontSize)
     }
 
     @Test fun aLongLabelTakesASecondLineBetweenWordsBeforeItGetsTooSmall() {

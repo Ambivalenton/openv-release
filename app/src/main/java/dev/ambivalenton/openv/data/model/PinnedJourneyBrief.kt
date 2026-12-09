@@ -3,8 +3,11 @@ package dev.ambivalenton.openv.data.model
 
 import dev.ambivalenton.openv.localization.tr
 
-/** Build 116 · the journey is under way: its first step (a walk or a ride) has begun. */
-fun PinnedJourneySession.underWay(now: Long): Boolean = trip.segments.firstOrNull()?.let { now >= it.startTime } == true
+/** A replacement of the remaining route must not put an already started journey back into the overview. */
+fun PinnedJourneySession.underWay(now: Long): Boolean =
+    completedRideKeys.isNotEmpty() || gpsCursor?.departed == true ||
+        trip.segments.firstOrNull()?.let { now >= it.startTime } == true ||
+        initialTrip.segments.firstOrNull()?.let { now >= it.startTime } == true
 
 /** What the person does at the step in focus. */
 enum class BriefStepKind { BOARD, ALIGHT, WALK, ARRIVE }

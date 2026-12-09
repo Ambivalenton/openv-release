@@ -40,11 +40,17 @@ import androidx.compose.ui.unit.sp
 }
 
 /** True when no line of [layout] ends inside a word (a letter or digit on both sides of the break). */
-fun breaksOnlyBetweenWords(layout:TextLayoutResult):Boolean {
+fun breaksOnlyBetweenWords(layout:TextLayoutResult, maxWordLength: Int = Int.MAX_VALUE):Boolean {
  val text=layout.layoutInput.text.text
  for(line in 0 until layout.lineCount-1) {
   val end=layout.getLineEnd(line)
-  if(end in 1 until text.length && text[end-1].isLetterOrDigit() && text[end].isLetterOrDigit()) return false
+  if(end !in 1 until text.length || !text[end-1].isLetterOrDigit() || !text[end].isLetterOrDigit()) continue
+  if (maxWordLength == Int.MAX_VALUE) return false
+  var start = end - 1
+  var finish = end + 1
+  while (start > 0 && text[start - 1].isLetterOrDigit()) start--
+  while (finish < text.length && text[finish].isLetterOrDigit()) finish++
+  if (finish - start <= maxWordLength) return false
  }
  return true
 }

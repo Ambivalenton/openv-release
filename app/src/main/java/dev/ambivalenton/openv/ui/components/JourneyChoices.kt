@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,15 +91,14 @@ private fun ReliabilityLevel.filled() = 5 - ordinal
 fun visibleJourneyChoices(state: PinnedJourneyState, now: Long): List<Trip> {
     val session = state.session ?: return emptyList()
     val choices = state.choices?.takeIf { it.sessionId == session.id } ?: return emptyList()
-    return choices.trips.filter { now - it.fetchedAt in 0..180_000 && it.firstBoardingTime() > now }.take(3)
+    return choices.trips.filter {
+        now - it.fetchedAt in 0..180_000 && it.firstBoardingTime() > now && assistantMayShowChoice(session, it, now)
+    }.take(3)
 }
 
-/** Whether [brief] stands at a station where switching makes sense: before boarding, walking to it, or arriving at a change. */
-fun choicePoint(brief: PinnedJourneyBrief): Boolean = when (brief.kind) {
-    BriefStepKind.BOARD, BriefStepKind.WALK -> true
-    BriefStepKind.ALIGHT -> brief.next != null && brief.stopsLeft <= 1
-    BriefStepKind.ARRIVE -> false
-}
+/** The current action must already be boarding or walking before an optional switch is shown. */
+fun choicePoint(brief: PinnedJourneyBrief): Boolean =
+    brief.kind == BriefStepKind.BOARD || brief.kind == BriefStepKind.WALK
 
 /** Build 122 · the line of a journey's first ride as people say it ("Bus 310", "RE1", "Tram 107"). */
 fun firstLineLabel(trip: Trip): String {

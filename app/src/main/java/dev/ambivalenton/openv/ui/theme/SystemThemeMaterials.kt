@@ -12,6 +12,8 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import dev.ambivalenton.openv.data.model.AppTheme
+import dev.ambivalenton.openv.data.model.LanguageHeader
+import dev.ambivalenton.openv.data.model.spec
 import dev.ambivalenton.openv.rendering.*
 
 fun ColorScheme.systemSurfacePalette()=SystemSurfacePalette(background.toArgb(),surfaceContainer.toArgb(),primary.toArgb(),secondary.toArgb(),onSurface.toArgb())
@@ -20,23 +22,55 @@ fun ColorScheme.systemSurfacePalette()=SystemSurfacePalette(background.toArgb(),
     return if(theme.isOperatingSystem)Color(systemHeaderForeground(theme,MaterialTheme.colorScheme.systemSurfacePalette()))
         else languageInk().headerContent(MaterialTheme.colorScheme.onSurface)
 }
-@Composable fun Modifier.appSystemHeader():Modifier {
+@Composable fun Modifier.appSystemHeader(flatRule: (DrawScope.() -> Float)? = null):Modifier {
     val theme=LocalAppVisuals.current.theme
     val scheme=MaterialTheme.colorScheme
     val palette=scheme.systemSurfacePalette()
     // The ten ThemeLanguage collections close the top bar with their own rule (ink, hairline or none).
     if(theme!=null && theme.themeLanguage!=dev.ambivalenton.openv.data.model.ThemeLanguage.STANDARD)
-        return drawWithCache{onDrawBehind{drawLanguageHeaderRule(theme,scheme)}}
+        return drawWithCache{onDrawBehind{drawLanguageHeaderRule(theme,scheme,flatRule?.invoke(this) ?: 1f)}}
     if(theme!=null && !theme.isOperatingSystem && theme.language!=dev.ambivalenton.openv.data.model.DesignLanguage.MATERIAL) {
         // Rule, double rule, colour block, gradient line or glass band of the design language,
         // starting below the status bar; the flag band of the rainbow designs sits on the lower edge.
         val ink=languageInk()
         val top=androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
-        return drawBehind {drawLanguageHeader(theme,ink,top.coerceAtMost(size.height))}
+        return drawBehind {drawLanguageHeader(theme,ink,top.coerceAtMost(size.height),flatRule?.invoke(this) ?: 1f)}
     }
     return if(theme?.isOperatingSystem!=true)this else drawWithCache{onDrawBehind{
-        drawIntoCanvas{drawSystemHeader(it.nativeCanvas,theme,size.width,size.height,palette,density)}
+        drawIntoCanvas{drawSystemHeader(it.nativeCanvas,theme,size.width,size.height,palette,density,bottomEdgeAlpha=flatRule?.invoke(this) ?: 1f)}
     }}
+}
+
+/** Continues the existing top bar material across the curved bottom. The caller clips to the contour. */
+@Composable
+internal fun topBarWaveMaterial(): DrawScope.(height: Float, extension: Float, weight: Float) -> Unit {
+    val theme = LocalAppVisuals.current.theme
+    val ink = languageInk()
+    val scheme = MaterialTheme.colorScheme
+    val palette = scheme.systemSurfacePalette()
+    val surface = when {
+        theme == null -> scheme.background
+        theme.themeLanguage != dev.ambivalenton.openv.data.model.ThemeLanguage.STANDARD -> Color.Transparent
+        theme.language.spec.header == LanguageHeader.BLOCK -> ink.primary
+        theme.language.spec.header == LanguageHeader.GLASS -> ink.glassHeaderMaterial()
+        else -> appTopBarSurface()
+    }
+    val native = theme?.takeIf { it.isOperatingSystem && it.themeLanguage == dev.ambivalenton.openv.data.model.ThemeLanguage.STANDARD }
+    val layer = androidx.compose.runtime.remember { Paint() }
+    return { height, extension, weight ->
+        if (native != null && height > 0f) {
+            drawIntoCanvas { canvas ->
+                layer.alpha = weight
+                canvas.saveLayer(Rect(0f, 0f, size.width, extension), layer)
+                translate(top = -height) {
+                    drawSystemHeader(canvas.nativeCanvas, native, size.width, height, palette, density, bleed = extension, edges = false)
+                }
+                canvas.restore()
+            }
+        } else if (surface.alpha > 0f) {
+            drawRect(surface.copy(alpha = surface.alpha * weight), size = Size(size.width, extension))
+        }
+    }
 }
 @OptIn(ExperimentalMaterial3Api::class)
 /**

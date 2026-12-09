@@ -278,37 +278,41 @@ fun prideStripes(theme:AppTheme?):List<Long> = when(theme) {
 }
 
 /** A horizontal band of [stripes] between [top] and [top]+[height] (thin vertical segments, left to right). */
-fun DrawScope.drawStripeBand(stripes:List<Long>,top:Float,height:Float,left:Float=0f,right:Float=size.width) {
+fun DrawScope.drawStripeBand(stripes:List<Long>,top:Float,height:Float,left:Float=0f,right:Float=size.width,alpha:Float=1f) {
     if(stripes.isEmpty() || height<=0f) return
     val segment=(right-left)/stripes.size
-    stripes.forEachIndexed {i,c->drawRect(Color(c),Offset(left+i*segment,top),Size(segment+.5f,height))}
+    stripes.forEachIndexed {i,c->val color=Color(c);drawRect(color.copy(alpha=color.alpha*alpha),Offset(left+i*segment,top),Size(segment+.5f,height))}
 }
 
 /** Header treatment below the status bar ([top]) of a language theme. */
-internal fun DrawScope.drawLanguageHeader(theme:AppTheme,ink:LanguageInk,top:Float) {
+internal fun DrawScope.drawLanguageHeader(theme:AppTheme,ink:LanguageInk,top:Float,ruleAlpha:Float=1f) {
     val w=size.width;val h=size.height;val bottom=h
+    fun Color.rule() = copy(alpha = alpha * ruleAlpha)
     when(theme.language.spec.header) {
         LanguageHeader.NONE->Unit
-        LanguageHeader.HAIRLINE->drawLine(ink.outlineVariant,Offset(0f,bottom-.5.dp.toPx()),Offset(w,bottom-.5.dp.toPx()),1.dp.toPx())
-        LanguageHeader.RULE->drawRect(ink.onSurface,Offset(0f,bottom-2.5.dp.toPx()),Size(w,2.5.dp.toPx()))
+        LanguageHeader.HAIRLINE->drawLine(ink.outlineVariant.rule(),Offset(0f,bottom-.5.dp.toPx()),Offset(w,bottom-.5.dp.toPx()),1.dp.toPx())
+        LanguageHeader.RULE->drawRect(ink.onSurface.rule(),Offset(0f,bottom-2.5.dp.toPx()),Size(w,2.5.dp.toPx()))
         LanguageHeader.DOUBLE->{
-            drawRect(ink.onSurface,Offset(16.dp.toPx(),bottom-5.dp.toPx()),Size(w-32.dp.toPx(),1.5.dp.toPx()))
-            drawRect(ink.onSurface.copy(alpha=.7f),Offset(16.dp.toPx(),bottom-1.75.dp.toPx()),Size(w-32.dp.toPx(),.75.dp.toPx()))
+            drawRect(ink.onSurface.rule(),Offset(16.dp.toPx(),bottom-5.dp.toPx()),Size(w-32.dp.toPx(),1.5.dp.toPx()))
+            drawRect(ink.onSurface.copy(alpha=.7f).rule(),Offset(16.dp.toPx(),bottom-1.75.dp.toPx()),Size(w-32.dp.toPx(),.75.dp.toPx()))
         }
         LanguageHeader.BLOCK->drawRect(ink.primary,Offset(0f,top),Size(w,(bottom-top).coerceAtLeast(0f)))
-        LanguageHeader.GRADIENT->drawRect(Brush.horizontalGradient(listOf(ink.primary,ink.secondary,ink.tertiary)),
+        LanguageHeader.GRADIENT->drawRect(Brush.horizontalGradient(listOf(ink.primary.rule(),ink.secondary.rule(),ink.tertiary.rule())),
             Offset(0f,bottom-2.dp.toPx()),Size(w,2.dp.toPx()))
-        LanguageHeader.DASHED->drawLine(ink.primary.copy(alpha=.8f),Offset(0f,bottom-1.dp.toPx()),Offset(w,bottom-1.dp.toPx()),1.dp.toPx(),
+        LanguageHeader.DASHED->drawLine(ink.primary.copy(alpha=.8f).rule(),Offset(0f,bottom-1.dp.toPx()),Offset(w,bottom-1.dp.toPx()),1.dp.toPx(),
             pathEffect=PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx())))
         LanguageHeader.GLASS->{
-            drawRect(lerp(ink.surface,Color.White,if(ink.dark).04f else .5f).copy(alpha=if(ink.dark).45f else .55f),Offset(0f,0f),Size(w,h))
-            drawLine(Color.White.copy(alpha=if(ink.dark).14f else .8f),Offset(0f,bottom-.5.dp.toPx()),Offset(w,bottom-.5.dp.toPx()),1.dp.toPx())
+            drawRect(ink.glassHeaderMaterial(),Offset(0f,0f),Size(w,h))
+            drawLine(Color.White.copy(alpha=if(ink.dark).14f else .8f).rule(),Offset(0f,bottom-.5.dp.toPx()),Offset(w,bottom-.5.dp.toPx()),1.dp.toPx())
         }
     }
     // Rainbow designs: the flag as a slim band at the lower edge of the header.
     val stripes=prideStripes(theme)
-    if(stripes.isNotEmpty()) drawStripeBand(stripes,bottom-4.dp.toPx(),4.dp.toPx())
+    if(stripes.isNotEmpty() && ruleAlpha > 0f) drawStripeBand(stripes,bottom-4.dp.toPx(),4.dp.toPx(), alpha = ruleAlpha)
 }
+
+internal fun LanguageInk.glassHeaderMaterial(): Color =
+    lerp(surface, Color.White, if (dark) .04f else .5f).copy(alpha = if (dark) .45f else .55f)
 
 /** Ink of header text and icons: on the coloured block of Swiss designs it follows the block. */
 fun LanguageInk.headerContent(default:Color):Color=if(active && spec.header==LanguageHeader.BLOCK) contrastContentColor(primary) else default

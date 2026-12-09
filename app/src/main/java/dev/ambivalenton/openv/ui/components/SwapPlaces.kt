@@ -170,16 +170,19 @@ private val ArrowSpring = spring<Float>(dampingRatio = .52f, stiffness = 420f)
         // The turn is computed as geometry (the outline projected in space), the light is
         // not: it keeps coming from the upper left, so shadow, sheen and edges never turn with it.
         // Build 122: a round tonal button behind the arrow, so it reads as something to tap.
-        val ring by androidx.compose.animation.core.animateFloatAsState(if (ready) 1f else .45f,
+        val ring by androidx.compose.animation.core.animateFloatAsState(if (ready) 1f else 0f,
             if (quiet) androidx.compose.animation.core.snap() else spring(dampingRatio = .8f, stiffness = 380f), label = "swap-ready")
         val container = scheme.secondaryContainer
         Spacer(Modifier.fillMaxSize().drawWithCache {
             val arrow = SpaceArrow(Size(size.width * .78f, size.height * .78f))
             onDrawBehind {
                 @Suppress("UNUSED_EXPRESSION") liquidFrame // a new liquid frame redraws (only the drawing, no layout)
-                drawPath(liquid.path(center, size.minDimension / 2f), container.copy(alpha = container.alpha * (.55f + .45f * ring)))
+                val readiness = ring.coerceIn(0f, 1f)
+                val idleContainer = scheme.surfaceVariant
+                drawPath(liquid.path(center, size.minDimension / 2f), lerp(idleContainer, container, readiness))
                 translate(size.width * .11f, size.height * .11f) {
-                    arrow.draw(this, flip.value, body.copy(alpha = ring), shadowInk.copy(alpha = shadowInk.alpha * ring), dark)
+                    val idleInk = scheme.onSurfaceVariant.copy(alpha = .46f).compositeOver(idleContainer)
+                    arrow.draw(this, flip.value, lerp(idleInk, body, readiness), shadowInk.copy(alpha = .42f + .58f * readiness), dark)
                 }
             }
         })
@@ -261,12 +264,12 @@ internal class SpaceArrow(size: Size) {
         val specular = Math.pow((nx * half[0] + ny * half[1] + nz * half[2]).coerceIn(0f, 1f).toDouble(), 8.0).toFloat()
         // Drop shadow, always to the lower right.
         drawIntoCanvas { canvas ->
-            shadowPaint.color = shadowInk.copy(alpha = if (dark) .55f else .30f).toArgb()
+            shadowPaint.color = shadowInk.copy(alpha = shadowInk.alpha * if (dark) .55f else .30f).toArgb()
             canvas.nativeCanvas.save(); canvas.nativeCanvas.translate(2.2f * unit, 4.4f * unit)
             canvas.nativeCanvas.drawPath(face, shadowPaint); canvas.nativeCanvas.restore()
         }
         translate(.8f * unit, 1.8f * unit) {
-            val contact = shadowInk.copy(alpha = if (dark) .35f else .16f)
+            val contact = shadowInk.copy(alpha = shadowInk.alpha * if (dark) .35f else .16f)
             drawPath(shape, contact); drawPath(shape, contact, style = round)
         }
         // The slab's side: visible only while tilted, on the side turned away from the viewer.

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import dev.ambivalenton.openv.ui.theme.appFrame
 import dev.ambivalenton.openv.ui.theme.appFrameShadow
 import dev.ambivalenton.openv.ui.theme.cardElevation

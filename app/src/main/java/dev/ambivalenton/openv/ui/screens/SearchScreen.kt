@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.filterNotNull
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -519,6 +521,18 @@ fun SearchScreen(
             }
         }) {
     val viewport = maxHeight
+    val density = LocalDensity.current
+    val placement = searchActionPlacement(viewport, navigation, with(density) { controlsHeight.toDp() },
+        minimumMap = if (planner) 280.dp else 0.dp)
+    val areaFull = with(density) { (16.dp + placement.height).toPx() }
+    val showArea = areaWanted || actionMounted || areaOpen
+    val anchor = if (planner) plannerRoute.firstNotNullOfOrNull { it.place?.takeIf { p -> p.hasCoordinates } }
+        else mapAnchor?.takeIf { it.hasCoordinates }
+    val showMap = showArea && anchor != null && !settings.powerSaving && placement.mapHeight > 0.dp
+    val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff) {
+        unfold.value == 1f && !unfold.isRunning && area.value == 1f && !area.isRunning
+    }
+    val favoritesHeadingOffscreen by remember(editorMotion.row) { derivedStateOf { editorMotion.row.value >= .995f } }
     // Pulled down at the top with resistance until it gives way: the start field opens for
     // a manual place, GPS is switched off and the keyboard comes up in the input.
     val pullStart = dev.ambivalenton.openv.ui.components.rememberPullToManualStart(
@@ -551,18 +565,6 @@ fun SearchScreen(
         item(key = "search-controls") {
             // Below the controls lies the search area (map and button). Its height grows and shrinks
             // with a spring and the favourites follow it directly; the map folds with them.
-            val density = LocalDensity.current
-            val placement = searchActionPlacement(viewport, navigation, with(density) { controlsHeight.toDp() },
-                minimumMap = if (planner) 280.dp else 0.dp)
-            val areaFull = with(density) { (16.dp + placement.height).toPx() }
-            val showArea = areaWanted || actionMounted || areaOpen
-            val anchor = if (planner) plannerRoute.firstNotNullOfOrNull { it.place?.takeIf { p -> p.hasCoordinates } }
-                else mapAnchor?.takeIf { it.hasCoordinates }
-            val showMap = showArea && anchor != null && !settings.powerSaving && placement.mapHeight > 0.dp
-            val editorMotion = rememberSearchEditorMotion(editing, revealSerial.takeIf { showMap }, showMap && areaWanted, motionOff,
-                withRow = !planner && timeAttached) {
-                unfold.value == 1f && !unfold.isRunning && area.value == 1f && !area.isRunning
-            }
             val creaseDepth = minOf(32.dp, placement.mapHeight * .13f)
             // Borrow just enough of the vacated mode row to clear the toolbar. The sheet keeps its
             // measured size, so editing never zooms the map or moves the network plan below.
@@ -654,11 +656,11 @@ fun SearchScreen(
                     // it the box may use the whole width (and stays as narrow as its text otherwise).
                     // Build 122: the swap button is always there (faint without a destination), so it is found.
                     val arrowShown = !originOpen
-                    val swapReady = destinationText.isNotBlank()
+                    val swapReady = effectiveStart != null && destination?.routable == true
                     val arrowRoom by androidx.compose.animation.core.animateDpAsState(if (arrowShown) 56.dp else 0.dp,
                         if (motionOff) androidx.compose.animation.core.snap() else spring(dampingRatio = .7f, stiffness = 380f), label = "swap-arrow-room")
                     SwapPlacesArrow(arrowShown, {
-                        if (swapReady) swapPlaces()
+                        if (destinationText.isNotBlank()) swapPlaces()
                         else { destinationHint = tr("Wähle zuerst ein Ziel – dann tauscht dieser Knopf Start und Ziel."); focusDestinationField() }
                     }, Modifier.align(Alignment.TopEnd).offset(y = (-4).dp), ready = swapReady)
                     dev.ambivalenton.openv.ui.components.OriginMorphField(
@@ -768,13 +770,16 @@ fun SearchScreen(
         }
         fun favoritesBlock() {
         item(key = "favorites-heading") {
-            // The open bar spans the whole width and covers the heading.
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                // The word stands in the middle of the screen; the closed pencil (48 dp) cuts the wave at the end.
-                dev.ambivalenton.openv.ui.components.SectionHeading(tr("Favoriten"), endReserve = 48.dp)
+                val hasEditBar = editing || ui.store.favorites.isNotEmpty()
+                if (!favoritesHeadingOffscreen) SectionHeading(tr("Favoriten"),
+                    Modifier.graphicsLayer {
+                        translationX = -(size.width + 32.dp.toPx()) * editorMotion.row.value
+                    }.then(if (editing) Modifier.clearAndSetSemantics {} else Modifier),
+                    endReserve = if (hasEditBar) 48.dp else 0.dp)
                 // The pencil morphs into a small toolbar (gear, plus, check) and back.
                 // The gear opens the favourite settings, the plus "Favorit hinzufügen" directly.
-                if (editing || ui.store.favorites.isNotEmpty())
+                if (hasEditBar)
                     dev.ambivalenton.openv.ui.network.NetworkEditBar(editing,
                         onEdit = { editing = true },
                         onSettings = { manage = true },
@@ -883,7 +888,7 @@ fun SearchScreen(
             item(key="recent-searches-heading") {
                 dev.ambivalenton.openv.ui.components.SectionHeading(tr("Zuletzt gesucht")) {
                     // M07: deleting names its scope first.
-                    AnimatedIconButton({clearing=ClearScope.CACHE},R.drawable.ic_delete,tr("Zwischengespeicherte Fahrten löschen"),IconTapMotion.WIGGLE)
+                    DepthActionButton({ clearing = ClearScope.CACHE }, R.drawable.ic_delete, tr("Zwischengespeicherte Fahrten löschen"))
                 }
             }
             items(cached,key={"cached-${it.id}"}) {entry->
@@ -906,8 +911,7 @@ fun SearchScreen(
         if (!settings.minimalistMode && (history.isNotEmpty() || recoveries.isNotEmpty())) {
             item(key = "frequent-heading") {
                 dev.ambivalenton.openv.ui.components.SectionHeading(tr("Häufig gesucht"), Modifier.padding(top = 4.dp)) {
-                    AnimatedIconButton({clearing=ClearScope.HISTORY}, R.drawable.ic_delete, tr("Suchverlauf löschen"),
-                        IconTapMotion.WIGGLE, tint = MaterialTheme.colorScheme.error)
+                    DepthActionButton({ clearing = ClearScope.HISTORY }, R.drawable.ic_delete, tr("Suchverlauf löschen"))
                 }
             }
             items(history.take(5), key = { historyRouteKey(it.query) }) { recent ->

@@ -188,8 +188,8 @@
     "de": "Alternative Fahrten vorschlagen",
     "en": "Suggest alternative journeys",
     "category": "Unterwegs",
-    "description_de": "Zeigt bessere erreichbare Verbindungen kurz vor dem Start und unterwegs als Vergleich. Der Schalter steuert automatische Pop-ups; die Alternativen im angepinnten Zeitstrahl bleiben erreichbar.",
-    "description_en": "Compares better reachable connections shortly before departure and during travel. The switch controls automatic pop-ups; alternatives remain accessible in the pinned timeline."
+    "description_de": "Meldet vor der Abfahrt oder beim Umsteigen eine bessere erreichbare Verbindung. Passende Alternativen kannst du direkt in der Reisebegleitung vergleichen.",
+    "description_en": "Alerts you to a better reachable connection before departure or during a transfer. You can compare suitable alternatives in the journey companion."
   },
   {
     "id": "walking_pace",

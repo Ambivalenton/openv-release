@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.flow.debounce
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -143,17 +144,18 @@ fun ResultsScreen(
     val waveImprint = dev.ambivalenton.openv.ui.components.LocalWaveImprint.current
     val followWave = Modifier.followsLoadingWave(waveMotion)
     val window = ui.journeyWindow
+    val minimal = ui.store.settings.minimalistMode
     var areaTop by remember { mutableFloatStateOf(0f) }
     // Build 175: the header (search details down to the wave) becomes a liquid that the loading wave presses in.
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { areaTop = it.positionInRoot().y }
-        .headerLiquid(waveImprint)) {
+        .headerLiquid(waveImprint, minimal)) {
         // The chart fills the screen down to the navigation; its bars fit between the duration
-        // row and just above the navigation pill. In the minimalist mode nothing above it moves: the gap
-        // below the top bar's rule equals the gap between the title and that rule.
-        val minimal = ui.store.settings.minimalistMode
+        // row and just above the navigation pill. The minimalist status band keeps a fixed height
+        // based on the title gap, with enough room for the header's wave edge.
         val density = LocalDensity.current
         val navigation = LocalNavigationClearance.current
-        val titleGap = dev.ambivalenton.openv.ui.components.LocalScreenTitleGap.current
+        // Keep a little material above the highest crest, even when the title has a short descender gap.
+        val titleGap = dev.ambivalenton.openv.ui.components.LocalScreenTitleGap.current.coerceAtLeast(18.dp)
         val chartHeight = (maxHeight - if (minimal) titleGap else 8.dp).coerceAtLeast(200.dp)
         val fontScale = density.fontScale
         val columns = remember(constraints.maxWidth, fontScale, density.density) {
@@ -183,7 +185,7 @@ fun ResultsScreen(
             }
             item(key = "results-status-band") {
                 val retry = bandRetry
-                // Minimalist mode: a fixed margin as tall as the title's distance to the rule; loading shows inside it.
+                // In minimalist mode the loading wave sits inside the fixed margin.
                 Box(Modifier.fillMaxWidth().height(if (minimal) titleGap else dev.ambivalenton.openv.ui.components.LoadingWaveBand),
                     contentAlignment = if (minimal) Alignment.Center else Alignment.TopStart) {
                     LoadingWave(waveMotion,

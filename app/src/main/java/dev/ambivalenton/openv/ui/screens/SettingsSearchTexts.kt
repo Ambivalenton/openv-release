@@ -484,7 +484,7 @@ internal val settingsPageTexts: Map<SettingsPage, List<String>> = mapOf(
     SettingsPage.JOURNEY to listOf(
         "Alternativen",
         "Alternative Fahrten vorschlagen",
-        "Zeigt bessere Fahrten kurz vor der Abfahrt und unterwegs als kurze Meldung. Alternativen im angepinnten Zeitstrahl bleiben immer verfügbar.",
+        "Meldet vor der Abfahrt oder beim Umsteigen eine bessere erreichbare Verbindung. Passende Alternativen kannst du direkt in der Reisebegleitung vergleichen.",
         "Fahrplanhinweise",
         "Hinweise zu verlegten oder entfallenden Halten stehen hervorgehoben oben im Zeitstrahl. Unpassende kannst du dort zurückstufen; die Markierung im Balken bleibt.",
         "Alle Hinweise werden hervorgehoben.",

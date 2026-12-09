@@ -4,7 +4,7 @@
 
 package dev.ambivalenton.openv
 
-import dev.ambivalenton.openv.ui.components.headerLiquidBar
+import dev.ambivalenton.openv.ui.components.resultsTopBar
 import dev.ambivalenton.openv.ui.hints.gestureHint
 
 import kotlinx.coroutines.flow.collectLatest
@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.ambivalenton.openv.ui.components.navigationPillAside
 import androidx.compose.foundation.pager.*
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -272,22 +273,19 @@ private fun OpenVNavigation(
     var removingPinnedId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(tracker) { tracker.restore() }
     var alternativeComparison by rememberSaveable(pinned.session?.id){mutableStateOf(false)}
-    var automaticComparison by rememberSaveable(pinned.session?.id){mutableStateOf(false)}
     var dismissedAlternative by rememberSaveable(pinned.session?.id){mutableStateOf<String?>(null)}
     val comparisonNow=rememberJourneyNow()
     val suggestionEnabled=ui.store.settings.alternativeSuggestions && pinned.arrival==null && pinned.session?.let {alternativeSuggestionWindow(it,comparisonNow)}==true
     val offer=pinned.session?.let {availablePinnedAlternative(it,comparisonNow,pinned.presence)}
     val offerKey=offer?.let(::alternativeJourneyKey)
-    // H10: an offer interrupts nothing. With the companion open it is compared there; elsewhere a compact
-    // message "Alternative verfügbar · Ansehen" leaves the current screen as it is.
+    // Keep comparisons opt-in. The open companion shows the offer inline; elsewhere offer a compact action.
     var compactAlternative by remember {mutableStateOf<String?>(null)}
     LaunchedEffect(offerKey,pinned.session?.id,suggestionEnabled) {
-        if(suggestionEnabled && offer!=null && offerKey!=null && offerKey!=dismissedAlternative && pinned.session?.let {shouldPromptAssistantAlternative(it,offer,comparisonNow)}==true){
+        if (compactAlternative != offerKey || !suggestionEnabled) compactAlternative = null
+        if(suggestionEnabled && !isPinned && offer!=null && offerKey!=null && offerKey!=dismissedAlternative && pinned.session?.let {shouldPromptAssistantAlternative(it,offer,comparisonNow)}==true){
             tracker.noteAlternativePrompt(pinned.session!!.id)
-            if(pinned.session?.minimized==false) {automaticComparison=true;alternativeComparison=true}
-            else compactAlternative=offerKey
+            compactAlternative=offerKey
         }
-        if(!suggestionEnabled && automaticComparison){alternativeComparison=false;automaticComparison=false}
     }
     val nav = rememberNavController()
     // H01/H02/M03/M12/N01: requests the search page acts on (focus the destination, ask for a start,
@@ -618,11 +616,12 @@ private fun OpenVNavigation(
             overviewPreview=null;vm.closeConnectionDetails();openHome(HomeTab.OVERVIEW)
         }
     }
-    LaunchedEffect(compactAlternative) {
+    LaunchedEffect(compactAlternative, isPinned) {
         val key=compactAlternative ?: return@LaunchedEffect
+        if (isPinned) { compactAlternative = null; return@LaunchedEffect }
         val result=snackbar.showSnackbar(tr("Alternative verfügbar"),actionLabel=tr("Ansehen"),duration=SnackbarDuration.Long)
         compactAlternative=null
-        if(result==SnackbarResult.ActionPerformed && key==offerKey) {automaticComparison=false;alternativeComparison=true}
+        if(result==SnackbarResult.ActionPerformed && key==offerKey) alternativeComparison=true
     }
     /** H10: the outcome of a takeover is always told, with the journey that is active now. */
     fun adopt(expected:String?,key:String?) {
@@ -794,9 +793,9 @@ private fun OpenVNavigation(
                 else openHome(HomeTab.SEARCH)
         }
     }
-    LaunchedEffect(lifecycle, needsIntroduction, isPinned, route, settingsNavigation.page) {
+    LaunchedEffect(lifecycle, needsIntroduction, isPinned, underWay, route, settingsNavigation.page) {
         val designPreview=route=="settings" && settingsNavigation.page==dev.ambivalenton.openv.ui.screens.SettingsPage.SENTENCES
-        if (needsIntroduction || (isPinned && !designPreview) || (route != "overview" && !designPreview)) {
+        if (needsIntroduction || ((isPinned || underWay) && !designPreview) || (route != "overview" && !designPreview)) {
             overviewVm.setForeground(false)
             return@LaunchedEffect
         }
@@ -868,8 +867,8 @@ private fun OpenVNavigation(
         }
     }
     // Current data are always loaded (the switch "Aktuelle Daten laden" is gone; an old "off" is ignored).
-    LaunchedEffect(route, ui.store.settings.powerSaving, isPinned) {
-        if (!isPinned && route in setOf("overview", "results", "departures"))
+    LaunchedEffect(route, ui.store.settings.powerSaving, isPinned, underWay) {
+        if (!isPinned && route in setOf("overview", "results", "departures") && !(underWay && route == "overview"))
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (isActive) {
                     delay(if(ui.store.settings.powerSaving)POWER_SERVER_INTERVAL_MS else if (route == "departures")30_000 else 60_000)
@@ -913,7 +912,7 @@ private fun OpenVNavigation(
     val comparedSession=pinned.session
     if(alternativeComparison && offer==null) LaunchedEffect(Unit) {
         // H10: the offer ended while its comparison was open.
-        alternativeComparison=false;automaticComparison=false
+        alternativeComparison=false
         snackbar.showSnackbar(tr("Diese Alternative ist gerade entfallen. Bisherige Fahrt bleibt aktiv."))
     }
     if(alternativeComparison && offer!=null && comparedSession!=null)AlternativeJourneyDialog(comparedSession,offer,
@@ -936,7 +935,7 @@ private fun OpenVNavigation(
             tracker.setMinimized(true)
         } },
         onResume = { startTracking(); tracker.requestRefresh() },
-        onAlternative = { automaticComparison=false;alternativeComparison=true },
+        onAlternative = { alternativeComparison=true },
         autoAlternativePrompt=false,
         onAlternativeSelected={id,key->adopt(id,key)},
         onEarlyBoarding={boarded->pinned.session?.id?.let {id->scope.launch {tracker.answerEarlyBoarding(id,boarded)}}},
@@ -1073,10 +1072,11 @@ private fun OpenVNavigation(
                 settings=ui.store.settings.withSessionTheme(dev.ambivalenton.openv.ui.theme.SessionAppearance.random.collectAsStateWithLifecycle().value),
                 onDayNight={vm.toggleDayNight(systemDark)},updateSettings=vm::settings) else {
                 // Build 175: on the connections page the bar is part of the header liquid the loading wave presses in.
-                val barSurface=dev.ambivalenton.openv.ui.theme.appTopBarSurface()
                 val imprinted=route=="results"
+                val headerModifier = if (imprinted) Modifier.resultsTopBar(waveImprint, ui.store.settings.minimalistMode)
+                    else Modifier.appSystemHeader()
                 TopAppBar(
-                modifier=(if(imprinted) Modifier.headerLiquidBar(waveImprint,barSurface) else Modifier).appSystemHeader(),
+                modifier=headerModifier,
                 colors=appTopBarColors(surfaceDrawn=imprinted),
                 title = {
                     Column(Modifier.onGloballyPositioned {titleBottom=it.boundsInRoot().bottom}) {
@@ -1103,7 +1103,9 @@ private fun OpenVNavigation(
                     // The symbols answer a tap (refresh turns once, the sliders adjust).
                     if (route in setOf("overview", "results", "departures"))
                         dev.ambivalenton.openv.ui.components.AnimatedIconButton({
-                            if (route == "overview") overviewVm.refresh()
+                            if (route == "overview") {
+                                if (underWay) tracker.requestRefresh() else overviewVm.refresh()
+                            }
                             else if (route == "results") vm.retrySearch()
                             else {
                                 vm.nearby(force = true)
@@ -1169,7 +1171,7 @@ private fun OpenVNavigation(
                                         { overviewVm.refresh() },
                                         useMyLocation,
                                         { openHome(HomeTab.SEARCH) },
-                                        isActive = tabAt(homePager.settledPage) == HomeTab.OVERVIEW && !isPinned && !needsIntroduction && destinationRoute=="search",
+                                        isActive = tabAt(homePager.settledPage) == HomeTab.OVERVIEW && !isPinned && !underWay && !needsIntroduction && destinationRoute=="search",
                                         textHistory=readTexts,
                                         nextHeader=vm::nextOverviewHeader,
                                         store=ui.store,

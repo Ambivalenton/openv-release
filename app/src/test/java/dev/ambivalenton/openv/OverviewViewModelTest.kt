@@ -168,6 +168,46 @@ class OverviewViewModelTest {
     }
 
     @Test
+    fun arrivalWeatherStaysInTheRowWhenTheOverviewIsHiddenAndReopened() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val holder = ViewModelStore()
+        try {
+            locations.updateSettings {
+                it.copy(originMode = OriginMode.MANUAL, manualOrigin = here, overview = OverviewSettings(showWeather = true))
+            }
+            locations.saveFavorite(Favorite("far", "Zuhause", far))
+            var requests = 0
+            val retry = CompletableDeferred<Unit>()
+            val weather = object : ArrivalWeatherSource {
+                override suspend fun atArrival(destination: Location, arrival: Long): ArrivalWeather? {
+                    if (++requests == 1) return ArrivalWeather(arrival - arrival % 3_600_000L, 15.0, 15.0, 0)
+                    retry.complete(Unit)
+                    return null
+                }
+            }
+            val vm = OverviewViewModel(locations, OverviewRepository({ OverviewTestProvider() }) { now },
+                Position(here, now), { now }, weather = weather)
+            holder.put("overview", vm)
+            vm.setForeground(true)
+            val forecast = vm.state.first { it.entries.singleOrNull()?.weather != null }.entries.single().weather
+
+            vm.setForeground(false)
+            runCurrent()
+            assertEquals(forecast, vm.state.value.entries.single().weather)
+            assertEquals(1, requests)
+
+            vm.setForeground(true)
+            retry.await()
+            assertEquals(forecast, vm.state.value.entries.single().weather)
+            locations.updateSettings { it.copy(overview = it.overview.copy(showWeather = false)) }
+            vm.state.first { it.entries.singleOrNull()?.weather == null }
+        } finally {
+            holder.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun backgroundingCancelsRequestsAndDoesNotStartNewOnesUntilForeground() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val holder = ViewModelStore()

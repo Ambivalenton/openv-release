@@ -1,0 +1,4 @@
+• Weather stays visible when you return to Overview.
+• The journey companion waits until you get off before offering optional switches. An active journey fills the Overview tab.
+• Short words fit narrow fields. Favorites and its wave slide away together when editing.
+• New depth and accent colors for search controls, plus a curved loading edge in minimalist mode.

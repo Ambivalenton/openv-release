@@ -34,23 +34,43 @@ fun frequentLocalService(leg:TripSegment,departures:List<Departure>):Boolean {
 fun assistantRouteDecision(session:PinnedJourneySession,complete:Trip,now:Long,
     frequentConnection:Boolean=false):AssistantRouteDecision {
     if(samePinnedJourney(session.trip,complete))return AssistantRouteDecision.KEEP
+    // Keep monitoring the onward leg during the ride. A routine stop does not open a window
+    // for a route switch; only a required repair of an onward connection may update the plan here.
+    val riding = assistantSwitchWaitsForAlighting(session, now)
+    val disrupted = assistantRouteDisrupted(session, now)
+    if (!disrupted && (riding || complete.effectiveArrival()>assistantFinalArrival(session,now)-3*60_000))
+        return AssistantRouteDecision.KEEP
     val previous=session.trip.segments.filterNot {it.isWalk || stationRideKey(it) in session.completedRideKeys}
     val proposed=complete.segments.filterNot {it.isWalk || stationRideKey(it) in session.completedRideKeys}
-    if(proposed.isEmpty())return if(previous.isEmpty())AssistantRouteDecision.KEEP else AssistantRouteDecision.OFFER
+    if(proposed.isEmpty())return if(previous.isEmpty() || riding)AssistantRouteDecision.KEEP else AssistantRouteDecision.OFFER
     val common=previous.zip(proposed).takeWhile {(a,b)->sameVehicleService(a,b)}.size
     val before=previous.getOrNull(common)
     val after=proposed.getOrNull(common)
     val sameTrunk=previous.firstOrNull()?.let {old->proposed.firstOrNull()?.let {sameVehicleService(old,it)}}==true
-    val disrupted=session.trip.cancelled || unreachablePinnedTransfer(session.trip,session.routing.ignoreWalking,session.routing.walkingSpeed)!=null || !assistantTransfersReachable(session,session.trip,now) || session.missedBoarding!=null
     val localChange=(before==null || before.lineType in setOf(LineType.BUS,LineType.TRAM,LineType.SUBWAY)) &&
         (after==null || after.lineType in setOf(LineType.BUS,LineType.TRAM,LineType.SUBWAY))
-    val better=complete.effectiveArrival()<session.trip.effectiveArrival()-60_000
     // A changed local onward connection while keeping the main ride is part of one journey.
     // The earlier service's cancellation does not count as a vehicle switch for the passenger.
-    if((sameTrunk && localChange || frequentConnection && localChange) && (disrupted || better))return AssistantRouteDecision.UPDATE_CONNECTION
-    if(!disrupted && complete.effectiveArrival()>session.trip.effectiveArrival()-3*60_000)return AssistantRouteDecision.KEEP
-    return AssistantRouteDecision.OFFER
+    if(disrupted && localChange && (sameTrunk || !riding && frequentConnection))return AssistantRouteDecision.UPDATE_CONNECTION
+    return if (riding) AssistantRouteDecision.KEEP else AssistantRouteDecision.OFFER
 }
+
+private fun assistantRouteDisrupted(session: PinnedJourneySession, now: Long): Boolean =
+    session.trip.cancelled || session.missedBoarding != null ||
+        unreachablePinnedTransfer(session.trip, session.routing.ignoreWalking, session.routing.walkingSpeed) != null ||
+        !assistantTransfersReachable(session, session.trip, now)
+
+/** Once riding, even a stopped vehicle remains the passenger's current ride. */
+internal fun assistantSwitchWaitsForAlighting(session: PinnedJourneySession, now: Long): Boolean {
+    val heldRide = session.stayAboard?.takeIf { now <= it.until }?.rideKey
+    return assistantCurrentRide(session, now) != null ||
+        (heldRide != null && heldRide !in session.completedRideKeys)
+}
+
+internal fun assistantMayShowChoice(session: PinnedJourneySession, candidate: Trip, now: Long): Boolean =
+    !assistantSwitchWaitsForAlighting(session, now) &&
+        (!session.underWay(now) || assistantRouteDisrupted(session, now) ||
+            candidate.effectiveArrival() <= assistantFinalArrival(session, now) - 3 * 60_000L)
 
 /** Earliest safe departure after the CURRENT ride, not a walking ETA from a moving vehicle. */
 fun assistantReadyAt(session:PinnedJourneySession,now:Long):Long {

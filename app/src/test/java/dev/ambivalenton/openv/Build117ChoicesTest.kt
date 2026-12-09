@@ -17,6 +17,7 @@ import dev.ambivalenton.openv.ui.components.JourneyChoiceActions
 import dev.ambivalenton.openv.ui.components.LocalJourneyChoiceActions
 import dev.ambivalenton.openv.ui.components.LocalNavigationClearance
 import dev.ambivalenton.openv.ui.components.PinnedJourneyCard
+import dev.ambivalenton.openv.ui.components.visibleJourneyChoices
 import dev.ambivalenton.openv.ui.screens.OverviewScreen
 import dev.ambivalenton.openv.ui.theme.OpenVTheme
 import org.junit.Assert.*
@@ -43,24 +44,34 @@ class Build117ChoicesTest {
     private val min = 60_000L
 
     /** Riding the RE1 towards Bochum Hbf (arriving in 3 min), then the U35. */
-    private fun session(): PinnedJourneySession {
-        val re = TripSegment("re", start, hbf, now - 4 * min, now + 3 * min, LineType.REGIONAL, "RE1",
+    private fun session(atTransfer: Boolean): PinnedJourneySession {
+        val re = TripSegment("re", start, hbf, now - 4 * min, now + (if (atTransfer) -1 else 3) * min, LineType.REGIONAL, "RE1",
             arrivalPlatform = "3", departurePlatform = "2", direction = "Hamm")
-        val u = TripSegment("u", hbf, herne, now + 12 * min, now + 38 * min, LineType.SUBWAY, "U35",
+        val u = TripSegment("u", hbf, herne, now + 12 * min, now + 55 * min, LineType.SUBWAY, "U35",
             departurePlatform = "3 (U)", direction = "Herne Schloß Strünkede")
         return PinnedJourneySession(favorite = home, query = JourneyQuery(start, herne, now), initialTrip = Trip("trip", listOf(re, u), "VRR", now),
-            routing = AppSettings())
+            routing = AppSettings(), completedRideKeys = if (atTransfer) setOf(stationRideKey(re)) else emptySet())
     }
     private fun choice(id: String, line: String, type: LineType, leave: Int, arrive: Int, changes: Int = 0): Trip {
         val first = TripSegment("$id-1", hbf, if (changes == 0) herne else start, now + leave * min, now + (if (changes == 0) arrive else leave + 8) * min, type, line)
         val rest = if (changes == 0) emptyList() else listOf(TripSegment("$id-2", start, herne, now + (leave + 12) * min, now + arrive * min, LineType.BUS, "SB20"))
         return Trip(id, listOf(first) + rest, "VRR", now)
     }
-    private fun state(): PinnedJourneyState {
-        val base = stabilizedAssistantState(PinnedJourneyState(), PinnedJourneyState(session(), PinnedTrackingStatus.RUNNING), System.currentTimeMillis())
+    private fun state(atTransfer: Boolean = true): PinnedJourneyState {
+        val base = stabilizedAssistantState(PinnedJourneyState(), PinnedJourneyState(session(atTransfer), PinnedTrackingStatus.RUNNING), System.currentTimeMillis())
         val s = base.session!!
         return base.copy(choices = JourneyChoices(s.id, JourneyQuery(hbf, herne, now + 3 * min), listOf(
             choice("a", "U35", LineType.SUBWAY, 7, 33), choice("b", "302", LineType.TRAM, 9, 41), choice("c", "RE2", LineType.REGIONAL, 10, 44, changes = 1))))
+    }
+
+    @Test fun optionsStayQuietWhileStillAboardAndOnlyShowUsefulChangesAfterAlighting() {
+        val riding = state(atTransfer = false)
+        assertEquals(emptyList<Trip>(), visibleJourneyChoices(riding, now))
+        val waiting = state()
+        val choice = waiting.choices!!
+        val later = this.choice("late", "RE9", LineType.REGIONAL, 11, 58)
+        val updated = waiting.copy(choices = choice.copy(trips = listOf(later) + choice.trips))
+        assertEquals(choice.trips, visibleJourneyChoices(updated, now))
     }
 
     @Test fun threeChoicesAtTheChangeAskOnceBeforeReplacing() {
@@ -110,7 +121,7 @@ class Build117ChoicesTest {
     @Test fun theJourneyPageTakesOwnReportsAndShowsTheReliability() {
         val reports = mutableListOf<Pair<String, Boolean>>()
         var memory by mutableStateOf(ReliabilityMemory())
-        val pinned = state()
+        val pinned = state(atTransfer = false)
         compose.setContent { OpenVTheme(AppSettings(quietMode = true)) { Surface(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalNavigationClearance provides 96.dp,
                 LocalJourneyChoiceActions provides JourneyChoiceActions(memory, { _, _ -> }, { segment, onTime -> reports += segment.lineName to onTime
@@ -125,7 +136,7 @@ class Build117ChoicesTest {
         compose.onNodeWithTag("journey-reliability", useUnmergedTree = true).assertDoesNotExist()
         // The RE1 arrives in three minutes: the end of the ride is the moment to ask how it went.
         compose.onNodeWithText("Wie fährt die RE1?").assertExists()
-        compose.onAllNodesWithTag("journey-choice", useUnmergedTree = true).assertCountEquals(3)
+        compose.onAllNodesWithTag("journey-choice", useUnmergedTree = true).assertCountEquals(0)
         save("page-choices")
         compose.onNodeWithTag("ride-late").performClick()
         compose.waitForIdle()

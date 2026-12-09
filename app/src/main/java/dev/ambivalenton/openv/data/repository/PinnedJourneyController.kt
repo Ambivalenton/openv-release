@@ -298,6 +298,7 @@ class PinnedJourneyController(
         val offered=mutable.value.choices?.takeIf {it.sessionId==current.id} ?: return@withLock AlternativeAdoption.Expired
         val raw=offered.trips.firstOrNull {alternativeJourneyKey(it)==key} ?: return@withLock AlternativeAdoption.Expired
         val trip=reachableAssistantAlternative(current,offered.query,raw,now(),mutable.value.presence) ?: return@withLock AlternativeAdoption.Expired
+        if (!assistantMayShowChoice(current, trip, now())) return@withLock AlternativeAdoption.Expired
         replaceJourney(current,offered.query,trip)
     }
 
@@ -487,7 +488,11 @@ class PinnedJourneyController(
                 }
             }
             // Build 117: the other reachable connections of the same search, for the choice buttons (no extra request).
-            val choices=result?.let { JourneyChoices(committed.id,it.query,reachable.filterNot {trip->samePinnedJourney(trip,committed.trip)}) }
+            val choices = result?.let {
+                JourneyChoices(committed.id, it.query, reachable.filter { trip ->
+                    !samePinnedJourney(trip, committed.trip) && assistantMayShowChoice(committed, trip, timestamp)
+                })
+            }
             if (completeArrival(committed, timestamp)) return@commit
             val progress=resolvedJourneyProgress(committed,timestamp,latest)
             val storageError = save(committed)

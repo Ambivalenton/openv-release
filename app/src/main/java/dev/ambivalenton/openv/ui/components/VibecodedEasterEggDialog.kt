@@ -8,7 +8,7 @@ import dev.ambivalenton.openv.ui.components.AppAlertDialog as AlertDialog
 
 import dev.ambivalenton.openv.localization.tr
 
-import androidx.compose.material3.Text
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.SpanStyle

@@ -173,15 +173,14 @@ fun NetworkEditBar(
         ) {
             // Pencil: turns and fades out where the check grows in.
             val pencil = (1f - progress * 2.2f).coerceIn(0f, 1f)
-            if (pencil > 0f) AppIcon(R.drawable.ic_edit, null,
+            if (pencil > 0f) dev.ambivalenton.openv.ui.components.DepthActionGlyph(R.drawable.ic_edit,
                 Modifier.align(Alignment.BottomEnd).offset(x = -(geometry.HEIGHT - 24.dp) / 2, y = -(geometry.HEIGHT - 24.dp) / 2)
                     .graphicsLayer {
                         alpha = pencil
                         rotationZ = -40f * progress
                         val s = 1f - .35f * progress.coerceIn(0f, 1f)
                         scaleX = s; scaleY = s
-                    },
-                tint = onContainer)
+                    })
             if (showTools) {
                 val active = editing
                 val dark = scheme.background.luminance() < .4f
@@ -281,7 +280,7 @@ internal fun BoxScope.ToolBox(
                 AppIcon(icon, null, Modifier.size(24.dp * (buttonSize / NetworkEditBarGeometry.BUTTON)).iconTap(tap), tint = tint)
             }
             // Over two lines, centred: "Favoriten-" / "Einstellungen", "Favorit" / "hinzufügen".
-            androidx.compose.material3.Text(twoLines(label),
+            dev.ambivalenton.openv.ui.components.AppText(twoLines(label),
                 Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { },
                 color = boxInk, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 // A calmer size; with large system fonts it shrinks instead of being cut.
@@ -442,11 +441,11 @@ private fun BoxScope.GestureBand(open: Boolean, full: Dp, ink: Color) {
                     translationY = (1f - a) * 12.dp.toPx() - away * 8.dp.toPx()
                 },
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.Text(gesture, color = ink, maxLines = 1, softWrap = false,
+                dev.ambivalenton.openv.ui.components.AppText(gesture, color = ink, maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp,
                         maxFontSize = MaterialTheme.typography.labelMedium.fontSize, stepSize = .5.sp))
-                androidx.compose.material3.Text(effect, color = ink.copy(alpha = .78f), maxLines = 1, softWrap = false,
+                dev.ambivalenton.openv.ui.components.AppText(effect, color = ink.copy(alpha = .78f), maxLines = 1, softWrap = false,
                     style = MaterialTheme.typography.labelSmall,
                     autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 7.sp,
                         maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = .5.sp))

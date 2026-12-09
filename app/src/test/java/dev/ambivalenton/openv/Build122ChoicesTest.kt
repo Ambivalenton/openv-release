@@ -46,14 +46,14 @@ class Build122ChoicesTest {
     private val home = Favorite("home", "Zuhause", herne, icon = FavoriteIcon.HOME)
     private val min = 60_000L
 
-    /** Riding the RE1 towards Bochum Hbf (arriving in 3 min), then the U35. */
+    /** Waiting for the U35 after getting off the RE1 at Bochum Hbf. */
     private fun session(): PinnedJourneySession {
-        val re = TripSegment("re", start, hbf, now - 4 * min, now + 3 * min, LineType.REGIONAL, "RE1",
+        val re = TripSegment("re", start, hbf, now - 4 * min, now - 1 * min, LineType.REGIONAL, "RE1",
             arrivalPlatform = "3", departurePlatform = "2", direction = "Hamm")
-        val u = TripSegment("u", hbf, herne, now + 12 * min, now + 38 * min, LineType.SUBWAY, "U35",
+        val u = TripSegment("u", hbf, herne, now + 12 * min, now + 48 * min, LineType.SUBWAY, "U35",
             departurePlatform = "3 (U)", direction = "Herne Schloß Strünkede")
         return PinnedJourneySession(favorite = home, query = JourneyQuery(start, herne, now), initialTrip = Trip("trip", listOf(re, u), "VRR", now),
-            routing = AppSettings())
+            routing = AppSettings(), completedRideKeys = setOf(stationRideKey(re)))
     }
     private fun choice(id: String, line: String, type: LineType, leave: Int, arrive: Int, changes: Int = 0): Trip {
         val first = TripSegment("$id-1", hbf, if (changes == 0) herne else start, now + leave * min, now + (if (changes == 0) arrive else leave + 8) * min, type, line)

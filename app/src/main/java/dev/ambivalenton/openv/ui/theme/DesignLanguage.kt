@@ -323,7 +323,7 @@ internal fun DrawScope.drawLanguagePanel(theme:AppTheme,primary:Color,secondary:
 }
 
 /** Bottom rule of the top bar: ink for brutal and outline designs, hairlines elsewhere. */
-internal fun DrawScope.drawLanguageHeaderRule(theme:AppTheme,scheme:ColorScheme) {
+internal fun DrawScope.drawLanguageHeaderRule(theme:AppTheme,scheme:ColorScheme,alpha:Float=1f) {
     val (width,color)=when(theme.themeLanguage) {
         ThemeLanguage.NEO_BRUTAL->2.5.dp.toPx() to scheme.outline
         ThemeLanguage.OUTLINE->1.25.dp.toPx() to scheme.outline
@@ -331,7 +331,7 @@ internal fun DrawScope.drawLanguageHeaderRule(theme:AppTheme,scheme:ColorScheme)
         ThemeLanguage.JAPANDI,ThemeLanguage.BENTO->1.dp.toPx() to scheme.outlineVariant
         else->return
     }
-    drawRect(color,Offset(0f,size.height-width),Size(size.width,width))
+    drawRect(color.copy(alpha = color.alpha * alpha),Offset(0f,size.height-width),Size(size.width,width))
 }
 
 /** Card shape: design languages always use their own corners; classic designs keep [classic]. */

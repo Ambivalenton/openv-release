@@ -276,6 +276,9 @@ class PinnedJourneyControllerTest {
         val predicted = offer.copy(segments = listOf(walk) + offer.segments, fetchedAt = beforeArrival)
         assertNull(reachableAssistantAlternative(underway, recovery, nominal, beforeArrival, null))
         assertNotNull(reachableAssistantAlternative(underway, recovery, predicted, beforeArrival, null))
+        val stillAboard = underway.copy(alternative = predicted, alternativeQuery = recovery)
+        assertNull("A reachable connection waits until the passenger can act", availablePinnedAlternative(stillAboard, beforeArrival, null))
+        assertNull(earlierConnectionAlert(stillAboard, beforeArrival, null))
 
         val tooLate = arrival + 6 * minute + 30_000L
         assertNull(reachableAssistantAlternative(session, session.alternativeQuery!!,

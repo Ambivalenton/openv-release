@@ -1,0 +1,4 @@
+• Das Wetter in der Übersicht bleibt beim Tabwechsel sichtbar.
+• Der Reisebegleiter zeigt freiwillige Wechsel erst nach dem Ausstieg. Eine laufende Reise füllt die Übersicht vollständig aus.
+• Kurze Wörter passen sich schmalen Feldern an. „Favoriten“ gleitet beim Bearbeiten mit der Welle aus dem Bild.
+• Neue Akzente und Tiefe für Suchen-Symbole, gewellte Headerkante im Minimalmodus.

@@ -149,7 +149,7 @@ internal fun overviewScreenNotes(entry: OverviewEntry, settings: OverviewSetting
         facts += BoardNote.Picto(BoardPictogram.ARRIVAL); facts += BoardNote.Words(clockTime(trip.endTime))
         spoken += tr("Ankunft %1\$s", clockTime(trip.endTime))
     }
-    if (settings.showWeather) entry.weather?.let { weather ->
+    if (settings.showWeather) entry.weather?.takeIf { it.covers(trip.endTime) }?.let { weather ->
         val degrees = kotlin.math.round(weather.temperatureC).toInt()
         facts += BoardNote.Picto(weatherPictogram(weather)); facts += BoardNote.Words("$degrees°")
         spoken += tr("%1\$s Grad am Ziel", degrees)

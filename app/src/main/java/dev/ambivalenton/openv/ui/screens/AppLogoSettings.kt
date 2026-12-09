@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.*
+import dev.ambivalenton.openv.ui.components.AppText as Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import dev.ambivalenton.openv.data.model.availableAppLogos
 import dev.ambivalenton.openv.data.model.currentReplacement
 import dev.ambivalenton.openv.launcher.LauncherIconManager
 import dev.ambivalenton.openv.localization.tr
+import dev.ambivalenton.openv.ui.components.FittedText
 import dev.ambivalenton.openv.ui.theme.appCorner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,7 +54,8 @@ import kotlinx.coroutines.withContext
         Text(tr("Manche Launcher aktualisieren Symbole mit etwas Verzögerung. Android-Designsymbole können die Farben an dein System anpassen. Bereits angeheftete Verknüpfungen können ihr bisheriges Symbol behalten."),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let {Text(it,Modifier.semantics {liveRegion=LiveRegionMode.Polite},color=MaterialTheme.colorScheme.error)}
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columns=if(maxWidth<300.dp)2 else 3
+            val fontScale = LocalDensity.current.fontScale
+            val columns = if (maxWidth < 300.dp * fontScale.coerceAtLeast(1f)) 2 else 3
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 availableAppLogos.chunked(columns).forEach {row->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -65,8 +68,11 @@ import kotlinx.coroutines.withContext
                                 border=BorderStroke(if(chosen)2.dp else 1.dp,if(chosen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                                 Column(Modifier.padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                     NativeAppLogoImage(logo,64,null)
-                                    Text(logo.title,style=MaterialTheme.typography.labelLarge,textAlign=TextAlign.Center,maxLines=2)
-                                    if(chosen)Text(tr("Ausgewählt"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                                    FittedText(logo.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelLarge,
+                                        textAlign = TextAlign.Center, maxLines = 1)
+                                    if (chosen) FittedText(tr("Ausgewählt"), Modifier.fillMaxWidth(),
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                                        textAlign = TextAlign.Center, maxLines = 1)
                                 }
                             }
                         }
